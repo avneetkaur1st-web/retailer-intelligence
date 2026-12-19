@@ -1,0 +1,1195 @@
+{
+  "version": 1,
+  "migrationSha256": "f5153eb9d421ef66bae4f3f6b4eaddcec755bd18b2c2d3abadb46b797796a53e",
+  "prerequisites": [
+    "extensions.btree_gist",
+    "public.businesses",
+    "public.profiles",
+    "public.is_business_owner(uuid)",
+    "auth.uid()"
+  ],
+  "objects": [
+    {
+      "kind": "table",
+      "name": "public.business_staff_counters",
+      "owner": "postgres",
+      "sourceSha256": "d5e900139996b81b1be627c913799a027dcec00b932810de726f2b1011c8ecdb",
+      "dependencies": [
+        "public.businesses"
+      ],
+      "constraintIndexes": [
+        "business_staff_counters_pkey"
+      ],
+      "foreignKeys": [
+        "business_id uuid PRIMARY KEY REFERENCES public.businesses(id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "table",
+      "name": "public.employees",
+      "owner": "postgres",
+      "sourceSha256": "935fe4b4cd52a455590ebb87f5a22fd929eba904b4b2ea7f494d18d88acd05aa",
+      "dependencies": [
+        "public.businesses",
+        "public.profiles"
+      ],
+      "constraintIndexes": [
+        "employees_pkey",
+        "employees_id_business_unique",
+        "employees_business_seq_unique",
+        "employees_business_code_unique",
+        "employees_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "anonymized_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL"
+      ]
+    },
+    {
+      "kind": "table",
+      "name": "public.employee_compensation",
+      "owner": "postgres",
+      "sourceSha256": "53359cc5be9b89e503757f972de889f564592f61b2759d38f592c599ef9b3ff1",
+      "dependencies": [
+        "public.businesses",
+        "public.employees",
+        "public.profiles"
+      ],
+      "constraintIndexes": [
+        "employee_compensation_pkey",
+        "employee_compensation_id_business_unique",
+        "employee_compensation_id_employee_business_unique",
+        "employee_compensation_employee_from_revision_unique",
+        "employee_compensation_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (employee_id, business_id) REFERENCES public.employees(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_employee_compensation_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "741c09332be44f99ca5dacb6c8c3db87fde285ca0948873069ed044b6190516b",
+      "dependencies": [
+        "public.employee_compensation"
+      ],
+      "parent": "public.employee_compensation"
+    },
+    {
+      "kind": "table",
+      "name": "public.attendance_entries",
+      "owner": "postgres",
+      "sourceSha256": "3dd6e0189f27d10d99af6692902940fe9211dfb5c68ec97cb6a71b45edcbd992",
+      "dependencies": [
+        "public.businesses",
+        "public.employees",
+        "public.profiles",
+        "public.attendance_entries",
+        "extensions.btree_gist"
+      ],
+      "constraintIndexes": [
+        "attendance_entries_pkey",
+        "attendance_entries_id_business_unique",
+        "attendance_entries_id_employee_business_unique",
+        "attendance_entries_business_idempotency_unique",
+        "attendance_entries_no_overlap_excl"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "closed_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "voided_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (employee_id, business_id) REFERENCES public.employees(id, business_id) ON DELETE RESTRICT",
+        "FOREIGN KEY (replaces_entry_id, employee_id, business_id) REFERENCES public.attendance_entries(id, employee_id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.attendance_entries_one_open_shift_uidx",
+      "owner": "postgres",
+      "sourceSha256": "6ade7b6ffc7f0dcf61427c64f1501041bc0748098442098d9b963b00eebac643",
+      "dependencies": [
+        "public.attendance_entries"
+      ],
+      "parent": "public.attendance_entries"
+    },
+    {
+      "kind": "index",
+      "name": "public.attendance_entries_replaces_once_uidx",
+      "owner": "postgres",
+      "sourceSha256": "a6b8ce930c39822f5de32dec225ec76826b97ec22266d95f0b3b822d95d3cfbd",
+      "dependencies": [
+        "public.attendance_entries"
+      ],
+      "parent": "public.attendance_entries"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_attendance_entries_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "0afbcd41dde86843605fa732dae777d1823ba883258d07a61dff99897b7bde88",
+      "dependencies": [
+        "public.attendance_entries"
+      ],
+      "parent": "public.attendance_entries"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_attendance_entries_replaces_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "6cbd20b331d4714f60aee3161372a5dec58609c0034955bca991883765dde1a5",
+      "dependencies": [
+        "public.attendance_entries"
+      ],
+      "parent": "public.attendance_entries"
+    },
+    {
+      "kind": "table",
+      "name": "public.attendance_day_marks",
+      "owner": "postgres",
+      "sourceSha256": "ddeb2f08b6de8741399bc63fbc6e2ecad3bc63639425c092fa1c9fb3eab0f0dc",
+      "dependencies": [
+        "public.businesses",
+        "public.employees",
+        "public.profiles"
+      ],
+      "constraintIndexes": [
+        "attendance_day_marks_pkey",
+        "attendance_day_marks_id_business_unique",
+        "attendance_day_marks_employee_date_revision_unique",
+        "attendance_day_marks_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (employee_id, business_id) REFERENCES public.employees(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_attendance_day_marks_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "76e54ce13cb671f0267f64b9da8cc05cd7f8678e845f73e8b6acda52fb0d10b9",
+      "dependencies": [
+        "public.attendance_day_marks"
+      ],
+      "parent": "public.attendance_day_marks"
+    },
+    {
+      "kind": "table",
+      "name": "public.payroll_runs",
+      "owner": "postgres",
+      "sourceSha256": "69facd669303012ebf375c9a889f8ba0ea179e7c67c0b88f5393d2a66a675e81",
+      "dependencies": [
+        "public.businesses",
+        "public.profiles"
+      ],
+      "constraintIndexes": [
+        "payroll_runs_pkey",
+        "payroll_runs_id_business_unique",
+        "payroll_runs_business_period_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "finalized_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.payroll_runs_one_draft_per_business_uidx",
+      "owner": "postgres",
+      "sourceSha256": "b03b6d4177b9c5c621df4be4e490b71b31f845b4352d037f678118c7973ed728",
+      "dependencies": [
+        "public.payroll_runs"
+      ],
+      "parent": "public.payroll_runs"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_payroll_runs_business_finalized_seq",
+      "owner": "postgres",
+      "sourceSha256": "31a8d6da093a99268294e54bc8f1e51d57ee4c203684e65b7c82744272801fbf",
+      "dependencies": [
+        "public.payroll_runs"
+      ],
+      "parent": "public.payroll_runs"
+    },
+    {
+      "kind": "table",
+      "name": "public.payroll_lines",
+      "owner": "postgres",
+      "sourceSha256": "5c5ecddb1e8707fc2abe3f00d23d85efa7b7772035ae14e4cc37b258bb00b58c",
+      "dependencies": [
+        "public.businesses",
+        "public.employees",
+        "public.payroll_runs"
+      ],
+      "constraintIndexes": [
+        "payroll_lines_pkey",
+        "payroll_lines_id_employee_business_unique",
+        "payroll_lines_run_employee_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "FOREIGN KEY (payroll_run_id, business_id) REFERENCES public.payroll_runs(id, business_id) ON DELETE RESTRICT",
+        "FOREIGN KEY (employee_id, business_id) REFERENCES public.employees(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_payroll_lines_run_business",
+      "owner": "postgres",
+      "sourceSha256": "2fdd90f0caa9a246db5da7c303b6007565a389c62691e825067683834b7e1f51",
+      "dependencies": [
+        "public.payroll_lines"
+      ],
+      "parent": "public.payroll_lines"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_payroll_lines_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "2cfdfb9746d66921227237fcf84adfa0e9ab533e3d8eac2dcdfa85479dec1144",
+      "dependencies": [
+        "public.payroll_lines"
+      ],
+      "parent": "public.payroll_lines"
+    },
+    {
+      "kind": "table",
+      "name": "public.payroll_line_segments",
+      "owner": "postgres",
+      "sourceSha256": "db7676c4cf84e2fb7e3d9ccdb77661131a26ddf67548d467cb40fc9f59cb9d0e",
+      "dependencies": [
+        "public.businesses",
+        "public.employee_compensation",
+        "public.payroll_lines"
+      ],
+      "constraintIndexes": [
+        "payroll_line_segments_pkey",
+        "payroll_line_segments_line_segment_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "FOREIGN KEY (payroll_line_id, employee_id, business_id) REFERENCES public.payroll_lines(id, employee_id, business_id) ON DELETE RESTRICT",
+        "FOREIGN KEY (compensation_id, employee_id, business_id) REFERENCES public.employee_compensation(id, employee_id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_payroll_line_segments_line_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "2c0be9ff745f2ebec5f049895398b1adf73f6a0789a921e69f007152c5b8b3c8",
+      "dependencies": [
+        "public.payroll_line_segments"
+      ],
+      "parent": "public.payroll_line_segments"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_payroll_line_segments_compensation_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "171ccf10f7ce97535ecad8ab3187b94b20724d31cd914b8cb229d91f908a7d25",
+      "dependencies": [
+        "public.payroll_line_segments"
+      ],
+      "parent": "public.payroll_line_segments"
+    },
+    {
+      "kind": "table",
+      "name": "public.payroll_adjustments",
+      "owner": "postgres",
+      "sourceSha256": "915dce7d87617786bb4e65969087f9ffad1d5e9dba271e79cf168c9842f4516b",
+      "dependencies": [
+        "public.businesses",
+        "public.employees",
+        "public.payroll_runs",
+        "public.profiles"
+      ],
+      "constraintIndexes": [
+        "payroll_adjustments_pkey",
+        "payroll_adjustments_id_business_unique",
+        "payroll_adjustments_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (payroll_run_id, business_id) REFERENCES public.payroll_runs(id, business_id) ON DELETE RESTRICT",
+        "FOREIGN KEY (employee_id, business_id) REFERENCES public.employees(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_payroll_adjustments_run_business",
+      "owner": "postgres",
+      "sourceSha256": "9e1eb9bc30ce1cff3f66487aa218481492df6c280f6ce7f6a7a060e9a5b33b4b",
+      "dependencies": [
+        "public.payroll_adjustments"
+      ],
+      "parent": "public.payroll_adjustments"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_payroll_adjustments_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "95626553bfadea3bd2cf699023d0347573d98baacf15af19f4d475d9c0d7d6eb",
+      "dependencies": [
+        "public.payroll_adjustments"
+      ],
+      "parent": "public.payroll_adjustments"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_payroll_adjustments_business_ledger_seq",
+      "owner": "postgres",
+      "sourceSha256": "582801adb55ea94795fcd683b530270e130f7901f97b34a3511104cb7e664aff",
+      "dependencies": [
+        "public.payroll_adjustments"
+      ],
+      "parent": "public.payroll_adjustments"
+    },
+    {
+      "kind": "table",
+      "name": "public.salary_payments",
+      "owner": "postgres",
+      "sourceSha256": "ae6e0896dba78666daec5df04729fb05acef9e58f69b217866021102e9f2419c",
+      "dependencies": [
+        "public.businesses",
+        "public.employees",
+        "public.payroll_runs",
+        "public.profiles"
+      ],
+      "constraintIndexes": [
+        "salary_payments_pkey",
+        "salary_payments_id_business_unique",
+        "salary_payments_business_seq_unique",
+        "salary_payments_business_number_unique",
+        "salary_payments_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (payroll_run_id, business_id) REFERENCES public.payroll_runs(id, business_id) ON DELETE RESTRICT",
+        "FOREIGN KEY (employee_id, business_id) REFERENCES public.employees(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_salary_payments_run_business",
+      "owner": "postgres",
+      "sourceSha256": "7860e4aabb6e4f3b4acdc793d4e9d1f647f14e17644be9caa535fc4cd6fdd978",
+      "dependencies": [
+        "public.salary_payments"
+      ],
+      "parent": "public.salary_payments"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_salary_payments_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "04171f6da3c864e4011508c2e3b7170eb57c5bb0e438b430b4a928f2de6c5c92",
+      "dependencies": [
+        "public.salary_payments"
+      ],
+      "parent": "public.salary_payments"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_salary_payments_business_ledger_seq",
+      "owner": "postgres",
+      "sourceSha256": "df59634b4a6dddda4bf1924ca23b9f6d5724be44430a83fe85e4f77e055949e5",
+      "dependencies": [
+        "public.salary_payments"
+      ],
+      "parent": "public.salary_payments"
+    },
+    {
+      "kind": "table",
+      "name": "public.salary_payment_reversals",
+      "owner": "postgres",
+      "sourceSha256": "6aaa8b4bddceb337f072e1599a21f4f869d6ddf743de3b0328b3056058b5bbe6",
+      "dependencies": [
+        "public.businesses",
+        "public.profiles",
+        "public.salary_payments"
+      ],
+      "constraintIndexes": [
+        "salary_payment_reversals_pkey",
+        "salary_payment_reversals_id_business_unique",
+        "salary_payment_reversals_business_seq_unique",
+        "salary_payment_reversals_business_number_unique",
+        "salary_payment_reversals_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (salary_payment_id, business_id) REFERENCES public.salary_payments(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_salary_payment_reversals_payment_business",
+      "owner": "postgres",
+      "sourceSha256": "5a17c9d68a5f11459c6d358d7c8cf6c9872f369ca3787ebbd39542e90b0fc136",
+      "dependencies": [
+        "public.salary_payment_reversals"
+      ],
+      "parent": "public.salary_payment_reversals"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_salary_payment_reversals_business_ledger_seq",
+      "owner": "postgres",
+      "sourceSha256": "15c1e2224c8f1057fc2b21c2c375ea5c82cac99b34557340b608774f50cbdc23",
+      "dependencies": [
+        "public.salary_payment_reversals"
+      ],
+      "parent": "public.salary_payment_reversals"
+    },
+    {
+      "kind": "table",
+      "name": "public.staff_expenses",
+      "owner": "postgres",
+      "sourceSha256": "65a4fc06b6cf4885391e3c090538a29f244a2082ec1075e480ab9106eb2a9052",
+      "dependencies": [
+        "public.businesses",
+        "public.employees",
+        "public.profiles"
+      ],
+      "constraintIndexes": [
+        "staff_expenses_pkey",
+        "staff_expenses_id_business_unique",
+        "staff_expenses_business_seq_unique",
+        "staff_expenses_business_number_unique",
+        "staff_expenses_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "decided_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "voided_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (employee_id, business_id) REFERENCES public.employees(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_staff_expenses_employee_business",
+      "owner": "postgres",
+      "sourceSha256": "f816e0eb76589c6f015bfc34793aeb0d147c2595d4d4155630b2c37c904be32e",
+      "dependencies": [
+        "public.staff_expenses"
+      ],
+      "parent": "public.staff_expenses"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_staff_expenses_business_ledger_seq",
+      "owner": "postgres",
+      "sourceSha256": "40195f532c61df9cfa602d246cb3970e8a8cb016e3b79d77365e25e14fa5597c",
+      "dependencies": [
+        "public.staff_expenses"
+      ],
+      "parent": "public.staff_expenses"
+    },
+    {
+      "kind": "table",
+      "name": "public.business_expense_refunds",
+      "owner": "postgres",
+      "sourceSha256": "cbe790075b11c3a6b65ed01254d7544863aae456bb9a5a4010d85784907a3993",
+      "dependencies": [
+        "public.businesses",
+        "public.profiles",
+        "public.staff_expenses"
+      ],
+      "constraintIndexes": [
+        "business_expense_refunds_pkey",
+        "business_expense_refunds_id_business_unique",
+        "business_expense_refunds_business_seq_unique",
+        "business_expense_refunds_business_number_unique",
+        "business_expense_refunds_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "voided_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (staff_expense_id, business_id) REFERENCES public.staff_expenses(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_business_expense_refunds_expense_business",
+      "owner": "postgres",
+      "sourceSha256": "b8c3a653dcf92930394c017399a47251275d3c86fbc46962a00a355ea66ca5b9",
+      "dependencies": [
+        "public.business_expense_refunds"
+      ],
+      "parent": "public.business_expense_refunds"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_business_expense_refunds_business_ledger_seq",
+      "owner": "postgres",
+      "sourceSha256": "1946c72b5a91eb49c143fefc59596158cf832c3dcc1216509e8d32a2c3cc9bac",
+      "dependencies": [
+        "public.business_expense_refunds"
+      ],
+      "parent": "public.business_expense_refunds"
+    },
+    {
+      "kind": "table",
+      "name": "public.reimbursement_payments",
+      "owner": "postgres",
+      "sourceSha256": "8024e6f565b93b3adae31d509ea79d837b450cd9fa7b91a84c54ef1ee718b925",
+      "dependencies": [
+        "public.businesses",
+        "public.profiles",
+        "public.staff_expenses"
+      ],
+      "constraintIndexes": [
+        "reimbursement_payments_pkey",
+        "reimbursement_payments_id_business_unique",
+        "reimbursement_payments_business_seq_unique",
+        "reimbursement_payments_business_number_unique",
+        "reimbursement_payments_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (staff_expense_id, business_id) REFERENCES public.staff_expenses(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_reimbursement_payments_expense_business",
+      "owner": "postgres",
+      "sourceSha256": "e60939901f711901d63549112a4179627d5998dd4b9dae3632c94d0a7484a6b4",
+      "dependencies": [
+        "public.reimbursement_payments"
+      ],
+      "parent": "public.reimbursement_payments"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_reimbursement_payments_business_ledger_seq",
+      "owner": "postgres",
+      "sourceSha256": "f833a3ea9a275c55b6afdc537c7347fe125ea3cf18806fe7ed756d48eae1708f",
+      "dependencies": [
+        "public.reimbursement_payments"
+      ],
+      "parent": "public.reimbursement_payments"
+    },
+    {
+      "kind": "table",
+      "name": "public.reimbursement_payment_reversals",
+      "owner": "postgres",
+      "sourceSha256": "e339b6d619d57c8f1004dca4efd4a25fe1b8cbef0780b633255e358c03cf0365",
+      "dependencies": [
+        "public.businesses",
+        "public.profiles",
+        "public.reimbursement_payments"
+      ],
+      "constraintIndexes": [
+        "reimbursement_payment_reversals_pkey",
+        "reimbursement_payment_reversals_id_business_unique",
+        "reimbursement_payment_reversals_business_seq_unique",
+        "reimbursement_payment_reversals_business_number_unique",
+        "reimbursement_payment_reversals_business_idempotency_unique"
+      ],
+      "foreignKeys": [
+        "business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT",
+        "created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL",
+        "FOREIGN KEY (reimbursement_payment_id, business_id) REFERENCES public.reimbursement_payments(id, business_id) ON DELETE RESTRICT"
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_reimbursement_payment_reversals_payment_business",
+      "owner": "postgres",
+      "sourceSha256": "b230fc1129973b8f3e6c7ce77ddf55453ecc38e4b491834e29c3b55e6455f947",
+      "dependencies": [
+        "public.reimbursement_payment_reversals"
+      ],
+      "parent": "public.reimbursement_payment_reversals"
+    },
+    {
+      "kind": "index",
+      "name": "public.idx_reimbursement_payment_reversals_business_ledger_seq",
+      "owner": "postgres",
+      "sourceSha256": "c7f52998413f3303e73178ef7a5cfe979b74f14fb9191d159f7445eab6d2a3b7",
+      "dependencies": [
+        "public.reimbursement_payment_reversals"
+      ],
+      "parent": "public.reimbursement_payment_reversals"
+    },
+    {
+      "kind": "view",
+      "name": "public.v_employee_compensation_effective",
+      "owner": "postgres",
+      "sourceSha256": "4043964afea8b996784d7df636be727079afa9b3c4f560ea3725f0296d78e8f8",
+      "dependencies": [
+        "public.employee_compensation"
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "public.v_payroll_employee_balances",
+      "owner": "postgres",
+      "sourceSha256": "207cfd6f879b2abcd5c4e5550963239ea6b04e67ca7a4bdb8e4c2e82e98ae8dc",
+      "dependencies": [
+        "public.payroll_adjustments",
+        "public.payroll_lines",
+        "public.payroll_runs",
+        "public.salary_payment_reversals",
+        "public.salary_payments"
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "public.v_staff_expense_balances",
+      "owner": "postgres",
+      "sourceSha256": "509be50bb51f4184f4a65ebfab164676ebd9dbd85353b586a89a44eabc6b7cbe",
+      "dependencies": [
+        "public.business_expense_refunds",
+        "public.reimbursement_payment_reversals",
+        "public.reimbursement_payments",
+        "public.staff_expenses"
+      ]
+    },
+    {
+      "kind": "view",
+      "name": "public.v_attendance_day_conflicts",
+      "owner": "postgres",
+      "sourceSha256": "422c6edd63895b2fc17b87320b58b6ce16ca51b03f2dc42153839f926fa8e411",
+      "dependencies": [
+        "public.attendance_day_marks",
+        "public.attendance_entries"
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "public.employees_select_own",
+      "owner": "postgres",
+      "sourceSha256": "49b96b66bad3761a5299858a2e5b6d83d64a722b1cc01231ca78128a12c92ec1",
+      "dependencies": [
+        "public.employees",
+        "public.is_business_owner(uuid)"
+      ],
+      "parent": "public.employees"
+    },
+    {
+      "kind": "policy",
+      "name": "public.employee_compensation_select_own",
+      "owner": "postgres",
+      "sourceSha256": "eaa3e5cc1ea0579dd98f838faa8be661638c900780182c4ebb1e596601357e34",
+      "dependencies": [
+        "public.employee_compensation",
+        "public.is_business_owner(uuid)"
+      ],
+      "parent": "public.employee_compensation"
+    },
+    {
+      "kind": "policy",
+      "name": "public.attendance_entries_select_own",
+      "owner": "postgres",
+      "sourceSha256": "ef11a105014eb7087db148a1b0e32726e0839cbda52e54a3cc8c5b019a061107",
+      "dependencies": [
+        "public.attendance_entries",
+        "public.is_business_owner(uuid)"
+      ],
+      "parent": "public.attendance_entries"
+    },
+    {
+      "kind": "policy",
+      "name": "public.attendance_day_marks_select_own",
+      "owner": "postgres",
+      "sourceSha256": "650e7a5fe44c30b512160ef8a47469d6138c91aa61e1637592da5d26444c02b1",
+      "dependencies": [
+        "public.attendance_day_marks",
+        "public.is_business_owner(uuid)"
+      ],
+      "parent": "public.attendance_day_marks"
+    },
+    {
+      "kind": "policy",
+      "name": "public.payroll_runs_select_own",
+      "owner": "postgres",
+      "sourceSha256": "b508be88eadd158a64e47dcd1a083f4e0cc4b474fb7f31132ff6be38062781ef",
+      "dependencies": [
+        "public.is_business_owner(uuid)",
+        "public.payroll_runs"
+      ],
+      "parent": "public.payroll_runs"
+    },
+    {
+      "kind": "policy",
+      "name": "public.payroll_lines_select_own",
+      "owner": "postgres",
+      "sourceSha256": "21667a9fcfbd5d6c9a50fa86a8ee15bc8a580cca37216529421d4dcdff73b618",
+      "dependencies": [
+        "public.is_business_owner(uuid)",
+        "public.payroll_lines"
+      ],
+      "parent": "public.payroll_lines"
+    },
+    {
+      "kind": "policy",
+      "name": "public.payroll_line_segments_select_own",
+      "owner": "postgres",
+      "sourceSha256": "c05dbc941d85ab4620d6243d3aa0416fd68ba88b800ee8379bf561fb5928e476",
+      "dependencies": [
+        "public.is_business_owner(uuid)",
+        "public.payroll_line_segments"
+      ],
+      "parent": "public.payroll_line_segments"
+    },
+    {
+      "kind": "policy",
+      "name": "public.payroll_adjustments_select_own",
+      "owner": "postgres",
+      "sourceSha256": "678b878d1dba2d2e01160aea9507ce55f514c62881a456d71db8b2e0f40ba6b2",
+      "dependencies": [
+        "public.is_business_owner(uuid)",
+        "public.payroll_adjustments"
+      ],
+      "parent": "public.payroll_adjustments"
+    },
+    {
+      "kind": "policy",
+      "name": "public.salary_payments_select_own",
+      "owner": "postgres",
+      "sourceSha256": "51da0b9d9bf54d918acd3873f6fd6959980d7564a877b6669b67b968d72c75e3",
+      "dependencies": [
+        "public.is_business_owner(uuid)",
+        "public.salary_payments"
+      ],
+      "parent": "public.salary_payments"
+    },
+    {
+      "kind": "policy",
+      "name": "public.salary_payment_reversals_select_own",
+      "owner": "postgres",
+      "sourceSha256": "878fb632c2741368a739cddb88bb21d46d2007b87adedd93a6606ef99b4ff9d9",
+      "dependencies": [
+        "public.is_business_owner(uuid)",
+        "public.salary_payment_reversals"
+      ],
+      "parent": "public.salary_payment_reversals"
+    },
+    {
+      "kind": "policy",
+      "name": "public.staff_expenses_select_own",
+      "owner": "postgres",
+      "sourceSha256": "8726e90bcdce03045b8d8ac1fd444004f7ac930cdfb3a91723ae801ceb543aae",
+      "dependencies": [
+        "public.is_business_owner(uuid)",
+        "public.staff_expenses"
+      ],
+      "parent": "public.staff_expenses"
+    },
+    {
+      "kind": "policy",
+      "name": "public.business_expense_refunds_select_own",
+      "owner": "postgres",
+      "sourceSha256": "2facc59cb211a0a53c29d7e620903c12f7c0ab62dfaf881b41952406e58bc30e",
+      "dependencies": [
+        "public.business_expense_refunds",
+        "public.is_business_owner(uuid)"
+      ],
+      "parent": "public.business_expense_refunds"
+    },
+    {
+      "kind": "policy",
+      "name": "public.reimbursement_payments_select_own",
+      "owner": "postgres",
+      "sourceSha256": "9057345dcb25e76078b9afe488b8d35b276e286a102001d7a30b92faa2e4c91e",
+      "dependencies": [
+        "public.is_business_owner(uuid)",
+        "public.reimbursement_payments"
+      ],
+      "parent": "public.reimbursement_payments"
+    },
+    {
+      "kind": "policy",
+      "name": "public.reimbursement_payment_reversals_select_own",
+      "owner": "postgres",
+      "sourceSha256": "8e87089ddfe59240eccd6f098202aace7d550ff8a998fe3cccf66486cee6dceb",
+      "dependencies": [
+        "public.is_business_owner(uuid)",
+        "public.reimbursement_payment_reversals"
+      ],
+      "parent": "public.reimbursement_payment_reversals"
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_fail(text, text, text)",
+      "owner": "postgres",
+      "sourceSha256": "47d9c540435cbc1c1ee6bf7d8299e30d6ef8e2d21b3c4225e7e059b0f03efed8",
+      "dependencies": []
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_begin(uuid)",
+      "owner": "postgres",
+      "sourceSha256": "fa2b53b92841984deda8b339c5277c16c2412a93fd1a6f5279f511b44b019d8f",
+      "dependencies": [
+        "auth.uid()",
+        "public._stage10_fail(text, text, text)",
+        "public.business_staff_counters",
+        "public.businesses",
+        "public.profiles"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_next_number(uuid, text)",
+      "owner": "postgres",
+      "sourceSha256": "12b1dd8dda726ad32d478f558210d6e5004c38926cfef9b714d9d38fd6563f61",
+      "dependencies": [
+        "public.business_staff_counters"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_next_ledger_seq(uuid)",
+      "owner": "postgres",
+      "sourceSha256": "c4e872d1995ce436c2fb0ec1d76a41b9cb511edfd68a1633c9e1d0c409a2961e",
+      "dependencies": [
+        "public.business_staff_counters"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_idempotency_check(text, text)",
+      "owner": "postgres",
+      "sourceSha256": "0d61201fec7a0502ab3e96e6821a48f3e20dde35c8d37de13ed035f1ae54cb40",
+      "dependencies": [
+        "public._stage10_fail(text, text, text)"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_only_refs_cleared(jsonb, jsonb, text[])",
+      "owner": "postgres",
+      "sourceSha256": "da2cc409c6433535f49775a5b819e1e23d8ab20fa416af310d7bf1a2d91b58f7",
+      "dependencies": []
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_business_staff_counters()",
+      "owner": "postgres",
+      "sourceSha256": "a4553a1210aea35e9345c559b5b51a04339a66ac99b809833cfcff6c565b3772",
+      "dependencies": []
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_employees()",
+      "owner": "postgres",
+      "sourceSha256": "813166934fd4814b46a6cda0fa267fd3aa818fd0ec1e7c5256c3352083e2ec4f",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])",
+        "public.payroll_lines",
+        "public.payroll_runs"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_employee_compensation()",
+      "owner": "postgres",
+      "sourceSha256": "1997884ac25e9e20e92a4d926db1ad72c30ffdb481698dd922fa68de578e67cc",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_attendance_entries()",
+      "owner": "postgres",
+      "sourceSha256": "b0d63b83e489452ff7d0857426f9ba0f34d207165f6b24c13bce7f3c977671ae",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_attendance_day_marks()",
+      "owner": "postgres",
+      "sourceSha256": "98e273523a5530793c8048b6615658bf12a133e22ad3a15202af566c38c28f46",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_payroll_runs()",
+      "owner": "postgres",
+      "sourceSha256": "af163b708795e1a90eb6dcd669a7a91bdd541b1f9f8822876fe5151a87ffe28f",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_payroll_lines()",
+      "owner": "postgres",
+      "sourceSha256": "df398913ff261ab1a058f7eebf5359bd7874ef0494866ff40b262fc91e62a9c0",
+      "dependencies": [
+        "public.employees",
+        "public.payroll_lines",
+        "public.payroll_runs"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_payroll_line_segments()",
+      "owner": "postgres",
+      "sourceSha256": "328437e2eb2748feab2aa6380e4b29bcbbde4d2e087b0e6c979659e08f25a96f",
+      "dependencies": [
+        "public.payroll_lines",
+        "public.payroll_runs"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_payroll_adjustments()",
+      "owner": "postgres",
+      "sourceSha256": "4c580ea3b917c36ae9b0090f6069d47170fcfe0ecc262a52421afb7a751308ca",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_salary_payments()",
+      "owner": "postgres",
+      "sourceSha256": "bd28e48c12473077bd954b5ef633fa12f19bda36da1d2fc771a22328611a3fbf",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_salary_payment_reversals()",
+      "owner": "postgres",
+      "sourceSha256": "1b6f0a342bfd01b1707e13bf90b83968ecf9d4e5f282f4305ff86104b2f9c8c7",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_staff_expenses()",
+      "owner": "postgres",
+      "sourceSha256": "83abe7bf5bd92c9bd85ee656c5faa92ec1c92de8df0c192f1dcdb3a272c26e41",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_business_expense_refunds()",
+      "owner": "postgres",
+      "sourceSha256": "cd7bdb23f01fef1d0af83edb1df847a3a084335e9d32a46ef09a69d61f7453dd",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_reimbursement_payments()",
+      "owner": "postgres",
+      "sourceSha256": "80d9fec19dab14784dcd5d3b8bcf6122597745f68eb774e679a9d1afc757f1a2",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public._stage10_guard_reimbursement_payment_reversals()",
+      "owner": "postgres",
+      "sourceSha256": "690921c54c75c8c9c4842b66f15bafdedb4955e6667ea753e7bb02bde6b20c8a",
+      "dependencies": [
+        "public._stage10_only_refs_cleared(jsonb, jsonb, text[])"
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_business_staff_counters",
+      "owner": "postgres",
+      "sourceSha256": "444696db53ac7d8b56181979332694ef98d305a503162af0424dd44de8a2e0f8",
+      "dependencies": [
+        "public._stage10_guard_business_staff_counters()",
+        "public.business_staff_counters"
+      ],
+      "parent": "public.business_staff_counters"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_employees",
+      "owner": "postgres",
+      "sourceSha256": "55a5ccfe8d838fb54ae6f11ff7e8dd6b34ecfdbcbe3cc793cdc43f080b531a50",
+      "dependencies": [
+        "public._stage10_guard_employees()",
+        "public.employees"
+      ],
+      "parent": "public.employees"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_scrub_employee_snapshots",
+      "owner": "postgres",
+      "sourceSha256": "2c1b9c754a3273e3f71da03fed898e911b3eb1e8008400795becc9988defbd59",
+      "dependencies": [
+        "public._stage10_guard_employees()",
+        "public.employees"
+      ],
+      "parent": "public.employees"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_employee_compensation",
+      "owner": "postgres",
+      "sourceSha256": "cc3b8e911aef426f3879dfcf1f1974e96ca64e784bd972d6843615b2b2604ba8",
+      "dependencies": [
+        "public._stage10_guard_employee_compensation()",
+        "public.employee_compensation"
+      ],
+      "parent": "public.employee_compensation"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_attendance_entries",
+      "owner": "postgres",
+      "sourceSha256": "8d931fab709355822e2ea362ce55f1a488914c4e25dfe3353bcf67e520cb3882",
+      "dependencies": [
+        "public._stage10_guard_attendance_entries()",
+        "public.attendance_entries"
+      ],
+      "parent": "public.attendance_entries"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_attendance_day_marks",
+      "owner": "postgres",
+      "sourceSha256": "87880dd41948b5885e2e77ce542007d627960bb0803f9a8c59d4b5b627a825ee",
+      "dependencies": [
+        "public._stage10_guard_attendance_day_marks()",
+        "public.attendance_day_marks"
+      ],
+      "parent": "public.attendance_day_marks"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_payroll_runs",
+      "owner": "postgres",
+      "sourceSha256": "883123f8062089a946443fced4e9c19e8563c7ead093ef39c9792187263a2a49",
+      "dependencies": [
+        "public._stage10_guard_payroll_runs()",
+        "public.payroll_runs"
+      ],
+      "parent": "public.payroll_runs"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_payroll_lines",
+      "owner": "postgres",
+      "sourceSha256": "2099c8b9d2c87019e2c148ef3a1c8f2b900953ff353bff8d6769417fb6bc83e7",
+      "dependencies": [
+        "public._stage10_guard_payroll_lines()",
+        "public.payroll_lines"
+      ],
+      "parent": "public.payroll_lines"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_payroll_line_segments",
+      "owner": "postgres",
+      "sourceSha256": "3f9d33c41ecf3ffda2adf753fee2dad2972935cb925e11979a124678d525231f",
+      "dependencies": [
+        "public._stage10_guard_payroll_line_segments()",
+        "public.payroll_line_segments"
+      ],
+      "parent": "public.payroll_line_segments"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_payroll_adjustments",
+      "owner": "postgres",
+      "sourceSha256": "36d7e6c19c207e6a62cc537cfbf7064fdfa1f650b81960482c48dfba42f98b2b",
+      "dependencies": [
+        "public._stage10_guard_payroll_adjustments()",
+        "public.payroll_adjustments"
+      ],
+      "parent": "public.payroll_adjustments"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_salary_payments",
+      "owner": "postgres",
+      "sourceSha256": "0955ab64d8e3ba5a437b4aaefc70e900c7f324d8af68547dc02c26ca3cacc256",
+      "dependencies": [
+        "public._stage10_guard_salary_payments()",
+        "public.salary_payments"
+      ],
+      "parent": "public.salary_payments"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_salary_payment_reversals",
+      "owner": "postgres",
+      "sourceSha256": "78ccfdb24a5819b52fb8d4979c28afa6bb376c0048cab3579f7c1c7b16278342",
+      "dependencies": [
+        "public._stage10_guard_salary_payment_reversals()",
+        "public.salary_payment_reversals"
+      ],
+      "parent": "public.salary_payment_reversals"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_staff_expenses",
+      "owner": "postgres",
+      "sourceSha256": "2dd9bb5dfc695c5e6bc1adce33e1b00bac96c5423a514ac41dbb2f5aee9c9206",
+      "dependencies": [
+        "public._stage10_guard_staff_expenses()",
+        "public.staff_expenses"
+      ],
+      "parent": "public.staff_expenses"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_business_expense_refunds",
+      "owner": "postgres",
+      "sourceSha256": "58c665f8eb71892a47bd9feac0fbc24c81b42a243ff4f5e181c0fc4cae6a4a7a",
+      "dependencies": [
+        "public._stage10_guard_business_expense_refunds()",
+        "public.business_expense_refunds"
+      ],
+      "parent": "public.business_expense_refunds"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_reimbursement_payments",
+      "owner": "postgres",
+      "sourceSha256": "2aab23bf5ea078509e883ddc48d8e33284b9102827c645d6494480bf74680b79",
+      "dependencies": [
+        "public._stage10_guard_reimbursement_payments()",
+        "public.reimbursement_payments"
+      ],
+      "parent": "public.reimbursement_payments"
+    },
+    {
+      "kind": "trigger",
+      "name": "public.trg_stage10_guard_reimbursement_payment_reversals",
+      "owner": "postgres",
+      "sourceSha256": "84b0c1f23dab1982bbaba3f254d16674417f34075983f46b4e6b3c2696f4f186",
+      "dependencies": [
+        "public._stage10_guard_reimbursement_payment_reversals()",
+        "public.reimbursement_payment_reversals"
+      ],
+      "parent": "public.reimbursement_payment_reversals"
+    }
+  ]
+}
