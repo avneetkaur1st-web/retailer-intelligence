@@ -4,7 +4,10 @@ import type {
   ReorderQueueItemRecord,
   ReorderStatus,
 } from '../types/inventory.ts'
-import { mapInventorySupabaseError } from './inventoryService.ts'
+import {
+  mapInventorySupabaseError,
+  readAllInventoryRows,
+} from './inventoryService.ts'
 
 interface ReorderQueueRow {
   id: string
@@ -89,17 +92,21 @@ export async function fetchBusinessReorderQueue(businessId: string): Promise<{
   }
 
   try {
-    const { data, error } = await client
-      .from('reorder_queue_items')
-      .select(REORDER_SELECT_COLUMNS)
-      .eq('business_id', businessId)
-      .order('created_at', { ascending: false })
+    const { rows, error } = await readAllInventoryRows<ReorderQueueRow>(
+      (from, to) =>
+        client
+          .from('reorder_queue_items')
+          .select(REORDER_SELECT_COLUMNS)
+          .eq('business_id', businessId)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to),
+    )
 
     if (error) {
       return { items: [], error: mapReorderSupabaseError(error) }
     }
 
-    const rows = (data ?? []) as ReorderQueueRow[]
     return {
       items: rows.map(mapReorderRow),
       error: null,

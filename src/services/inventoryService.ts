@@ -119,6 +119,52 @@ export function mapInventorySupabaseError(error: unknown): string {
   return message || 'Failed to complete inventory operation.'
 }
 
+/** Rows requested per page. */
+export const INVENTORY_PAGE_SIZE = 1000
+
+/**
+ * Reads every page until an empty one, so a server row limit cannot cut the
+ * list short without notice (same approach as fetchPosCatalog). `readPage` must
+ * use a fixed order that ends with id. A failed or unreadable page, or a row
+ * seen twice because the list changed between pages, fails the whole read:
+ * rows are returned only when the list is complete.
+ */
+export async function readAllInventoryRows<T extends { readonly id: string }>(
+  readPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ readonly data: unknown; readonly error: unknown }>,
+): Promise<{ rows: T[]; error: unknown }> {
+  const rows: T[] = []
+  const seen = new Set<string>()
+
+  for (;;) {
+    const { data, error } = await readPage(
+      rows.length,
+      rows.length + INVENTORY_PAGE_SIZE - 1,
+    )
+    if (error) return { rows: [], error }
+    if (!Array.isArray(data)) {
+      return {
+        rows: [],
+        error: { message: 'Records could not be loaded reliably. Try again.' },
+      }
+    }
+    if (data.length === 0) return { rows, error: null }
+
+    for (const row of data as T[]) {
+      if (seen.has(row.id)) {
+        return {
+          rows: [],
+          error: { message: 'Records changed while loading. Try again.' },
+        }
+      }
+      seen.add(row.id)
+      rows.push(row)
+    }
+  }
+}
+
 export async function fetchBusinessProducts(businessId: string): Promise<{
   products: readonly ProductRecord[]
   error: string | null
@@ -132,11 +178,16 @@ export async function fetchBusinessProducts(businessId: string): Promise<{
   }
 
   try {
-    const { data, error } = await client
-      .from('v_products_with_aging')
-      .select(PRODUCT_AGING_COLUMNS)
-      .eq('business_id', businessId)
-      .order('product_name', { ascending: true })
+    const { rows, error } = await readAllInventoryRows<ProductWithAgingRow>(
+      (from, to) =>
+        client
+          .from('v_products_with_aging')
+          .select(PRODUCT_AGING_COLUMNS)
+          .eq('business_id', businessId)
+          .order('product_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+    )
 
     if (error) {
       return {
@@ -145,7 +196,6 @@ export async function fetchBusinessProducts(businessId: string): Promise<{
       }
     }
 
-    const rows = (data ?? []) as ProductWithAgingRow[]
     return {
       products: rows.map(mapProductRow),
       error: null,
