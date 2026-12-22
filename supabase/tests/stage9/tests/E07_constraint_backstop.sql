@@ -12,7 +12,10 @@
 --   E07f request_fingerprint 'xyz'              sales_fingerprint_format_check
 --   E07g line_total 9.99 for 1 x 10.00          sale_items_line_total_math_check
 --   E07h quantity 0 (totals 0)                  sale_items_quantity_check
--- Expected 23503: E07i line pointing at BB's product   sale_items_product_business_fk
+-- Expected 22023, no constraint name: E07i line pointing at BB's product
+--   Needs migration 015: its BEFORE INSERT trigger trg_sale_product_classification
+--   refuses this reference before the foreign key is reached (23503 without 015).
+-- Catalog check: E07j sale_items_product_business_fk still exists and is validated.
 -- Positive control: the base header and a correct line insert fine.
 -- Cleanup:   automatic (runner ROLLBACK)
 -- =============================================================================
@@ -74,7 +77,7 @@ BEGIN
     ('E07h', 3::smallint, '9a1e5000-0000-4000-8000-000000000303'::uuid, 0.000, 10.00, 0.00,
       '23514', 'sale_items_quantity_check'),
     ('E07i', 4::smallint, '9a1e5000-0000-4000-8000-000000000306'::uuid, 1.000, 10.00, 10.00,
-      '23503', 'sale_items_product_business_fk')
+      '22023', '')
   ) AS v(case_id, line_no, pid, qty, price, ltotal, exp_st, exp_cn)
   LOOP
     st := NULL; cn := NULL;
@@ -91,6 +94,21 @@ BEGIN
     END IF;
     RAISE NOTICE 'PASS %: % %', r.case_id, st, cn;
   END LOOP;
+
+  -- E07j: E07i no longer reaches the foreign key, so confirm that it is still there.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_constraint AS c
+    WHERE c.conrelid = 'public.sale_items'::regclass
+      AND c.confrelid = 'public.products'::regclass
+      AND c.conname = 'sale_items_product_business_fk'
+      AND c.contype = 'f'
+      AND c.convalidated
+  ) THEN
+    RAISE EXCEPTION 'FAIL E07j: sale_items_product_business_fk is missing or not validated'
+      USING ERRCODE = 'P0004';
+  END IF;
+  RAISE NOTICE 'PASS E07j: sale_items_product_business_fk exists and is validated';
 
   RAISE NOTICE 'PASS FILE E07_constraint_backstop';
 END

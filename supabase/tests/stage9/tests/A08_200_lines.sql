@@ -19,7 +19,7 @@ DO $t$
 DECLARE
   c_ba constant uuid := '9a1e5000-0000-4000-8000-000000000201';
   c_u1 constant uuid := '9a1e5000-0000-4000-8000-000000000101';
-  c_batch constant uuid := '9a1e5000-0000-4000-8000-000000000500';
+  c_batch constant uuid := '9a1e5000-0000-4000-8000-0000000005a8';
 BEGIN
   INSERT INTO public.products (
     id, business_id, sku, product_name, category, unit_label,
@@ -31,6 +31,13 @@ BEGIN
          'Test Bulk Item ' || lpad(g.n::text, 3, '0'),
          'Test Bulk', 'units', 0.50, 1.00, 1.000, true
   FROM generate_series(1, 200) AS g(n);
+
+  IF pg_catalog.to_regclass('public.inventory_import_batches') IS NOT NULL THEN
+    INSERT INTO public.inventory_import_batches (
+      id, business_id, idempotency_key, request_fingerprint, existing_policy,
+      item_count, added_count, updated_count, skipped_count, created_by
+    ) VALUES (c_batch, c_ba, c_batch, repeat('a',64), 'skip', 200, 200, 0, 0, c_u1);
+  END IF;
 
   INSERT INTO public.inventory_movements (
     id, business_id, product_id, movement_type, quantity_delta,

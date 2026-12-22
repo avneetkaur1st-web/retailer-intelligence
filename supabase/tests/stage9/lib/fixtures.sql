@@ -46,6 +46,7 @@ DECLARE
   c_ph1 constant uuid := '9a1e5000-0000-4000-8000-000000000307';
   c_ph2 constant uuid := '9a1e5000-0000-4000-8000-000000000308';
   c_batch constant uuid := '9a1e5000-0000-4000-8000-000000000500';
+  v_batch_b uuid := c_batch;
   c_instance constant uuid := '00000000-0000-0000-0000-000000000000';
 BEGIN
   -- ---- Harness gate: refuse to write anything unless lib/preamble.sql has
@@ -118,6 +119,18 @@ BEGIN
     (c_ph1, c_ba, 'TEST-HIGH-1',   'Test High Value 1',  'Test Grocery', 'units', 1.00,   999999999.99, 2000.000,  true),
     (c_ph2, c_ba, 'TEST-HIGH-2',   'Test High Value 2',  'Test Grocery', 'units', 1.00,   999999999.99, 2000.000,  true);
 
+  -- A test against installed 014 needs real fixture batch headers. A pre-013
+  -- fixture has its original historical references, with no audit fabrication.
+  IF pg_catalog.to_regclass('public.inventory_import_batches') IS NOT NULL THEN
+    v_batch_b := '9a1e5000-0000-4000-8000-000000000509';
+    INSERT INTO public.inventory_import_batches (
+      id, business_id, idempotency_key, request_fingerprint, existing_policy,
+      item_count, added_count, updated_count, skipped_count, created_by
+    ) VALUES
+      (c_batch, c_ba, c_batch, repeat('a',64), 'skip', 7, 7, 0, 0, c_u1),
+      (v_batch_b, c_bb, v_batch_b, repeat('b',64), 'skip', 1, 1, 0, 0, c_u2);
+  END IF;
+
   -- ---- Opening stock history (mirrors import_inventory_batch: one
   --      initial_import movement per product with stock > 0) ------------------
   INSERT INTO public.inventory_movements (
@@ -129,7 +142,7 @@ BEGIN
     ('9a1e5000-0000-4000-8000-000000000502', c_ba, c_p2,  'initial_import',    5.000, 0,    5.000, 18.50,  c_batch, 'Test fixture initial import', c_u1),
     ('9a1e5000-0000-4000-8000-000000000503', c_ba, c_p3,  'initial_import',    2.500, 0,    2.500, 120.00, c_batch, 'Test fixture initial import', c_u1),
     ('9a1e5000-0000-4000-8000-000000000504', c_ba, c_p4,  'initial_import',    3.000, 0,    3.000, 10.00,  c_batch, 'Test fixture initial import', c_u1),
-    ('9a1e5000-0000-4000-8000-000000000506', c_bb, c_pb,  'initial_import',   10.000, 0,   10.000, 5.00,   c_batch, 'Test fixture initial import', c_u2),
+    ('9a1e5000-0000-4000-8000-000000000506', c_bb, c_pb,  'initial_import',   10.000, 0,   10.000, 5.00,   v_batch_b, 'Test fixture initial import', c_u2),
     ('9a1e5000-0000-4000-8000-000000000507', c_ba, c_ph1, 'initial_import', 2000.000, 0, 2000.000, 1.00,   c_batch, 'Test fixture initial import', c_u1),
     ('9a1e5000-0000-4000-8000-000000000508', c_ba, c_ph2, 'initial_import', 2000.000, 0, 2000.000, 1.00,   c_batch, 'Test fixture initial import', c_u1);
 

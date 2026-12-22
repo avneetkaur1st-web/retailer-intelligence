@@ -1,8 +1,9 @@
 -- =============================================================================
 -- E03  Price, cost and name are snapshotted at checkout
+-- Prerequisite: migration 014 (authorised cost-update RPC).
 -- Operation:
 --   1. U1 sells P2 x "1" (key ...04e3) at price 25.00, cost 18.50, name 'Test Soap'
---   2. U1 edits P2 through the normal column grants:
+--   2. U1 edits P2 through metadata grants and authorised Stage 3A cost RPC:
 --      selling_price 30.00, unit_cost 20.00, product_name 'Renamed Soap'
 --   3. U1 sells P2 x "1" again (key ...04e4)
 -- Expected:  INV-000001 line still 25.00 / 18.50 / 'Test Soap' (unchanged);
@@ -25,8 +26,10 @@ BEGIN
     RAISE EXCEPTION 'FAIL E03: first sale total %', v_r->>'total_amount' USING ERRCODE = 'P0004';
   END IF;
 
+  PERFORM public.update_product_unit_cost('9a1e5000-0000-4000-8000-000000000302', '9a1e5000-0000-4000-8000-0000000004e5', 20.00, 'Stage 9 snapshot test');
+
   UPDATE public.products
-  SET selling_price = 30.00, unit_cost = 20.00, product_name = 'Renamed Soap'
+  SET selling_price = 30.00, product_name = 'Renamed Soap'
   WHERE id = '9a1e5000-0000-4000-8000-000000000302';
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n <> 1 THEN

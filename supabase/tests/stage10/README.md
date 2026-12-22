@@ -146,6 +146,8 @@ migration 011 was not touched.
 - Account deletion was tested directly in PostgreSQL, not through Supabase Auth.
 - Deleting the account of an owner with inventory movements is still refused as
   a whole (Stage 7B issue L2, not fixed). J04 confirms that nothing changes.
+  *Later change: J04 was updated for Stage 3A migration 013 and has not been run
+  since. It now needs 013 to be installed already; this runner does not load it.*
 - Names typed into free-text notes and reasons are not anonymized.
 
 **Deferred to the final integration audit (not yet tested):**

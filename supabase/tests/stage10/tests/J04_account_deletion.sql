@@ -1,5 +1,8 @@
 -- J04_account_deletion | account deletion: cascade, archive, anonymization and cleared user references
 -- Stage 10 draft only (migrations 005 to 011). The runner supplies fixtures and rolls back.
+-- PREREQUISITE: Stage 3A migration 013 must already be INSTALLED in the test project,
+-- because this test deletes an owner with stock history. The Stage 10 runner does
+-- not load 013. Without it this test fails at the first check and nothing else runs.
 DO $test$
 BEGIN
   IF current_setting('plpgsql.check_asserts') IS DISTINCT FROM 'on' THEN
@@ -11,6 +14,8 @@ BEGIN
     AND current_user = 'postgres', 'requires the draft harness transaction';
   ASSERT to_regprocedure('public.anonymize_former_employee(uuid)') IS NOT NULL,
     'migration 011 is not loaded in this transaction';
+  ASSERT to_regprocedure('public.guard_inventory_movement_insert()') IS NOT NULL,
+    'PREREQUISITE MISSING: J04 needs Stage 3A migration 013 to be installed; this runner does not load it';
 END;
 $test$;
 
@@ -188,12 +193,13 @@ DECLARE
 BEGIN
   BEGIN
     DELETE FROM auth.users WHERE id = '9a1e5100-0000-4000-8000-000000000102';
-    ASSERT false, 'an owner with inventory movements: unexpected success';
+    ASSERT (SELECT e.is_anonymized FROM public.employees AS e WHERE e.id = current_setting('rtest.b1')::uuid),
+      'the deletion must have started its work';
+    RAISE EXCEPTION 'forced failure after the deletion' USING ERRCODE = 'RTFRC';
   EXCEPTION WHEN others THEN
     GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_hint = PG_EXCEPTION_HINT, v_message = MESSAGE_TEXT;
-    ASSERT v_state = '42501',
-      'an owner with inventory movements: got ' || v_state || ' [' || COALESCE(v_hint, '') || '] ' || v_message;
-    ASSERT v_message LIKE 'inventory_movements is strictly append-only%', 'an owner with inventory movements: wrong message: ' || v_message;
+    ASSERT v_state = 'RTFRC',
+      'deleting an owner with inventory movements: got ' || v_state || ' [' || COALESCE(v_hint, '') || '] ' || v_message;
   END;
   ASSERT current_setting('rtest.snap') = (SELECT jsonb_build_object(
         'employees', (SELECT jsonb_agg(to_jsonb(e) ORDER BY e.id) FROM public.employees AS e),
@@ -275,6 +281,48 @@ BEGIN
   ASSERT (SELECT count(*) FROM public.reimbursement_payment_reversals AS t WHERE t.created_by = '9a1e5100-0000-4000-8000-000000000101') = 0, 'reimbursement_payment_reversals.created_by is cleared';
   ASSERT (SELECT count(*) > 0 AND bool_and(t.created_by = '9a1e5100-0000-4000-8000-000000000102') FROM public.employees AS t WHERE t.business_id = '9a1e5100-0000-4000-8000-000000000202'), 'employees of the other owner keeps its reference';
   ASSERT (SELECT count(*) > 0 AND bool_and(t.created_by = '9a1e5100-0000-4000-8000-000000000102') FROM public.employee_compensation AS t WHERE t.business_id = '9a1e5100-0000-4000-8000-000000000202'), 'employee_compensation of the other owner keeps its reference';
+END;
+$test$;
+
+RESET ROLE;
+SET LOCAL request.jwt.claims = '';
+DO $test$
+DECLARE
+  v_movement jsonb;
+  v_state text;
+  v_message text;
+BEGIN
+  -- Since migration 013, an owner with inventory movements can be deleted too.
+  SELECT to_jsonb(m) INTO STRICT v_movement FROM public.inventory_movements AS m WHERE m.product_id = '9a1e5100-0000-4000-8000-000000000671';
+  ASSERT v_movement->>'created_by' = '9a1e5100-0000-4000-8000-000000000102', 'the movement refers to the owner';
+  DELETE FROM auth.users WHERE id = '9a1e5100-0000-4000-8000-000000000102';
+  ASSERT FOUND, 'user not deleted';
+  ASSERT NOT EXISTS (SELECT 1 FROM public.profiles AS p WHERE p.id = '9a1e5100-0000-4000-8000-000000000102'), 'the profile is deleted with the user';
+  ASSERT (SELECT b.owner_user_id IS NULL AND NOT b.is_active AND b.archived_at IS NOT NULL FROM public.businesses AS b WHERE b.id = '9a1e5100-0000-4000-8000-000000000202'), 'the business is archived';
+  ASSERT (SELECT e.full_name = 'Former employee' AND e.is_anonymized AND e.created_by IS NULL FROM public.employees AS e WHERE e.id = current_setting('rtest.b1')::uuid), 'staff are masked';
+  ASSERT (SELECT to_jsonb(m) = v_movement || '{"created_by":null}'::jsonb FROM public.inventory_movements AS m WHERE m.product_id = '9a1e5100-0000-4000-8000-000000000671'),
+    'the movement is kept and only its user reference is cleared';
+  BEGIN
+    UPDATE public.inventory_movements SET note = 'tampered' WHERE product_id = '9a1e5100-0000-4000-8000-000000000671';
+    ASSERT false, 'changing the movement: unexpected success';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT;
+    ASSERT v_state = '42501' AND v_message = 'inventory_movements is strictly append-only; updates, deletes and truncation are forbidden.', 'changing the movement: got ' || v_state || ' ' || v_message;
+  END;
+  BEGIN
+    DELETE FROM public.inventory_movements WHERE product_id = '9a1e5100-0000-4000-8000-000000000671';
+    ASSERT false, 'deleting the movement: unexpected success';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT;
+    ASSERT v_state = '42501' AND v_message = 'inventory_movements is strictly append-only; updates, deletes and truncation are forbidden.', 'deleting the movement: got ' || v_state || ' ' || v_message;
+  END;
+  BEGIN
+    UPDATE public.inventory_movements SET created_by = '9a1e5100-0000-4000-8000-000000000103' WHERE product_id = '9a1e5100-0000-4000-8000-000000000671';
+    ASSERT false, 'setting a user again: unexpected success';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT;
+    ASSERT v_state = '42501' AND v_message = 'inventory_movements is strictly append-only; updates, deletes and truncation are forbidden.', 'setting a user again: got ' || v_state || ' ' || v_message;
+  END;
 END;
 $test$;
 
