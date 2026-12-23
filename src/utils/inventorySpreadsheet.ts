@@ -8,6 +8,7 @@ import type {
   InventoryThresholds,
   ValidatedImportRow,
 } from '../types/inventory.ts'
+import { downloadFile } from './downloadFile.ts'
 import {
   calculateProfitMarginPercent,
   formatInr,
@@ -71,7 +72,15 @@ export async function readWorkbookFromFile(file: File): Promise<{
   sheetNames: string[]
 }> {
   const buffer = await file.arrayBuffer()
-  const workbook = XLSX.read(buffer, { type: 'array' })
+  if (file.name.toLowerCase().endsWith('.csv')) {
+    try {
+      return readWorkbookFromCsvText(new TextDecoder('utf-8', { fatal: true }).decode(buffer))
+    } catch {
+      // Not UTF-8: let the reader below detect the encoding.
+    }
+  }
+  // raw: CSV cells stay text, so a SKU such as 00123 or 10-12 is not changed.
+  const workbook = XLSX.read(buffer, { type: 'array', raw: true })
   return {
     workbook,
     sheetNames: [...workbook.SheetNames],
@@ -82,7 +91,7 @@ export function readWorkbookFromCsvText(csvText: string): {
   workbook: XLSX.WorkBook
   sheetNames: string[]
 } {
-  const workbook = XLSX.read(csvText, { type: 'string' })
+  const workbook = XLSX.read(csvText, { type: 'string', raw: true })
   return {
     workbook,
     sheetNames: [...workbook.SheetNames],
@@ -141,20 +150,25 @@ export function suggestColumnMapping(headers: readonly string[]): ColumnMapping 
   }
 
   const allFields = [...REQUIRED_IMPORT_FIELDS, ...OPTIONAL_IMPORT_FIELDS]
-  for (const { field } of allFields) {
-    const aliases = FIELD_HEADER_ALIASES[field]
-    const match = headers.find((header) => {
-      if (usedHeaders.has(header)) return false
-      const normalized = normalizeHeaderKey(header)
-      return aliases.some(
-        (alias) => normalized === alias || normalized.includes(alias),
-      )
-    })
-    if (match) {
-      mapping[field] = match
-      usedHeaders.add(match)
+  const assignMatches = (matches: (header: string, alias: string) => boolean) => {
+    for (const { field } of allFields) {
+      if (mapping[field]) continue
+      for (const alias of FIELD_HEADER_ALIASES[field]) {
+        const match = headers.find(
+          (header) =>
+            !usedHeaders.has(header) && matches(normalizeHeaderKey(header), alias),
+        )
+        if (match) {
+          mapping[field] = match
+          usedHeaders.add(match)
+          break
+        }
+      }
     }
   }
+  // Exact names first, so "HSN Code" is not taken as the SKU when "SKU" exists.
+  assignMatches((header, alias) => header === alias)
+  assignMatches((header, alias) => header.includes(alias))
 
   return mapping
 }
@@ -410,19 +424,22 @@ export function validateImportedRows(
   }
 }
 
-export function exportInventoryToCsv(
-  items: readonly InventoryItem[],
+/** The CSV text of the inventory report; starts with a BOM so Excel shows ₹ and Hindi correctly. */
+export function inventoryToCsv(
+  items: readonly (InventoryItem & { readonly isActive?: boolean; readonly posEligible?: boolean })[],
   thresholds: InventoryThresholds,
-  filename = 'retailer-intelligence-inventory.csv',
-): void {
+): string {
   const exportRows = items.map((item) => {
     const status = evaluateStockStatus(item, thresholds)
+    const isSold = item.posEligible !== false
     const statusLabel =
-      status === 'dead_stock'
-        ? `Dead Stock (${item.unsoldDays}d)`
-        : status === 'low_stock'
-          ? 'Low Stock'
-          : 'Healthy'
+      item.isActive === false
+        ? 'Archived'
+        : status === 'dead_stock'
+          ? `Dead Stock (${item.unsoldDays}d)`
+          : status === 'low_stock'
+            ? 'Low Stock'
+            : 'Healthy'
     const margin = calculateProfitMarginPercent(item.unitCost, item.sellingPrice)
 
     return {
@@ -431,23 +448,21 @@ export function exportInventoryToCsv(
       Category: item.category,
       'Current Stock': `${item.currentStock} ${item.unitLabel}`,
       'Unit Cost': formatInr(item.unitCost),
-      'Selling Price': formatInr(item.sellingPrice),
-      'Profit Margin': formatMarginPercent(margin),
+      'Selling Price': isSold ? formatInr(item.sellingPrice) : 'N/A',
+      'Profit Margin': isSold ? formatMarginPercent(margin) : 'N/A',
       'Stock Status': statusLabel,
       'Stock Value (Cost)': formatInr(item.currentStock * item.unitCost),
     }
   })
 
   const worksheet = XLSX.utils.json_to_sheet(exportRows)
-  const csvContent = XLSX.utils.sheet_to_csv(worksheet)
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
+  return `\uFEFF${XLSX.utils.sheet_to_csv(worksheet)}`
+}
 
-  const link = document.createElement('a')
-  link.href = url
-  link.setAttribute('download', filename)
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
+export function exportInventoryToCsv(
+  items: readonly InventoryItem[],
+  thresholds: InventoryThresholds,
+  filename = 'retailer-intelligence-inventory.csv',
+): void {
+  downloadFile(filename, inventoryToCsv(items, thresholds), 'text/csv;charset=utf-8;')
 }

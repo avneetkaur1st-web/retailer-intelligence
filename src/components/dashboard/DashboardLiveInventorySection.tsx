@@ -29,6 +29,7 @@ import type {
   SmartReorderRecommendation,
 } from '../../types/inventory.ts'
 import { formatInr, formatMarginPercent } from '../../utils/formatCurrency.ts'
+import { remainingReorderQuantity } from '../../utils/inventoryAnalytics.ts'
 import {
   evaluateStockStatus,
   getEffectiveReorderThreshold,
@@ -176,7 +177,7 @@ export function DashboardLiveInventorySection({
         current.queuedEntry = entry
       } else {
         current.orderedCount += 1
-        current.orderedQuantity += entry.suggestedQuantity ?? 0
+        current.orderedQuantity += Math.max(0, remainingReorderQuantity(entry) ?? 0)
       }
       map.set(entry.productId, current)
     }

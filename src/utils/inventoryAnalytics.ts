@@ -176,6 +176,7 @@ export function computeCategoryBreakdown(
       totalUnits: number
       totalCostValue: number
       potentialRetailValue: number
+      sellableCostValue: number
       healthyCount: number
       lowStockCount: number
       deadStockCount: number
@@ -192,6 +193,7 @@ export function computeCategoryBreakdown(
       totalUnits: 0,
       totalCostValue: 0,
       potentialRetailValue: 0,
+      sellableCostValue: 0,
       healthyCount: 0,
       lowStockCount: 0,
       deadStockCount: 0,
@@ -205,6 +207,7 @@ export function computeCategoryBreakdown(
     bucket.totalUnits += item.currentStock
     bucket.totalCostValue += costValue
     bucket.potentialRetailValue += retailValue
+    if (item.posEligible !== false) bucket.sellableCostValue += costValue
 
     const status = evaluateStockStatus(item, thresholds)
     if (status === 'dead_stock') {
@@ -230,7 +233,8 @@ export function computeCategoryBreakdown(
         totalCostValue,
         potentialRetailValue,
         potentialUnrealizedGrossProfit: roundTo2Decimals(
-          potentialRetailValue - totalCostValue,
+          // Raw materials are not sold, so their cost is not a loss.
+          potentialRetailValue - roundTo2Decimals(b.sellableCostValue),
         ),
         healthyCount: b.healthyCount,
         lowStockCount: b.lowStockCount,
@@ -300,6 +304,7 @@ const URGENCY_RANK: Record<ReorderUrgencyTier, number> = {
 /**
  * Generates deterministic, threshold-based reorder recommendations for active low-stock SKUs.
  * - Excludes archived products, dead-stock products, and SKUs already queued.
+ * - Excludes finished goods, which the store makes itself instead of ordering.
  * - Sums all active 'ordered' entries per SKU and deducts them from target shortfall.
  * - Computes target level from effective reorder threshold * healthyBarMaxMultiplier.
  * - Never fabricates sales velocity, demand forecasts, or days-of-cover.
@@ -316,7 +321,7 @@ export function computeSmartReorderRecommendations(
   const recommendations: SmartReorderRecommendation[] = []
 
   for (const product of products) {
-    if (!product.isActive) continue
+    if (!product.isActive || product.productClassification === 'finished_good') continue
 
     const status = evaluateStockStatus(product, thresholds)
     if (status !== 'low_stock') continue

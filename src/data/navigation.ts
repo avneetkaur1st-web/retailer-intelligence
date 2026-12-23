@@ -15,6 +15,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
+import { getFiscalLabel } from '../utils/dateLabels.ts'
 import type {
   AppNavItem,
   AppShellConfig,
@@ -144,7 +145,7 @@ export const RETAILER_SHELL_CONFIG: AppShellConfig = {
     subtitle: 'Pune, MH • Demo Retailer Profile',
     dotAriaLabel: 'Demo store active',
   },
-  fiscalLabel: 'FY 2026–27 • Dec',
+  fiscalLabel: getFiscalLabel(),
   statusBadgeLabel: 'POS Live',
   user: {
     initials: 'RK',
@@ -164,7 +165,7 @@ export const INVESTOR_SHELL_CONFIG: AppShellConfig = {
     subtitle: 'Mumbai • Demo Investor Account',
     dotAriaLabel: 'Demo investor account active',
   },
-  fiscalLabel: 'FY 2026–27 • Dec',
+  fiscalLabel: getFiscalLabel(),
   statusBadgeLabel: 'NDA Protected',
   user: {
     initials: 'AM',
