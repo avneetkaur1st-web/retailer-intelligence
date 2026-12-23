@@ -173,8 +173,9 @@ function ok<T>(result: Outcome<T>): T {
 const refused = (result: Outcome<unknown>, message: string) =>
   assert.equal(result.ok ? 'a report' : result.error.message, message)
 
+// Version 1 of every report. Version 2 of the profit report has its own file.
 async function live(type: ReportType, period = FEB, tables = books(), w = mark()): Promise<StaffReport> {
-  return ok(await loadLiveReport(database(tables, w).client, request(type, period)))
+  return ok(await loadLiveReport(database(tables, w).client, request(type, period), 1))
 }
 const figure = (view: StaffReport, key: string) => view.report.figures.find((f) => f.key === key)?.value ?? assert.fail(key)
 const rows = (view: StaffReport, key: string) => view.report.tables.find((t) => t.key === key)!.rows
@@ -371,7 +372,7 @@ describe('watermark and isolation', () => {
   it('filters every query by business and by the captured numbers, in a fixed order', async () => {
     for (const type of REPORT_TYPES) {
       const { client, queries } = database(books(), mark())
-      ok(await loadLiveReport(client, request(type)))
+      ok(await loadLiveReport(client, request(type), 1))
       for (const { table, filters, order } of queries) {
         const has = (op: string, column: string, v: unknown) => filters.some((f) => f[0] === op && f[1] === column && f[2] === v)
         assert.ok(has('eq', 'business_id', BA), `${type} ${table} business`)
@@ -397,7 +398,7 @@ describe('watermark and isolation', () => {
       q.range = async (a, b) => { const page = await range(a, b); return { ...page, data: page.data.map((r) => ({ ...r, business_id: BB })) } }
       return q
     } } as unknown as StaffClient
-    for (const type of REPORT_TYPES) assert.equal((await loadLiveReport(leaky, request(type))).ok, false)
+    for (const type of REPORT_TYPES) assert.equal((await loadLiveReport(leaky, request(type), 1)).ok, false)
   })
 
   it('refuses when access is denied, the app is not connected, or the answer is not usable', async () => {
@@ -502,7 +503,19 @@ describe('reproducing a report', () => {
     const digests: Record<string, string> = {}
     for (const type of REPORT_TYPES) digests[type] = (await live(type)).reference!.result_digest.slice(0, 16)
     assert.deepEqual(digests, DIGESTS_V1)
-    assert.deepEqual([...CALCULATION_VERSIONS.keys()], [1])
+    assert.deepEqual([...CALCULATION_VERSIONS.keys()], [1, 2])
+  })
+
+  // Printed by the app before version 2 of the profit report existed.
+  it('references exported earlier are still read and repeated exactly', async () => {
+    assert.equal(FROZEN_REFERENCES_V1.length, REPORT_TYPES.length)
+    for (const text of FROZEN_REFERENCES_V1) {
+      const reference = parseReference(text)
+      assert.ok(reference)
+      const result = ok(await reproduceReport(database(books(), mark(5, 99)).client, BA, reference))
+      assert.ok(result.status === 'reproduced', reference.report_type)
+      assert.equal(serializeReference(result.report.reference!), text)
+    }
   })
 
   it('the digest covers every number and ignores names', async () => {
@@ -638,3 +651,14 @@ const DIGESTS_V1: Record<ReportType, string> = {
   // Set again when half days were added, before any version was released.
   attendance_summary: '051da0312804cf82',
 }
+
+const FROZEN_REFERENCES_V1: readonly string[] = [
+  '{"ref_format":1,"report_type":"net_operating_profit","business_id":"aaaaaaaa-0000-4000-8000-000000000001","period":{"start_date":"2027-02-01","end_date_exclusive":"2027-03-01"},"timezone":"Asia/Kolkata","sales_seq":5,"staff_seq":20,"calculation_version":1,"rules_version":"stage10-rules-1","captured_at":"2027-04-05T09:12:33.500000Z","result_digest":"c36512eec5bf11c37823bba826a329e187b02e00a4fe47b7c43e37451ee4ac42"}',
+  '{"ref_format":1,"report_type":"operating_expenses","business_id":"aaaaaaaa-0000-4000-8000-000000000001","period":{"start_date":"2027-02-01","end_date_exclusive":"2027-03-01"},"timezone":"Asia/Kolkata","sales_seq":5,"staff_seq":20,"calculation_version":1,"rules_version":"stage10-rules-1","captured_at":"2027-04-05T09:12:33.500000Z","result_digest":"65f404c476668d8755f608154ec1b18678b520ebaede7088859a298e1b6972a6"}',
+  '{"ref_format":1,"report_type":"payroll_register","business_id":"aaaaaaaa-0000-4000-8000-000000000001","period":{"start_date":"2027-02-01","end_date_exclusive":"2027-03-01"},"timezone":"Asia/Kolkata","sales_seq":5,"staff_seq":20,"calculation_version":1,"rules_version":"stage10-rules-1","captured_at":"2027-04-05T09:12:33.500000Z","result_digest":"111b445c703f01580dae7b0e0ca5f5eae5457d47e1d29bfbe5579099a92d324d"}',
+  '{"ref_format":1,"report_type":"salary_history","business_id":"aaaaaaaa-0000-4000-8000-000000000001","period":{"start_date":"2027-02-01","end_date_exclusive":"2027-03-01"},"timezone":"Asia/Kolkata","sales_seq":5,"staff_seq":20,"calculation_version":1,"rules_version":"stage10-rules-1","captured_at":"2027-04-05T09:12:33.500000Z","result_digest":"d70e97731ba67fe4c1194ff72d810974d4ec59ae693c546d8eb19302ad4e3a24"}',
+  '{"ref_format":1,"report_type":"staff_expenses","business_id":"aaaaaaaa-0000-4000-8000-000000000001","period":{"start_date":"2027-02-01","end_date_exclusive":"2027-03-01"},"timezone":"Asia/Kolkata","sales_seq":5,"staff_seq":20,"calculation_version":1,"rules_version":"stage10-rules-1","captured_at":"2027-04-05T09:12:33.500000Z","result_digest":"7ec6246f258843d062e31740163572484efa73c1edff7df7522133c00db76806"}',
+  '{"ref_format":1,"report_type":"staff_cash","business_id":"aaaaaaaa-0000-4000-8000-000000000001","period":{"start_date":"2027-02-01","end_date_exclusive":"2027-03-01"},"timezone":"Asia/Kolkata","sales_seq":5,"staff_seq":20,"calculation_version":1,"rules_version":"stage10-rules-1","captured_at":"2027-04-05T09:12:33.500000Z","result_digest":"eab6499130335fc242d2950d2c9664be38127cb5801cee62c92d437b0194890c"}',
+  '{"ref_format":1,"report_type":"balances_owed","business_id":"aaaaaaaa-0000-4000-8000-000000000001","period":{"start_date":"2027-02-01","end_date_exclusive":"2027-03-01"},"timezone":"Asia/Kolkata","sales_seq":5,"staff_seq":20,"calculation_version":1,"rules_version":"stage10-rules-1","captured_at":"2027-04-05T09:12:33.500000Z","result_digest":"8eda5998f74c89d73134c9a686b14ce758016d95a0231997529fb30c34e38712"}',
+  '{"ref_format":1,"report_type":"attendance_summary","business_id":"aaaaaaaa-0000-4000-8000-000000000001","period":{"start_date":"2027-02-01","end_date_exclusive":"2027-03-01"},"timezone":"Asia/Kolkata","sales_seq":5,"staff_seq":20,"calculation_version":1,"rules_version":"stage10-rules-1","captured_at":"2027-04-05T09:12:33.500000Z","result_digest":"051da0312804cf82993fe16e90fda4a234980810cbf421dfce6854a37585489b"}',
+]

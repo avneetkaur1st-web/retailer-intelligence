@@ -21,6 +21,7 @@ import { LandingPage } from './pages/LandingPage.tsx'
 import { MySubmittedInterestsPage } from './pages/MySubmittedInterestsPage.tsx'
 import { OwnerApprovalsPage } from './pages/OwnerApprovalsPage.tsx'
 import { PosCheckoutPage } from './pages/PosCheckoutPage.tsx'
+import { ProductionPage } from './pages/ProductionPage.tsx'
 import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx'
 import { RetailerDashboardPage } from './pages/RetailerDashboardPage.tsx'
 import { SalesHistoryPage } from './pages/SalesHistoryPage.tsx'
@@ -126,6 +127,14 @@ export function App() {
                   element={
                     <RetailerAppShell pageTitle="Inventory Management">
                       <InventoryManagementPage />
+                    </RetailerAppShell>
+                  }
+                />
+                <Route
+                  path="/production"
+                  element={
+                    <RetailerAppShell pageTitle="Production">
+                      <ProductionPage />
                     </RetailerAppShell>
                   }
                 />

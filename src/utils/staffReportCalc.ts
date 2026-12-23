@@ -508,14 +508,47 @@ function calcV1(type: ReportType, data: ReportData, period: ReportPeriod, cutoff
 }
 
 // ---------------------------------------------------------------------------
-// Versions
+// Version 2: net operating profit only
 // ---------------------------------------------------------------------------
 
 export type ReportCalculation = typeof calcV1
 
+/**
+ * Version 1 unchanged, followed by what was spent on production. For information
+ * only: that cost becomes the cost of the finished goods and is already deducted
+ * as cost of goods sold when they are sold.
+ */
+const calcV2: ReportCalculation = (type, data, period, cutoff) => {
+  const { production } = data
+  if (type !== 'net_operating_profit' || production === undefined) throw new ReportDataError('production cost')
+  const report = calcV1(type, data, period, cutoff)
+  const memo = (key: string, label: string, value: bigint): ReportFigure =>
+    ({ key: `memo.production_${key}`, label: `${label} (information only)`, unit: 'money', value })
+  return {
+    ...report,
+    calculationVersion: 2,
+    figures: [
+      ...report.figures,
+      memo('materials', 'Production materials', production.materialsPaise),
+      memo('wastage', 'Production wastage', production.wastagePaise),
+      memo('extra', 'Production extra cost', production.extraPaise),
+      memo('total', 'Total production cost', production.totalPaise),
+    ],
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Versions
+// ---------------------------------------------------------------------------
+
 /** Every released version stays here, so old exports can be reproduced. */
-export const CALCULATION_VERSIONS: ReadonlyMap<number, ReportCalculation> = new Map([[1, calcV1]])
+export const CALCULATION_VERSIONS: ReadonlyMap<number, ReportCalculation> = new Map([[1, calcV1], [2, calcV2]])
 export const CURRENT_CALCULATION_VERSION = 1
+/** From this version on, a calculation needs the production numbers. */
+export const PRODUCTION_CALCULATION_VERSION = 2
+
+export const currentVersion = (type: ReportType): number =>
+  type === 'net_operating_profit' ? PRODUCTION_CALCULATION_VERSION : CURRENT_CALCULATION_VERSION
 
 /** Every number of a report as [line key, whole number], for its digest. */
 export function digestLines(report: CalculatedReport): [string, string][] {

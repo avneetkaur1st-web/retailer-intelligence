@@ -12,6 +12,7 @@ import {
   REPORT_TITLES,
   serializeReference,
 } from './reportReference.ts'
+import { PRODUCTION_CALCULATION_VERSION } from './staffReportCalc.ts'
 
 /**
  * Text that a spreadsheet could run as a formula gets a leading apostrophe.
@@ -61,7 +62,10 @@ export function describeReport(view: StaffReport): Line[] {
     lines.push(['Payroll not tracked', `${months(report.untrackedMonths)}: before the first finalized payroll month.`])
   }
   if (report.type === 'net_operating_profit' || report.type === 'operating_expenses') {
-    lines.push(['Scope', 'Counts only expenses recorded under staff expenses. Rent, electricity, taxes and other costs are not included.'])
+    const expenses = 'Counts only expenses recorded under staff expenses. Rent, electricity, taxes and other costs are not included.'
+    const production =
+      ' Production costs are shown for information only and are not deducted again: they are part of the cost of goods sold once the finished goods are sold.'
+    lines.push(['Scope', report.calculationVersion >= PRODUCTION_CALCULATION_VERSION ? expenses + production : expenses])
   }
   if (report.type === 'balances_owed') {
     lines.push(['Scope', 'Everything still owed at the time above, for all finalized months, whatever the period.'])

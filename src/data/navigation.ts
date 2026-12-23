@@ -3,6 +3,7 @@ import {
   CalendarClock,
   ChartNoAxesColumn,
   ClipboardCheck,
+  Factory,
   HandCoins,
   Handshake,
   Landmark,
@@ -64,6 +65,12 @@ export const RETAILER_NAV_ITEMS: readonly AppNavItem[] = [
     label: 'Inventory Management',
     to: '/inventory',
     icon: Package,
+    end: true,
+  },
+  {
+    label: 'Production',
+    to: '/production',
+    icon: Factory,
     end: true,
   },
   {
