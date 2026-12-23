@@ -16,7 +16,7 @@ test project, but the staff pages have not been tried against it yet.
 
 ## Update, 23 December 2026: Stage 3 (inventory manufacturing)
 
-The Stage 3 database work is complete in the isolated **test project only**. Migrations 005 to 019 are installed there, and none of them is on the live database. The app has no screens for recipes, production, wastage, corrections or Profit Report V2 yet. The Stage 10 tests have not been run since 005 to 012 were installed.
+The Stage 3 database work is complete in the isolated **test project only**. Migrations 005 to 019 are installed there, and none of them is on the live database. The app screens for recipes, production, wastage, corrections and Profit Report V2 (Stage 4) are complete and were verified end to end against the test project on 23 December 2026: see the [roadmap](5-roadmap.md#stage-4-production-page-and-profit-report-v2). They are not released. The Stage 10 tests have not been run since 005 to 012 were installed.
 
 | Record | Migrations |
 |---|---|

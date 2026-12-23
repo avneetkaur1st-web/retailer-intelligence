@@ -109,7 +109,7 @@ Installed in the test project only. The comments at the top of each migration de
 | 018 | `production_corrections`, `production_correction_materials` | `correct_production` |
 | 019 | `production_report_counters`, `production_report_numbers` (both hidden from the app) | `get_report_watermark_v2`, `get_production_cost_breakdown` |
 
-The app has no screens for 016 to 019 yet. The next section describes the functions of 002 to 012.
+The app uses 016 to 019 on the Production page and in the "Net operating profit" report (Stage 4, verified in the test project only). The next section describes the functions of 002 to 012.
 
 ## Functions the app calls
 

@@ -68,6 +68,7 @@ are not recorded in the app, so they are not in net operating profit either. Cre
 | `/dashboard` | `RetailerDashboardPage` | Retailer with a business |
 | `/pos`, `/sales` | `PosCheckoutPage`, `SalesHistoryPage` | same |
 | `/inventory` | `InventoryManagementPage` | same |
+| `/production` | `ProductionPage` | same; trading shops see a note on enabling manufacturing |
 | `/staff` | `StaffPage` | same |
 | `/staff/attendance` | `StaffAttendancePage` | same |
 | `/staff/payroll` | `StaffPayrollPage` | same |
