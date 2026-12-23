@@ -1,0 +1,27 @@
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=4465
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/B01_stock_and_product_failures.sql:67: NOTICE:  00000: PASS B01: 22023 Line 1 (TEST-SOAP): insufficient stock (available 5.000, requested 6.000). (hint insufficient_stock)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/B01_stock_and_product_failures.sql:67: NOTICE:  00000: PASS B02: 22023 Line 1 (TEST-EMPTY): insufficient stock (available 0.000, requested 1.000). (hint insufficient_stock)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/B01_stock_and_product_failures.sql:67: NOTICE:  00000: PASS B03: 22023 Line 1 (TEST-INACTIVE): product is archived and cannot be sold. (hint product_inactive)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/B01_stock_and_product_failures.sql:67: NOTICE:  00000: PASS B04: 23503 One or more products were not found in this business. (hint -)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/B01_stock_and_product_failures.sql:67: NOTICE:  00000: PASS B05: 23503 One or more products were not found in this business. (hint -)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/B01_stock_and_product_failures.sql:67: NOTICE:  00000: PASS B27: 22023 Line 2 (TEST-SOAP): insufficient stock (available 5.000, requested 6.000). (hint insufficient_stock)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/B01_stock_and_product_failures.sql:108: NOTICE:  00000: PASS FILE B01_stock_and_product_failures
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913

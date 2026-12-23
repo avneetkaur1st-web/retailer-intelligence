@@ -1,0 +1,17 @@
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=4488
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D01_replay_same_request.sql:42: NOTICE:  00000: PASS D01.1: second call replayed INV-000001 (same sale_id)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D01_replay_same_request.sql:61: NOTICE:  00000: PASS FILE D01_replay_same_request
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913

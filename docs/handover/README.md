@@ -3,8 +3,8 @@
 Written 19 December 2026, at the end of Stage 10 (staff, attendance, payroll, expenses, reports).
 
 **Status:** Stage 10 is finished and ready to hand over. It is **not deployed**: its database
-migrations (005 to 012) are not permanently installed anywhere, so the staff pages don't work
-against any real database yet.
+migrations (005 to 012) are not on the live database. Since 23 December 2026 they are installed in the
+test project, but the staff pages have not been tried against it yet.
 
 | Read this | For |
 |---|---|
@@ -14,6 +14,23 @@ against any real database yet.
 | [4. Audit and test evidence](4-audit-and-evidence.md) | What was checked, what was **not** tested, known issues |
 | [5. Roadmap](5-roadmap.md) | Remaining work for the team, in order |
 
+## Update, 23 December 2026: Stage 3 (inventory manufacturing)
+
+The Stage 3 database work is complete in the isolated **test project only**. Migrations 005 to 019 are installed there, and none of them is on the live database. The app has no screens for recipes, production, wastage, corrections or Profit Report V2 yet. The Stage 10 tests have not been run since 005 to 012 were installed.
+
+| Record | Migrations |
+|---|---|
+| [Stage 3A](stage3a-review/stage3a_rollback_validation_2026-12-22.md) | 013, 014 |
+| [Stage 3B](stage3b_completion_2026-12-22.md) | 015 |
+| [Stage 3C, recipes and production](stage3c_completion_2026-12-22.md) | 016 |
+| [Stage 3C, production wastage](stage3c_017_completion_2026-12-23.md) | 017 |
+| [Stage 3C, production corrections](stage3c_018_completion_2026-12-23.md) | 018 |
+| [Stage 3C, Profit Report V2, with Stage 10](stage3c_019_completion_2026-12-23.md) | 005 to 012, 019 |
+
+Current definitions fingerprint of the test project: `9d7b37d30994f4958168dc5f0f78e758`.
+
+The numbered documents above describe Stages 0 to 10. For Stage 3, only document 2 was extended, and outdated statements in documents 4 and 5 were corrected.
+
 Also useful: [DESIGN.md](../../DESIGN.md) (look and feel) and the
 [Stage 10 database test guide](../../supabase/tests/stage10/README.md).
 
@@ -22,7 +39,7 @@ Also useful: [DESIGN.md](../../DESIGN.md) (look and feel) and the
 1. **The live database is off limits for testing.** See the [safety rules](3-setup-and-deployment.md#database-safety-rules).
 2. **The project can't be rebuilt from this folder alone.** The first script (Stage 0: sign-up
    and `profiles`) is missing. The project owner holds a recovered copy outside the project.
-3. **There is no git repository.** Set one up before anyone else edits the code.
+3. **The project is in a git repository.** The Stage 3 work is on the branch `feature/stage-3a-hardening`, which has not been pushed.
 4. **Migrations must be installed in order, before the new app version is released.**
 5. **The AI Co-Pilot, marketplace and government schemes are demos.** They don't use real data.
 

@@ -1,0 +1,38 @@
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-140853-64396/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-140853-64396/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=4083
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-140853-64396/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-140853-64396/snapshot/tests/P01_import_provenance.sql:74: ERROR:  22023: Stock unit and classification are fixed after product usage.
+CONTEXT:  PL/pgSQL function public.guard_product_classification_unit() line 14 at RAISE
+SQL statement "UPDATE public.products
+      SET
+        product_name = v_product_name,
+        category = v_category,
+        unit_label = v_unit_label,
+        unit_cost = v_unit_cost,
+        selling_price = v_selling_price,
+        current_stock = v_current_stock,
+        reorder_threshold = COALESCE(v_reorder_threshold, v_existing.reorder_threshold),
+        imported_unsold_days = v_new_imported_days,
+        imported_aging_recorded_at = v_new_imported_at,
+        baseline_stock_at = v_new_baseline,
+        recovery_tip = COALESCE(v_recovery_tip, v_existing.recovery_tip),
+        is_sample_data = CASE
+          WHEN COALESCE(p_is_sample_data, false) = false THEN false
+          ELSE v_existing.is_sample_data
+        END,
+        is_active = true
+      WHERE id = v_existing.id
+      RETURNING unit_cost, cost_revision"
+PL/pgSQL function public.import_inventory_batch(uuid,jsonb,text,boolean) line 347 at SQL statement
+PL/pgSQL function public.import_inventory_batch_v2(uuid,uuid,jsonb,text,boolean) line 92 at assignment
+SQL statement "SELECT set_config('rtest.batch', public.import_inventory_batch_v2('9a1e5000-0000-4000-8000-000000000202', '9a1e5000-0000-4000-8000-000000000a07', '[{"sku":"TEST-B-ITEM","productName":"Test","category":"Test Grocery","unitLabel":"kg","unitCost":"6","sellingPrice":"55","currentStock":"10"}]'::jsonb, 'overwrite', false)->>'batch_id', true)"
+PL/pgSQL function inline_code_block line 3 at PERFORM
+LOCATION:  exec_stmt_raise, pl_exec.c:3913

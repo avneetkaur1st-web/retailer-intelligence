@@ -1,0 +1,64 @@
+===== verify.sql
+SET default_transaction_read_only = on;
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+DO $i$ BEGIN IF (SELECT system_identifier::text FROM pg_control_system()) IS DISTINCT FROM '7719508020808222182' THEN RAISE EXCEPTION 'WRONG SERVER'; END IF; END $i$;
+\echo == new tables: name, owner, rls, policies, rows, privileges
+WITH n AS (SELECT c.* FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relkind='r' AND c.relname IN ('business_staff_counters','employees','employee_compensation','attendance_entries','attendance_day_marks','payroll_runs','payroll_lines','payroll_line_segments','payroll_adjustments','salary_payments','salary_payment_reversals','staff_expenses','business_expense_refunds','reimbursement_payments','reimbursement_payment_reversals','production_report_counters','production_report_numbers'))
+SELECT relname, relowner::regrole, relrowsecurity, (SELECT count(*) FROM pg_policy WHERE polrelid=n.oid),
+ (xpath('//c/text()', query_to_xml('select count(*) c from public.'||quote_ident(relname),false,true,'')))[1]::text,
+ (SELECT string_agg(r||':'||p, ' ' ORDER BY r,p) FROM unnest(ARRAY['anon','authenticated','service_role']) r, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) p WHERE has_table_privilege(r,n.oid,p)) FROM n ORDER BY relname;
+\echo == policies: any not limited to authenticated SELECT
+SELECT polrelid::regclass, polname, polcmd, polroles::regrole[] FROM pg_policy JOIN pg_class c ON c.oid=polrelid WHERE c.relname ~ '^(employee|attendance_|payroll_|salary_payment|staff_expenses|business_expense|reimbursement_|business_staff|production_report)' AND (polcmd<>'r' OR polroles::regrole[]::text<>'{authenticated}');
+\echo == views: options and privileges
+SELECT relname, reloptions, relowner::regrole, (SELECT string_agg(r||':'||p,' ') FROM unnest(ARRAY['anon','authenticated','service_role']) r, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) p WHERE has_table_privilege(r,c.oid,p)) FROM pg_class c WHERE relnamespace='public'::regnamespace AND relkind='v' ORDER BY 1;
+\echo == new functions by xmin of the installation: count, callable per role, without search_path, not owned by postgres
+WITH f AS (SELECT p.* FROM pg_proc p WHERE pronamespace='public'::regnamespace AND p.xmin=(SELECT xmin FROM pg_class WHERE oid='public.production_report_numbers'::regclass))
+SELECT count(*), count(*) FILTER (WHERE has_function_privilege('anon',oid,'EXECUTE')), count(*) FILTER (WHERE has_function_privilege('authenticated',oid,'EXECUTE')), count(*) FILTER (WHERE has_function_privilege('service_role',oid,'EXECUTE')), count(*) FILTER (WHERE proconfig IS NULL OR NOT EXISTS (SELECT 1 FROM unnest(proconfig) s WHERE s LIKE 'search_path=%')), count(*) FILTER (WHERE proowner<>'postgres'::regrole) FROM f;
+\echo == new indexes and triggers (named in the migrations), invalid indexes, unvalidated constraints, disabled triggers
+SELECT (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND (tgname LIKE 'trg_stage10_%' OR tgname IN ('trg_anonymize_staff_on_business_archive','trg_prevent_report_number_mutation','trg_prevent_report_number_truncate','trg_number_production_run','trg_number_production_correction','trg_number_production_reversal'))),
+ (SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relnamespace='public'::regnamespace AND NOT indisvalid),
+ (SELECT count(*) FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated),
+ (SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=tgrelid WHERE c.relnamespace='public'::regnamespace AND tgenabled<>'O');
+\echo == report numbers: runs numbered, corrections+reversals numbered, missing, orphan or wrong shop, gaps, wrong order, counter mismatch
+SELECT (SELECT count(*)||'/'||(SELECT count(*) FROM public.production_runs) FROM public.production_report_numbers WHERE sequence_name='production'),
+ (SELECT count(*)||'/'||((SELECT count(*) FROM public.production_corrections)+(SELECT count(*) FROM public.production_reversals)) FROM public.production_report_numbers WHERE sequence_name='correction'),
+ (SELECT count(*) FROM public.production_runs r WHERE NOT EXISTS (SELECT 1 FROM public.production_report_numbers n WHERE n.sequence_name='production' AND n.production_run_id=r.id AND n.business_id=r.business_id))
+ +(SELECT count(*) FROM public.production_corrections r WHERE NOT EXISTS (SELECT 1 FROM public.production_report_numbers n WHERE n.production_correction_id=r.id AND n.business_id=r.business_id AND n.production_run_id=r.production_run_id))
+ +(SELECT count(*) FROM public.production_reversals r WHERE NOT EXISTS (SELECT 1 FROM public.production_report_numbers n WHERE n.production_reversal_id=r.id AND n.business_id=r.business_id AND n.production_run_id=r.production_run_id)),
+ (SELECT count(*) FROM (SELECT business_id, sequence_name FROM public.production_report_numbers GROUP BY 1,2 HAVING min(seq)<>1 OR max(seq)<>count(*)) g),
+ (SELECT count(*) FROM (SELECT n.seq, row_number() OVER (PARTITION BY n.business_id,n.sequence_name ORDER BY (SELECT min(movement_seq) FROM public.inventory_movements m WHERE m.reference_id=COALESCE(n.production_correction_id,n.production_reversal_id,n.production_run_id) AND m.reference_type LIKE 'production\_%'), COALESCE(n.production_correction_id,n.production_reversal_id,n.production_run_id)) w FROM public.production_report_numbers n) o WHERE seq<>w),
+ (SELECT count(*) FROM (SELECT business_id, count(*) FILTER (WHERE sequence_name='production') a, count(*) FILTER (WHERE sequence_name='correction') b FROM public.production_report_numbers GROUP BY 1) x FULL JOIN public.production_report_counters c USING (business_id) WHERE (x.a,x.b) IS DISTINCT FROM (c.last_production_seq,c.last_correction_seq)),
+ (SELECT count(*) FROM public.production_report_counters);
+\echo == leftovers: rt_ref schema, invalid
+SELECT to_regnamespace('rt_ref') IS NULL;
+ROLLBACK;
+===== snapshot.sql
+SET default_transaction_read_only = on;
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+DO $i$
+BEGIN
+  IF (SELECT system_identifier::text FROM pg_control_system()) IS DISTINCT FROM '7719508020808222182' THEN
+    RAISE EXCEPTION 'WRONG SERVER';
+  END IF;
+END
+$i$;
+SELECT 'identity ' || system_identifier || ' ' || current_user || ' read_only=' || current_setting('transaction_read_only') FROM pg_control_system();
+-- Rows and content of each table; xmin shows a rewritten row as well.
+SELECT format('data %s.%s %s', n.nspname, c.relname, (xpath('//v/text()', query_to_xml(format(
+  'SELECT count(*) || '':'' || COALESCE(md5(string_agg(h, '''' ORDER BY h)), ''-'') AS v FROM (SELECT md5(t::text || t.xmin::text) AS h FROM %I.%I AS t) AS x',
+  n.nspname, c.relname), false, true, '')))[1]::text)
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('r', 'p') AND (n.nspname = 'public' OR (n.nspname = 'auth' AND c.relname IN ('users', 'identities')))
+ORDER BY n.nspname, c.relname;
+-- Catalog of all schemas except the system ones.
+SELECT 'relations ' || count(*) || ' ' || md5(string_agg(concat_ws(' ', c.oid, n.nspname, c.relname, c.relkind, c.relowner, c.relacl::text, c.relrowsecurity), ',' ORDER BY c.oid))
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT LIKE 'pg\_%' AND n.nspname <> 'information_schema';
+SELECT 'functions ' || count(*) || ' ' || md5(string_agg(concat_ws(' ', p.oid, p.proname, md5(p.prosrc), p.proacl::text, p.proconfig::text), ',' ORDER BY p.oid))
+FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname NOT LIKE 'pg\_%' AND n.nspname <> 'information_schema';
+SELECT 'triggers ' || count(*) || ' ' || md5(string_agg(concat_ws(' ', oid, tgrelid, tgname, tgenabled), ',' ORDER BY oid)) FROM pg_trigger;
+SELECT 'constraints ' || count(*) || ' ' || md5(string_agg(concat_ws(' ', oid, conname, conrelid), ',' ORDER BY oid)) FROM pg_constraint;
+SELECT 'policies ' || count(*) || ' ' || md5(string_agg(concat_ws(' ', oid, polname, polrelid), ',' ORDER BY oid)) FROM pg_policy;
+SELECT 'extensions ' || string_agg(extname || '=' || extversion, ',' ORDER BY extname) FROM pg_extension;
+SELECT 'schemas ' || string_agg(nspname, ',' ORDER BY nspname) FROM pg_namespace WHERE nspname NOT LIKE 'pg\_%';
+SELECT 'sequence ' || schemaname || '.' || sequencename || ' ' || COALESCE(last_value::text, '-') FROM pg_sequences WHERE schemaname = 'public' ORDER BY 1;
+ROLLBACK;

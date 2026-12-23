@@ -1,0 +1,2 @@
+PASS   T00_installed_objects              rc=0 sqlstate=-
+PASS   P01_import_provenance              rc=0 sqlstate=-

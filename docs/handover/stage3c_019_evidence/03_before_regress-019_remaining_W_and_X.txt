@@ -1,0 +1,52 @@
+===== W.out
+== Logs: $TMPDIR/ri-stage3a-run-20261223-144529-84551
+== Static safety check (Stage 9 checker, read-only)
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/fixtures.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/before_013.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/change_cost.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/tests/T00_installed_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/tests/W00_wastage_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/tests/W01_production_wastage.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/tests/W02_wastage_refusals.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/tests/W03_wastage_reversal.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/tests/W04_wastage_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/tests/W05_wastage_links.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-144529-84551/snapshot/tests/W06_wastage_counted_once.sql
+11 file(s) checked, 0 rejected
+== Profile 3c; migration state: installed018
+PASS   T00_installed_objects              rc=0 sqlstate=-
+PASS   W00_wastage_objects                rc=0 sqlstate=-
+PASS   W01_production_wastage             rc=0 sqlstate=-
+PASS   W02_wastage_refusals               rc=0 sqlstate=-
+PASS   W03_wastage_reversal               rc=0 sqlstate=-
+PASS   W04_wastage_access                 rc=0 sqlstate=-
+PASS   W05_wastage_links                  rc=0 sqlstate=-
+PASS   W06_wastage_counted_once           rc=0 sqlstate=-
+== 8 passed, 0 skipped, of 8. Summary: $TMPDIR/ri-stage3a-run-20261223-144529-84551/summary.txt
+Residue: none (013 to 015 are still installed018)
+===== X.out
+== Logs: $TMPDIR/ri-stage3a-run-20261223-145807-86090
+== Static safety check (Stage 9 checker, read-only)
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/fixtures.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/before_013.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/change_cost.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/tests/T00_installed_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/tests/X00_correction_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/tests/X01_correct_production.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/tests/X02_correction_refusals.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/tests/X03_reversal_after_correction.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/tests/X04_correction_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/tests/X05_correction_links.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-145807-86090/snapshot/tests/X06_corrected_cost_counted_once.sql
+11 file(s) checked, 0 rejected
+== Profile 3c; migration state: installed018
+PASS   T00_installed_objects              rc=0 sqlstate=-
+PASS   X00_correction_objects             rc=0 sqlstate=-
+PASS   X01_correct_production             rc=0 sqlstate=-
+PASS   X02_correction_refusals            rc=0 sqlstate=-
+PASS   X03_reversal_after_correction      rc=0 sqlstate=-
+PASS   X04_correction_access              rc=0 sqlstate=-
+PASS   X05_correction_links               rc=0 sqlstate=-
+PASS   X06_corrected_cost_counted_once    rc=0 sqlstate=-
+== 8 passed, 0 skipped, of 8. Summary: $TMPDIR/ri-stage3a-run-20261223-145807-86090/summary.txt
+Residue: none (013 to 015 are still installed018)

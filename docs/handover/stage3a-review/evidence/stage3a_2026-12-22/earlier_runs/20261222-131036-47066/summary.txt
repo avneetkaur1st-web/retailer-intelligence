@@ -1,0 +1,4 @@
+PASS   T00_installed_objects              rc=0 sqlstate=-
+PASS   A01_access_and_rls                 rc=0 sqlstate=-
+PASS   C01_cost_history                   rc=0 sqlstate=-
+ERROR  C02_cost_history_bypass            rc=3 sqlstate=55006

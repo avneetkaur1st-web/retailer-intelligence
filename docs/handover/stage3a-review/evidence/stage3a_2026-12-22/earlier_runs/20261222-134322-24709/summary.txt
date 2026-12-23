@@ -1,0 +1,2 @@
+PASS   T00_installed_objects              rc=0 sqlstate=-
+PASS   D01_account_deletion               rc=0 sqlstate=-

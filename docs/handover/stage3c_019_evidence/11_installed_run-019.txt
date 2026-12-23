@@ -1,0 +1,815 @@
+===== run.out
+== Logs: $TMPDIR/ri-stage3a-run-20261223-165922-63200
+== Static safety check (Stage 9 checker, read-only)
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/fixtures.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/before_013.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/change_cost.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y00_report_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y01_sequences.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y02_old_report_never_changes.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y03_cost_breakdown.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y04_report_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y05_number_integrity.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y06_existing_rows_numbered.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y07_month_boundary.sql
+11 file(s) checked, 0 rejected
+== Profile 3c; migration state: installed019
+PASS   Y00_report_objects                 rc=0 sqlstate=-
+PASS   Y01_sequences                      rc=0 sqlstate=-
+PASS   Y02_old_report_never_changes       rc=0 sqlstate=-
+PASS   Y03_cost_breakdown                 rc=0 sqlstate=-
+PASS   Y04_report_access                  rc=0 sqlstate=-
+PASS   Y05_number_integrity               rc=0 sqlstate=-
+PASS   Y06_existing_rows_numbered         rc=0 sqlstate=-
+PASS   Y07_month_boundary                 rc=0 sqlstate=-
+== 8 passed, 0 skipped, of 8. Summary: $TMPDIR/ri-stage3a-run-20261223-165922-63200/summary.txt
+Residue: none (013 to 015 are still installed019)
+===== Y00_report_objects.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y00_report_objects.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=9429
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y00_report_objects.sql:54: NOTICE:  00000: PASS FILE Y00_report_objects
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y00_report_objects.residue.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y00_report_objects.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y00_report_objects.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y00_report_objects.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y00_report_objects.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y00_report_objects.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y01_sequences.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y01_sequences.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=9430
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y01_sequences.sql:134: NOTICE:  00000: PASS FILE Y01_sequences
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y01_sequences.residue.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y01_sequences.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y01_sequences.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y01_sequences.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y01_sequences.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y01_sequences.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y02_old_report_never_changes.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y02_old_report_never_changes.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=9436
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y02_old_report_never_changes.sql:98: NOTICE:  00000: PASS FILE Y02_old_report_never_changes
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y02_old_report_never_changes.residue.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y02_old_report_never_changes.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y02_old_report_never_changes.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y02_old_report_never_changes.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y02_old_report_never_changes.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y02_old_report_never_changes.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y03_cost_breakdown.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y03_cost_breakdown.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=9442
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y03_cost_breakdown.sql:111: NOTICE:  00000: PASS FILE Y03_cost_breakdown
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y03_cost_breakdown.residue.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y03_cost_breakdown.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y03_cost_breakdown.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y03_cost_breakdown.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y03_cost_breakdown.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y03_cost_breakdown.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y04_report_access.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y04_report_access.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=9447
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y04_report_access.sql:450: NOTICE:  00000: PASS FILE Y04_report_access
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y04_report_access.residue.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y04_report_access.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y04_report_access.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y04_report_access.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y04_report_access.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y04_report_access.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y05_number_integrity.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y05_number_integrity.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=9449
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y05_number_integrity.sql:188: NOTICE:  00000: PASS FILE Y05_number_integrity
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y05_number_integrity.residue.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y05_number_integrity.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y05_number_integrity.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y05_number_integrity.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y05_number_integrity.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y05_number_integrity.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y06_existing_rows_numbered.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y06_existing_rows_numbered.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=9465
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y06_existing_rows_numbered.sql:55: NOTICE:  00000: PASS FILE Y06_existing_rows_numbered
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y06_existing_rows_numbered.residue.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y06_existing_rows_numbered.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y06_existing_rows_numbered.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y06_existing_rows_numbered.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y06_existing_rows_numbered.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y06_existing_rows_numbered.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y07_month_boundary.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y07_month_boundary.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=9466
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/tests/Y07_month_boundary.sql:100: NOTICE:  00000: PASS FILE Y07_month_boundary
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y07_month_boundary.residue.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y07_month_boundary.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y07_month_boundary.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y07_month_boundary.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y07_month_boundary.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== Y07_month_boundary.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== final.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== final.residue.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== final.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== final.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== final.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== final.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== final.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-165922-63200/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== summary.txt
+PASS   Y00_report_objects                 rc=0 sqlstate=-
+PASS   Y01_sequences                      rc=0 sqlstate=-
+PASS   Y02_old_report_never_changes       rc=0 sqlstate=-
+PASS   Y03_cost_breakdown                 rc=0 sqlstate=-
+PASS   Y04_report_access                  rc=0 sqlstate=-
+PASS   Y05_number_integrity               rc=0 sqlstate=-
+PASS   Y06_existing_rows_numbered         rc=0 sqlstate=-
+PASS   Y07_month_boundary                 rc=0 sqlstate=-
+===== before.txt
+identity 7719508020808222182 postgres read_only=on
+data auth.identities 5:be2ef13309d866937d60b10cd7255022
+data auth.users 5:c37a467515d0ac7fea6f5a4375768fb6
+data public.attendance_day_marks 0:-
+data public.attendance_entries 0:-
+data public.business_expense_refunds 0:-
+data public.business_invoice_counters 15:981a466e771d5879ad7ec321e3cf0801
+data public.business_staff_counters 0:-
+data public.businesses 207:e370cfcf631bfd46ff48b9f78c7f9643
+data public.employee_compensation 0:-
+data public.employees 0:-
+data public.inventory_import_batches 13:b46542c9f93fd81d4f5cc94f58532e21
+data public.inventory_movements 1095:a12f35ea5ed4ad6e5d0ac850375618d2
+data public.inventory_units 8:863cc3fdf7db31bafbe45a3ca4051be4
+data public.payroll_adjustments 0:-
+data public.payroll_line_segments 0:-
+data public.payroll_lines 0:-
+data public.payroll_runs 0:-
+data public.product_cost_changes 162:66707339ce05ae2f8f0e344439a4417b
+data public.product_purchase_units 0:-
+data public.product_recipe_materials 334:5d7e648477cf8fe2e2ea8fa9a88ac449
+data public.product_recipes 176:ba69fcfa3119479c4711ead5e91d4caf
+data public.production_correction_materials 22:172a0626f03b8ab43b32d95a24dff789
+data public.production_corrections 20:24d551b2dc85316aa6de8ffeb7b1db2b
+data public.production_report_counters 73:1c3b6788589ed512da095b6496a71177
+data public.production_report_numbers 129:7317c0232b36190fad6db2f9eb2d6318
+data public.production_reversals 12:048fd1b7df07a41266e4037eb3a0d795
+data public.production_run_materials 185:0fae1dcbe36490efbef17e13d3873b5f
+data public.production_run_wastage 42:fbaf4aae3e6b80ad77b2066142447afc
+data public.production_runs 97:21c4f010c86d3ee7b6ac39af7803af0e
+data public.products 610:130b9446acb595e1238f03d7847112bd
+data public.profiles 5:7e1af96647262c79193920ef4f3fb0da
+data public.reimbursement_payment_reversals 0:-
+data public.reimbursement_payments 0:-
+data public.reorder_queue_items 134:2ae7ba30116205cf4bb689c4701a8ee3
+data public.salary_payment_reversals 0:-
+data public.salary_payments 0:-
+data public.sale_items 32:efd3440faa2538d4c95e988f2399db31
+data public.sales 31:d5c7decbcca9267acac8005e2c9bc22f
+data public.staff_expenses 0:-
+data public.stock_receipts 15:1cee4ad8261fd843462c5078e5bd1e71
+relations 422 a1915fcab62f004e90ab88744a412093
+functions 416 22df0f61534992d0f8ec44e68c1b974c
+triggers 603 cf32f320b017157de4dea4bd2836ab3a
+constraints 750 5daab2f862a2b3432e72b8a7a3043be9
+policies 41 6079af6eb4a6d87f46a483b96f3a9cec
+extensions btree_gist=1.7,pg_stat_statements=1.11,pgcrypto=1.3,plpgsql=1.0,supabase_vault=0.3.2,uuid-ossp=1.1
+schemas auth,extensions,graphql,graphql_public,information_schema,pgbouncer,public,realtime,storage,vault
+sequence public.inventory_movements_movement_seq_seq 14502
+===== after.txt
+identity 7719508020808222182 postgres read_only=on
+data auth.identities 5:be2ef13309d866937d60b10cd7255022
+data auth.users 5:c37a467515d0ac7fea6f5a4375768fb6
+data public.attendance_day_marks 0:-
+data public.attendance_entries 0:-
+data public.business_expense_refunds 0:-
+data public.business_invoice_counters 15:981a466e771d5879ad7ec321e3cf0801
+data public.business_staff_counters 0:-
+data public.businesses 207:e370cfcf631bfd46ff48b9f78c7f9643
+data public.employee_compensation 0:-
+data public.employees 0:-
+data public.inventory_import_batches 13:b46542c9f93fd81d4f5cc94f58532e21
+data public.inventory_movements 1095:a12f35ea5ed4ad6e5d0ac850375618d2
+data public.inventory_units 8:863cc3fdf7db31bafbe45a3ca4051be4
+data public.payroll_adjustments 0:-
+data public.payroll_line_segments 0:-
+data public.payroll_lines 0:-
+data public.payroll_runs 0:-
+data public.product_cost_changes 162:66707339ce05ae2f8f0e344439a4417b
+data public.product_purchase_units 0:-
+data public.product_recipe_materials 334:5d7e648477cf8fe2e2ea8fa9a88ac449
+data public.product_recipes 176:ba69fcfa3119479c4711ead5e91d4caf
+data public.production_correction_materials 22:172a0626f03b8ab43b32d95a24dff789
+data public.production_corrections 20:24d551b2dc85316aa6de8ffeb7b1db2b
+data public.production_report_counters 73:1c3b6788589ed512da095b6496a71177
+data public.production_report_numbers 129:7317c0232b36190fad6db2f9eb2d6318
+data public.production_reversals 12:048fd1b7df07a41266e4037eb3a0d795
+data public.production_run_materials 185:0fae1dcbe36490efbef17e13d3873b5f
+data public.production_run_wastage 42:fbaf4aae3e6b80ad77b2066142447afc
+data public.production_runs 97:21c4f010c86d3ee7b6ac39af7803af0e
+data public.products 610:130b9446acb595e1238f03d7847112bd
+data public.profiles 5:7e1af96647262c79193920ef4f3fb0da
+data public.reimbursement_payment_reversals 0:-
+data public.reimbursement_payments 0:-
+data public.reorder_queue_items 134:2ae7ba30116205cf4bb689c4701a8ee3
+data public.salary_payment_reversals 0:-
+data public.salary_payments 0:-
+data public.sale_items 32:efd3440faa2538d4c95e988f2399db31
+data public.sales 31:d5c7decbcca9267acac8005e2c9bc22f
+data public.staff_expenses 0:-
+data public.stock_receipts 15:1cee4ad8261fd843462c5078e5bd1e71
+relations 422 a1915fcab62f004e90ab88744a412093
+functions 416 22df0f61534992d0f8ec44e68c1b974c
+triggers 603 cf32f320b017157de4dea4bd2836ab3a
+constraints 750 5daab2f862a2b3432e72b8a7a3043be9
+policies 41 6079af6eb4a6d87f46a483b96f3a9cec
+extensions btree_gist=1.7,pg_stat_statements=1.11,pgcrypto=1.3,plpgsql=1.0,supabase_vault=0.3.2,uuid-ossp=1.1
+schemas auth,extensions,graphql,graphql_public,information_schema,pgbouncer,public,realtime,storage,vault
+sequence public.inventory_movements_movement_seq_seq 14642

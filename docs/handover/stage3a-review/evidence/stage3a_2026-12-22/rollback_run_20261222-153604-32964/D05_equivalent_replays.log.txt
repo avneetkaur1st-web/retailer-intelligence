@@ -1,0 +1,45 @@
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=4499
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05a qty "1.000": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05a qty "1.0": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05a qty "1.0000": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05a qty number 1: replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05a qty " 1 ": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05a qty "1e0": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05b method " CASH ": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05b method "Cash": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05c upper-case product_id: replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05d phone "(98765)-43210": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05d phone "9876543210": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05e name "  Ravi ": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05e note "": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05e note "   ": replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:64: NOTICE:  00000: PASS D05f extra "price" field: replayed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/D05_equivalent_replays.sql:83: NOTICE:  00000: PASS FILE D05_equivalent_replays
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913

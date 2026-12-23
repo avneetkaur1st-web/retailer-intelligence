@@ -1,0 +1,1662 @@
+PASS  A01_check
+PASS  A02_guard_check
+PASS  A03_usage
+PASS  A04_live_host
+PASS  A05_other_host
+PASS  A06_pgoptions
+PASS  A07_no_verify_full
+PASS  A08_bad_pattern
+PASS  A09_nothing_connected_so_far
+PASS  B01_changed_002_stage7b_business_inventory
+PASS  B01_changed_004_stage9_sales_pos
+PASS  B01_changed_attestation
+PASS  B01_changed_attestation_tamper
+PASS  B01_changed_install_gate
+PASS  B01_changed_rollback_ddl_gate
+PASS  B01_changed_rollback_ddl_gate_3b
+PASS  B01_changed_install_finish
+PASS  B01_changed_attestation_3b
+PASS  B01_changed_install_gate_3b
+PASS  B01_changed_install_check_3b
+PASS  B01_changed_install_finish_3b
+PASS  B01_changed_catalog_fingerprint
+PASS  B01_changed_013_stage3a_inventory_hardening
+PASS  B01_changed_014_stage3a_import_batches_cost_rpcs
+PASS  B01_changed_015_stage3b_stock_receipts
+PASS  B01_changed_G05_receipt_links
+PASS  B01_changed_C02_cost_history_bypass
+PASS  B01_changed_C04_cost_history_mismatch
+PASS  B01_changed_C05_future_revision
+PASS  B01_changed_state
+PASS  B02_unpinned_test
+PASS  B05_unpinned_exact_test
+PASS  B06_nonexistent_3a_exact
+PASS  B07_nonexistent_combined_exact
+PASS  B08_no_connections_for_nonexistent_tests
+PASS  B09_exact_symlink_rejected
+PASS  B10_dangling_symlink_rejected
+PASS  B11_stage9_symlink_rejected
+PASS  B12_nonregular_exact_rejected
+PASS  B13_tampered_pin_exact_rejected
+PASS  B14_no_connections_for_tampered_pin
+PASS  B03_commit_in_test
+PASS  B04_nothing_connected
+PASS  C01_absent
+PASS  C02_absent_sessions
+PASS  C03_bodies_without_commit_and_final_rollback
+PASS  D01_installed
+PASS  D02_installed_loads_nothing
+PASS  D03_installed_sessions
+PASS  D09_only_013_and_014
+PASS  D10_only_013_and_014_loads_015
+PASS  D11_only_013_and_014_sessions
+PASS  D12_3b_lock_failure
+PASS  D13_3b_lock_failure_stops
+PASS  D04_partial
+PASS  D05_failed_test_stops
+PASS  D06_residue_stops
+PASS  D07_left_installed_stops
+PASS  D08_missing_refusal
+PASS  E01_3a_check_without_015
+PASS  E02_3a_no_receipt_tests
+PASS  E03_no_connections
+PASS  E04_3a_absent
+PASS  E05_3a_absent_sessions
+PASS  E21_b20_exact
+PASS  E22_b20_exact_sessions
+PASS  E23_b20_wildcard
+PASS  E24_b20_wildcard_sessions
+PASS  E25_stage3a_exact
+PASS  E26_stage3a_exact_sessions
+PASS  E06_3a_only_installed
+PASS  E07_3a_loads_no_015
+PASS  E08_3a_only_sessions
+PASS  E09_3a_refuses_stage3b
+PASS  E10_3a_refusal_readonly
+PASS  E11_wrong_definitions_stop_the_run
+PASS  E12_nothing_after_failed_attestation
+PASS  E13_attestation_that_finds_nothing_fails
+PASS  E14_attestation_that_misses_one_fails
+PASS  E15_attestation_that_reports_extra_difference_fails
+PASS  E16_incomplete_tamper_fails
+PASS  E17_nowait_stops_test
+PASS  E18_nowait_test_sessions
+PASS  E19_nowait_stops_tamper
+PASS  E20_nowait_stops_refusal
+PASS  G01_status
+PASS  G02_status_reads_once
+PASS  G03_status_live_host
+PASS  G04_install_without_flag
+PASS  G05_install_live_host
+PASS  G06_nothing_connected
+PASS  G07_install_twice
+PASS  G08_only_the_state_was_read
+PASS  G09_install
+PASS  G10_install_sessions
+PASS  G11_failed_install
+PASS  G12_install_stale_state_inside_transaction
+PASS  G13_install_attestation_failure
+PASS  G14_uncertain_commit_response
+PASS  G15_install_refuses_stage3b
+PASS  G16_stage3b_only_read_state
+PASS  H01_3b_without_flag
+PASS  H02_3b_extra_argument
+PASS  H03_3b_live_host
+PASS  H04_3b_other_project_host
+PASS  H05_3b_other_project_user
+PASS  H06_3b_other_pinned_identity
+PASS  H07_3b_changed_migration
+PASS  H08_3b_changed_migration_text
+PASS  H09_3b_changed_check
+PASS  H10_3b_nothing_connected
+PASS  H11_3b_other_executed_text
+PASS  H12_3b_other_text_never_executed
+PASS  H13_3b_refuses_state_absent
+PASS  H14_3b_only_read_state_absent
+PASS  H13_3b_refuses_state_installed
+PASS  H14_3b_only_read_state_installed
+PASS  H13_3b_refuses_state_partial
+PASS  H14_3b_only_read_state_partial
+PASS  H15_3b_wrong_server
+PASS  H16_3b_wrong_server_only_read
+PASS  H17_3b_wrong-server-inside
+PASS  H18_3b_wrong-server-inside_sessions
+PASS  H17_3b_lock
+PASS  H18_3b_lock_sessions
+PASS  H17_3b_migration
+PASS  H18_3b_migration_sessions
+PASS  H17_3b_definitions
+PASS  H18_3b_definitions_sessions
+PASS  H19_3b_state_changed_before_the_locks
+PASS  H20_3b_attestation_marker_missing
+PASS  H21_3b_final_check_marker_missing
+PASS  H22_3b_state_partial_afterwards
+PASS  H23_3b_still_only3a_after_success
+PASS  H24_3b_uncertain_commit
+PASS  H25_3b_connection_lost
+PASS  H27_3b_lost_and_not_visible_yet
+PASS  H28_3b_interrupted
+PASS  H26_3b_installed
+PASS  H27_3b_install_sessions
+PASS  P01_rehearsal_passes
+PASS  P01_sessions
+PASS  P01_only_rollback
+PASS  P02_result_is_kept
+PASS  P03_never_says_installed
+PASS  P04_no_install_flag
+PASS  P05_live_host
+PASS  P06_changed_file
+PASS  P06_sessions
+PASS  P06_no_transaction
+PASS  P07_changed_migration
+PASS  P07_sessions
+PASS  P07_no_transaction
+PASS  P08_refuses_state_absent
+PASS  P08_absent_sessions
+PASS  P08_absent_no_transaction
+PASS  P08_refuses_state_installed
+PASS  P08_installed_sessions
+PASS  P08_installed_no_transaction
+PASS  P08_refuses_state_partial
+PASS  P08_partial_sessions
+PASS  P08_partial_no_transaction
+PASS  P09_wrong_server_at_start
+PASS  P09_sessions
+PASS  P09_no_transaction
+PASS  P10_no_fingerprint_before
+PASS  P10_sessions
+PASS  P10_no_transaction
+PASS  P11_wrong-server
+PASS  P11_wrong-server_sessions
+PASS  P11_wrong-server_only_rollback
+PASS  P11_wrong-server-inside
+PASS  P11_wrong-server-inside_sessions
+PASS  P11_wrong-server-inside_only_rollback
+PASS  P11_lock
+PASS  P11_lock_sessions
+PASS  P11_lock_only_rollback
+PASS  P11_state
+PASS  P11_state_sessions
+PASS  P11_state_only_rollback
+PASS  P11_migration
+PASS  P11_migration_sessions
+PASS  P11_migration_only_rollback
+PASS  P11_definitions
+PASS  P11_definitions_sessions
+PASS  P11_definitions_only_rollback
+PASS  P11_finish
+PASS  P11_finish_sessions
+PASS  P11_finish_only_rollback
+PASS  P11_final-check
+PASS  P11_final-check_sessions
+PASS  P11_final-check_only_rollback
+PASS  P11_epilogue
+PASS  P11_epilogue_sessions
+PASS  P11_epilogue_only_rollback
+PASS  P12_commit_attempt
+PASS  P12_sessions
+PASS  P12_only_rollback
+PASS  P13_lost
+PASS  P13_lost_sessions
+PASS  P13_lost_only_rollback
+PASS  P13_lost-at-rollback
+PASS  P13_lost-at-rollback_sessions
+PASS  P13_lost-at-rollback_only_rollback
+PASS  P13_no-attestation
+PASS  P13_no-attestation_sessions
+PASS  P13_no-attestation_only_rollback
+PASS  P13_no-epilogue
+PASS  P13_no-epilogue_sessions
+PASS  P13_no-epilogue_only_rollback
+PASS  P14_left-rows
+PASS  P14_left-rows_sessions
+PASS  P14_left-rows_only_rollback
+PASS  P14_lost-and-unreachable
+PASS  P14_lost-and-unreachable_sessions
+PASS  P14_lost-and-unreachable_only_rollback
+PASS  P14_left-schema
+PASS  P14_left-schema_sessions
+PASS  P14_left-schema_only_rollback
+PASS  P14_left-installed
+PASS  P14_left-installed_sessions
+PASS  P14_left-installed_only_rollback
+PASS  P14_left-partial
+PASS  P14_left-partial_sessions
+PASS  P14_left-partial_only_rollback
+PASS  P14_definitions-changed
+PASS  P14_definitions-changed_sessions
+PASS  P14_definitions-changed_only_rollback
+PASS  P15_interrupted
+PASS  P15_sessions
+PASS  P15_only_rollback
+PASS  P16_reader_finds_a_commit
+PASS  P17_no_commit_mode_in_the_rehearsal
+PASS  P18_same_steps_as_the_install
+PASS  J01_3b_attestation_is_written
+~/Documents/retailer-intelligence/supabase/tests/stage3a/selftest/runner_selftests.sh: line 490: printf: write error: Broken pipe
+PASS  J02_3b_view_is_compared
+~/Documents/retailer-intelligence/supabase/tests/stage3a/selftest/runner_selftests.sh: line 490: printf: write error: Broken pipe
+PASS  J03_3b_changed_body_reaches_the_reference
+~/Documents/retailer-intelligence/supabase/tests/stage3a/selftest/runner_selftests.sh: line 490: printf: write error: Broken pipe
+PASS  J04_3b_changed_unit_reaches_the_reference
+PASS  J05_3b_missing_lock_is_refused
+PASS  J06_3b_unknown_statement_is_refused
+PASS  J07_3b_missing_sale_trigger_is_refused
+PASS  J08_3b_unknown_function_privilege_is_refused
+PASS  J09_3b_changed_T01_template_is_refused
+PASS  J10_3b_missing_row_level_security_is_refused
+PASS  J11_3b_missing_sale_items_grant_is_refused
+PASS  J12_3b_unknown_protection_is_refused
+PASS  N01_3b_every_change_is_noticed
+PASS  N02_previous_filter_fails_the_suite
+PASS  N03_uncompared_policies_fail_the_suite
+PASS  N04_rewritten_query_fails_the_suite
+PASS  K01_3b_counts_equal_state_sql
+PASS  K02_3b_locks_equal_tested_locks
+PASS  K03_3b_identity_then_locks
+PASS  K04_3b_identity_literals
+PASS  K05_3b_no_transaction_control
+PASS  F01_attestation_is_written
+PASS  F02_changed_body_reaches_the_reference
+PASS  F03_missing_lock_is_refused
+PASS  F04_unknown_statement_is_refused
+PASS  F05_missing_function_is_refused
+PASS  F06_C05_own_product_only
+== 261 passed, 0 failed. No database was contacted.
+PASS  X01_check (exit 0)
+PASS  X02_check_regress (exit 0)
+PASS  X03_nothing_connected
+PASS  X04_run_all (exit 0)
+PASS  X05_exact_sessions
+PASS  X06_never_commits
+PASS  X07_regress_all (exit 0)
+PASS  X08_exact_sessions
+PASS  X09_never_commits
+PASS  X10_run-017_refuses_absent (exit 2)
+PASS  X11_nothing_executed_run-017_absent
+PASS  X10_run-017_refuses_only3a (exit 2)
+PASS  X11_nothing_executed_run-017_only3a
+PASS  X10_run-017_refuses_partial (exit 2)
+PASS  X11_nothing_executed_run-017_partial
+PASS  X10_run-017_refuses_installed (exit 2)
+PASS  X11_nothing_executed_run-017_installed
+PASS  X12_other_definitions_run-017 (exit 2)
+PASS  X13_nothing_executed_run-017
+PASS  X14_live_host_run-017 (exit 2)
+PASS  X15_changed_017_stage3c_production_wastage_run-017 (exit 2)
+PASS  X15_changed_rollback_ddl_gate_017_run-017 (exit 2)
+PASS  X16_nothing_connected_run-017
+PASS  X10_regress-017_refuses_absent (exit 2)
+PASS  X11_nothing_executed_regress-017_absent
+PASS  X10_regress-017_refuses_only3a (exit 2)
+PASS  X11_nothing_executed_regress-017_only3a
+PASS  X10_regress-017_refuses_partial (exit 2)
+PASS  X11_nothing_executed_regress-017_partial
+PASS  X10_regress-017_refuses_installed (exit 2)
+PASS  X11_nothing_executed_regress-017_installed
+PASS  X12_other_definitions_regress-017 (exit 2)
+PASS  X13_nothing_executed_regress-017
+PASS  X14_live_host_regress-017 (exit 2)
+PASS  X15_changed_017_stage3c_production_wastage_regress-017 (exit 2)
+PASS  X15_changed_rollback_ddl_gate_017_regress-017 (exit 2)
+PASS  X16_nothing_connected_regress-017
+PASS  X17_definitions_left_behind (exit 4)
+PASS  X18_unknown_test (exit 2)
+PASS  X19_run_3c_without_017 (exit 0)
+PASS  X20_016_commands_never_apply_017
+PASS  Q01_status (exit 0)
+PASS  Q02_status_only_reads
+PASS  Q03_status_after_install (exit 0)
+PASS  address_rehearsed (exit 0)
+PASS  address_backed_up (exit 0)
+PASS  Q04_live_host_status-3c (exit 2)
+PASS  Q05_live_user_status-3c (exit 2)
+PASS  Q06_pooler_status-3c (exit 2)
+PASS  Q07_other_host_status-3c (exit 2)
+PASS  Q08_nothing_connected_status-3c
+PASS  Q09_nothing_dumped_status-3c
+PASS  Q04_live_host_rehearse-3c (exit 2)
+PASS  Q05_live_user_rehearse-3c (exit 2)
+PASS  Q06_pooler_rehearse-3c (exit 2)
+PASS  Q07_other_host_rehearse-3c (exit 2)
+PASS  Q08_nothing_connected_rehearse-3c
+PASS  Q09_nothing_dumped_rehearse-3c
+PASS  Q04_live_host_backup-3c (exit 2)
+PASS  Q05_live_user_backup-3c (exit 2)
+PASS  Q06_pooler_backup-3c (exit 2)
+PASS  Q07_other_host_backup-3c (exit 2)
+PASS  Q08_nothing_connected_backup-3c
+PASS  Q09_nothing_dumped_backup-3c
+PASS  Q04_live_host_install-3c (exit 2)
+PASS  Q05_live_user_install-3c (exit 2)
+PASS  Q06_pooler_install-3c (exit 2)
+PASS  Q07_other_host_install-3c (exit 2)
+PASS  Q08_nothing_connected_install-3c
+PASS  Q09_nothing_dumped_install-3c
+PASS  W01_before (exit 0)
+PASS  W02_016_in_the_transaction
+PASS  W03_after (exit 0)
+PASS  W04_016_not_applied_again
+PASS  S01_rehearsal (exit 0)
+PASS  S02_rehearsal_sessions
+PASS  S03_rehearsal_never_commits
+PASS  S14_passed_rehearsal_is_recorded
+PASS  S04_changed_install_gate_3c.sql (exit 2)
+PASS  S04_nothing_connected
+PASS  S04_changed_install_check_3c.sql (exit 2)
+PASS  S04_nothing_connected
+PASS  S04_changed_install_finish_3c.sql (exit 2)
+PASS  S04_nothing_connected
+PASS  S04_changed_state_3c.sql (exit 2)
+PASS  S04_nothing_connected
+PASS  S04_changed_attestation_3c.py (exit 2)
+PASS  S04_nothing_connected
+PASS  S05_changed_migration (exit 2)
+PASS  S06_nothing_connected
+PASS  S07_refuses_absent (exit 2)
+PASS  S07_nothing_executed
+PASS  S07_refuses_only3a (exit 2)
+PASS  S07_nothing_executed
+PASS  S07_refuses_partial (exit 2)
+PASS  S07_nothing_executed
+PASS  S07_refuses_installed3c (exit 2)
+PASS  S07_nothing_executed
+PASS  S08_other_definitions (exit 2)
+PASS  S09_wrong_server (exit 2)
+PASS  S10_wrong_server_only_read
+PASS  S11_wrong-server-inside (exit 1)
+PASS  S11_wrong-server-inside_no_commit
+PASS  S15_wrong-server-inside_removes_the_old_record
+PASS  S11_lock (exit 1)
+PASS  S11_lock_no_commit
+PASS  S15_lock_removes_the_old_record
+PASS  S11_state (exit 1)
+PASS  S11_state_no_commit
+PASS  S15_state_removes_the_old_record
+PASS  S11_migration (exit 1)
+PASS  S11_migration_no_commit
+PASS  S15_migration_removes_the_old_record
+PASS  S11_definitions (exit 1)
+PASS  S11_definitions_no_commit
+PASS  S15_definitions_removes_the_old_record
+PASS  S12_commit_attempt (exit 4)
+PASS  S13_left-installed (exit 4)
+PASS  S16_left-installed_not_recorded
+PASS  S13_left-partial (exit 4)
+PASS  S16_left-partial_not_recorded
+PASS  S13_definitions-changed (exit 4)
+PASS  S16_definitions-changed_not_recorded
+PASS  S13_lost (exit 4)
+PASS  S16_lost_not_recorded
+PASS  U01_backup (exit 0)
+PASS  U02_backup_only_reads
+PASS  U03_backup_never_commits
+PASS  U04_target_is_fixed
+PASS  U07_dump-fails (exit 1)
+PASS  U07_dump-fails_not_verified
+PASS  U07_dump-warns (exit 1)
+PASS  U07_dump-warns_not_verified
+PASS  U07_changed-during-dump (exit 1)
+PASS  U07_changed-during-dump_not_verified
+PASS  U07_unreadable (exit 1)
+PASS  U07_unreadable_not_verified
+PASS  U07_no-login-rows (exit 1)
+PASS  U07_no-login-rows_not_verified
+PASS  U07_has-new (exit 1)
+PASS  U07_has-new_not_verified
+PASS  U08_refuses_installed (exit 2)
+PASS  U09_git_folder (exit 2)
+PASS  U10_nothing_connected
+PASS  U11_folder_open_to_others (exit 2)
+PASS  U12_nothing_connected
+PASS  U13_folder_is_a_link (exit 2)
+PASS  U14_nothing_connected
+PASS  refuse_rehearsed (exit 0)
+PASS  refuse_backed_up (exit 0)
+PASS  V01_without_flag (exit 2)
+PASS  V02_without_backup (exit 2)
+PASS  V03_no_such_backup (exit 2)
+PASS  V04_unverified (exit 2)
+PASS  V05_changed_dump (exit 2)
+PASS  V06_old_backup (exit 2)
+PASS  V07_good_copy_reaches_the_server (exit 2)
+PASS  V17_no_rehearsal (exit 2)
+PASS  V18_rehearsal_of_other_project (exit 2)
+PASS  V18_rehearsal_of_other_server (exit 2)
+PASS  V18_rehearsal_of_other_definitions (exit 2)
+PASS  V18_rehearsal_of_other_files (exit 2)
+PASS  V18_rehearsal_of_other_runner (exit 2)
+PASS  V19_backup_before_the_rehearsal (exit 2)
+PASS  V20_runner_changed_since (exit 2)
+PASS  V08_nothing_connected
+PASS  V09_refuses_absent (exit 2)
+PASS  V09_absent_no_commit
+PASS  V09_refuses_only3a (exit 2)
+PASS  V09_only3a_no_commit
+PASS  V09_refuses_partial (exit 2)
+PASS  V09_partial_no_commit
+PASS  V09_refuses_installed3c (exit 2)
+PASS  V09_installed3c_no_commit
+PASS  V10_other_definitions (exit 2)
+PASS  V11_other_executed_text (exit 2)
+PASS  V11_no_commit
+PASS  V21_other_executed_text_rehearsal (exit 2)
+PASS  fail_rehearsed (exit 0)
+PASS  fail_backed_up (exit 0)
+PASS  V12_wrong-server-inside (exit 1)
+PASS  V12_wrong-server-inside_once
+PASS  V12_lock (exit 1)
+PASS  V12_lock_once
+PASS  V12_state (exit 1)
+PASS  V12_state_once
+PASS  V12_migration (exit 1)
+PASS  V12_migration_once
+PASS  V12_definitions (exit 1)
+PASS  V12_definitions_once
+PASS  V12_commit-refused (exit 1)
+PASS  V12_commit-refused_once
+PASS  V13_uncertain (exit 1)
+PASS  V13_uncertain_once
+PASS  V13_uncertain_claims_no_undo
+PASS  V13_no-marker (exit 1)
+PASS  V13_no-marker_once
+PASS  V13_no-marker_claims_no_undo
+PASS  V13_left-partial (exit 1)
+PASS  V13_left-partial_once
+PASS  V13_left-partial_claims_no_undo
+PASS  V13_lost (exit 1)
+PASS  V13_lost_once
+PASS  V13_lost_claims_no_undo
+PASS  V13_lost-still (exit 1)
+PASS  V13_lost-still_once
+PASS  V13_lost-still_claims_no_undo
+PASS  V13_lost-early (exit 1)
+PASS  V13_lost-early_once
+PASS  V13_lost-early_claims_no_undo
+PASS  V13_lost-after-error (exit 1)
+PASS  V13_lost-after-error_once
+PASS  V13_lost-after-error_claims_no_undo
+PASS  V13_server-stopped (exit 1)
+PASS  V13_server-stopped_once
+PASS  V13_server-stopped_claims_no_undo
+PASS  V14_installed (exit 0)
+PASS  V15_install_sessions
+PASS  V16_one_transaction
+PASS  interrupt_rehearsed (exit 0)
+PASS  interrupt_backed_up (exit 0)
+PASS  Y01_canceled (exit 1)
+PASS  Y02_once
+PASS  Y03_int-between (exit 1)
+PASS  Y04_int-between_once
+PASS  Y05_int-between_claims_no_undo
+PASS  Y06_int-between_summary
+PASS  Y07_int-between_state_read_afterwards
+PASS  Y03_int-lost (exit 1)
+PASS  Y04_int-lost_once
+PASS  Y05_int-lost_claims_no_undo
+PASS  Y06_int-lost_summary
+PASS  Y07_int-lost_state_read_afterwards
+PASS  Y03_int-twice (exit 1)
+PASS  Y04_int-twice_once
+PASS  Y05_int-twice_claims_no_undo
+PASS  Y06_int-twice_summary
+PASS  Y07_int-twice_state_read_afterwards
+PASS  Y03_hup-lost (exit 1)
+PASS  Y04_hup-lost_once
+PASS  Y05_hup-lost_claims_no_undo
+PASS  Y06_hup-lost_summary
+PASS  Y07_hup-lost_state_read_afterwards
+PASS  Y08_int-committed (exit 0)
+PASS  Y09_int-committed_once
+PASS  Y08_term-committed (exit 0)
+PASS  Y09_term-committed_once
+PASS  folder_rehearsed (exit 0)
+PASS  folder_backed_up (exit 0)
+PASS  Z01_git_folder (exit 2)
+PASS  Z02_git_worktree_above (exit 2)
+PASS  Z03_bare_repository_above (exit 2)
+PASS  Z04_mode_750 (exit 2)
+PASS  Z04_mode_705 (exit 2)
+PASS  Z04_mode_711 (exit 2)
+PASS  Z05_access_list (exit 2)
+PASS  Z06_open_dump (exit 2)
+PASS  Z07_open_verified (exit 2)
+PASS  Z08_dump_is_a_link (exit 2)
+PASS  Z09_other_place (exit 2)
+PASS  Z10_folder_is_a_link (exit 2)
+PASS  Z11_parent_open_to_others (exit 2)
+PASS  Z12_open_rehearsal_record (exit 2)
+PASS  Z13_nothing_connected
+PASS  Z14_restored_folder_is_accepted (exit 0)
+PASS  X01_older_counts_equal_state_sql
+PASS  X02_016_counts_equal
+PASS  X03_identity_then_locks
+PASS  X04_identity_before_the_catalog
+PASS  X05_identity_literal_install_gate_3c.sql
+PASS  X05_identity_literal_install_check_3c.sql
+PASS  X05_identity_literal_state_3c.sql
+PASS  X06_tested_locks_are_taken
+PASS  X07_referenced_tables_are_locked
+PASS  X08_no_transaction_control
+== 193 changes of 016 tested, 0 failures. No SQL was executed.
+PASS  X09_every_change_of_016_is_noticed
+PASS  X10_K07_counts_only_its_own_shop
+PASS  X11_a_project_wide_count_is_noticed
+PASS  017 Q01_status (exit 0)
+PASS  017 Q02_status_only_reads
+PASS  017 Q03_status_after_install (exit 0)
+PASS  017 address_rehearsed (exit 0)
+PASS  017 address_backed_up (exit 0)
+PASS  017 Q04_live_host_status-017 (exit 2)
+PASS  017 Q05_live_user_status-017 (exit 2)
+PASS  017 Q06_pooler_status-017 (exit 2)
+PASS  017 Q07_other_host_status-017 (exit 2)
+PASS  017 Q08_nothing_connected_status-017
+PASS  017 Q09_nothing_dumped_status-017
+PASS  017 Q04_live_host_rehearse-017 (exit 2)
+PASS  017 Q05_live_user_rehearse-017 (exit 2)
+PASS  017 Q06_pooler_rehearse-017 (exit 2)
+PASS  017 Q07_other_host_rehearse-017 (exit 2)
+PASS  017 Q08_nothing_connected_rehearse-017
+PASS  017 Q09_nothing_dumped_rehearse-017
+PASS  017 Q04_live_host_backup-017 (exit 2)
+PASS  017 Q05_live_user_backup-017 (exit 2)
+PASS  017 Q06_pooler_backup-017 (exit 2)
+PASS  017 Q07_other_host_backup-017 (exit 2)
+PASS  017 Q08_nothing_connected_backup-017
+PASS  017 Q09_nothing_dumped_backup-017
+PASS  017 Q04_live_host_install-017 (exit 2)
+PASS  017 Q05_live_user_install-017 (exit 2)
+PASS  017 Q06_pooler_install-017 (exit 2)
+PASS  017 Q07_other_host_install-017 (exit 2)
+PASS  017 Q08_nothing_connected_install-017
+PASS  017 Q09_nothing_dumped_install-017
+PASS  017 S01_rehearsal (exit 0)
+PASS  017 S02_rehearsal_sessions
+PASS  017 S03_rehearsal_never_commits
+PASS  017 S14_passed_rehearsal_is_recorded
+PASS  017 S04_changed_install_gate_017.sql (exit 2)
+PASS  017 S04_nothing_connected
+PASS  017 S04_changed_install_check_017.sql (exit 2)
+PASS  017 S04_nothing_connected
+PASS  017 S04_changed_install_finish_017.sql (exit 2)
+PASS  017 S04_nothing_connected
+PASS  017 S04_changed_state_017.sql (exit 2)
+PASS  017 S04_nothing_connected
+PASS  017 S04_changed_attestation_017.py (exit 2)
+PASS  017 S04_nothing_connected
+PASS  017 S05_changed_migration (exit 2)
+PASS  017 S06_nothing_connected
+PASS  017 S07_refuses_absent (exit 2)
+PASS  017 S07_nothing_executed
+PASS  017 S07_refuses_only3a (exit 2)
+PASS  017 S07_nothing_executed
+PASS  017 S07_refuses_partial (exit 2)
+PASS  017 S07_nothing_executed
+PASS  017 S07_refuses_installed (exit 2)
+PASS  017 S07_nothing_executed
+PASS  017 S07_refuses_installed017 (exit 2)
+PASS  017 S07_nothing_executed
+PASS  017 S08_other_definitions (exit 2)
+PASS  017 S09_wrong_server (exit 2)
+PASS  017 S10_wrong_server_only_read
+PASS  017 S11_wrong-server-inside (exit 1)
+PASS  017 S11_wrong-server-inside_no_commit
+PASS  017 S15_wrong-server-inside_removes_the_old_record
+PASS  017 S11_lock (exit 1)
+PASS  017 S11_lock_no_commit
+PASS  017 S15_lock_removes_the_old_record
+PASS  017 S11_state (exit 1)
+PASS  017 S11_state_no_commit
+PASS  017 S15_state_removes_the_old_record
+PASS  017 S11_migration (exit 1)
+PASS  017 S11_migration_no_commit
+PASS  017 S15_migration_removes_the_old_record
+PASS  017 S11_definitions (exit 1)
+PASS  017 S11_definitions_no_commit
+PASS  017 S15_definitions_removes_the_old_record
+PASS  017 S12_commit_attempt (exit 4)
+PASS  017 S13_left-installed (exit 4)
+PASS  017 S16_left-installed_not_recorded
+PASS  017 S13_left-partial (exit 4)
+PASS  017 S16_left-partial_not_recorded
+PASS  017 S13_definitions-changed (exit 4)
+PASS  017 S16_definitions-changed_not_recorded
+PASS  017 S13_lost (exit 4)
+PASS  017 S16_lost_not_recorded
+PASS  017 U01_backup (exit 0)
+PASS  017 U02_backup_only_reads
+PASS  017 U03_backup_never_commits
+PASS  017 U04_target_is_fixed
+PASS  017 U07_dump-fails (exit 1)
+PASS  017 U07_dump-fails_not_verified
+PASS  017 U07_dump-warns (exit 1)
+PASS  017 U07_dump-warns_not_verified
+PASS  017 U07_changed-during-dump (exit 1)
+PASS  017 U07_changed-during-dump_not_verified
+PASS  017 U07_unreadable (exit 1)
+PASS  017 U07_unreadable_not_verified
+PASS  017 U07_no-login-rows (exit 1)
+PASS  017 U07_no-login-rows_not_verified
+PASS  017 U07_has-new (exit 1)
+PASS  017 U07_has-new_not_verified
+PASS  017 U07_no-016-rows (exit 1)
+PASS  017 U07_no-016-rows_not_verified
+PASS  017 U08_refuses_installed (exit 2)
+PASS  017 U09_git_folder (exit 2)
+PASS  017 U10_nothing_connected
+PASS  017 U11_folder_open_to_others (exit 2)
+PASS  017 U12_nothing_connected
+PASS  017 U13_folder_is_a_link (exit 2)
+PASS  017 U14_nothing_connected
+PASS  017 refuse_rehearsed (exit 0)
+PASS  017 refuse_backed_up (exit 0)
+PASS  017 V01_without_flag (exit 2)
+PASS  017 V02_without_backup (exit 2)
+PASS  017 V03_no_such_backup (exit 2)
+PASS  017 V04_unverified (exit 2)
+PASS  017 V05_changed_dump (exit 2)
+PASS  017 V06_old_backup (exit 2)
+PASS  017 V07_good_copy_reaches_the_server (exit 2)
+PASS  017 V17_no_rehearsal (exit 2)
+PASS  017 V18_rehearsal_of_other_project (exit 2)
+PASS  017 V18_rehearsal_of_other_server (exit 2)
+PASS  017 V18_rehearsal_of_other_definitions (exit 2)
+PASS  017 V18_rehearsal_of_other_files (exit 2)
+PASS  017 V18_rehearsal_of_other_runner (exit 2)
+PASS  017 V19_backup_before_the_rehearsal (exit 2)
+PASS  017 V20_runner_changed_since (exit 2)
+PASS  017 V08_nothing_connected
+PASS  017 V09_refuses_absent (exit 2)
+PASS  017 V09_absent_no_commit
+PASS  017 V09_refuses_only3a (exit 2)
+PASS  017 V09_only3a_no_commit
+PASS  017 V09_refuses_partial (exit 2)
+PASS  017 V09_partial_no_commit
+PASS  017 V09_refuses_installed (exit 2)
+PASS  017 V09_installed_no_commit
+PASS  017 V09_refuses_installed017 (exit 2)
+PASS  017 V09_installed017_no_commit
+PASS  017 V10_other_definitions (exit 2)
+PASS  017 V11_other_executed_text (exit 2)
+PASS  017 V11_no_commit
+PASS  017 V21_other_executed_text_rehearsal (exit 2)
+PASS  017 fail_rehearsed (exit 0)
+PASS  017 fail_backed_up (exit 0)
+PASS  017 V12_wrong-server-inside (exit 1)
+PASS  017 V12_wrong-server-inside_once
+PASS  017 V12_lock (exit 1)
+PASS  017 V12_lock_once
+PASS  017 V12_state (exit 1)
+PASS  017 V12_state_once
+PASS  017 V12_migration (exit 1)
+PASS  017 V12_migration_once
+PASS  017 V12_definitions (exit 1)
+PASS  017 V12_definitions_once
+PASS  017 V12_commit-refused (exit 1)
+PASS  017 V12_commit-refused_once
+PASS  017 V13_uncertain (exit 1)
+PASS  017 V13_uncertain_once
+PASS  017 V13_uncertain_claims_no_undo
+PASS  017 V13_no-marker (exit 1)
+PASS  017 V13_no-marker_once
+PASS  017 V13_no-marker_claims_no_undo
+PASS  017 V13_left-partial (exit 1)
+PASS  017 V13_left-partial_once
+PASS  017 V13_left-partial_claims_no_undo
+PASS  017 V13_lost (exit 1)
+PASS  017 V13_lost_once
+PASS  017 V13_lost_claims_no_undo
+PASS  017 V13_lost-still (exit 1)
+PASS  017 V13_lost-still_once
+PASS  017 V13_lost-still_claims_no_undo
+PASS  017 V13_lost-early (exit 1)
+PASS  017 V13_lost-early_once
+PASS  017 V13_lost-early_claims_no_undo
+PASS  017 V13_lost-after-error (exit 1)
+PASS  017 V13_lost-after-error_once
+PASS  017 V13_lost-after-error_claims_no_undo
+PASS  017 V13_server-stopped (exit 1)
+PASS  017 V13_server-stopped_once
+PASS  017 V13_server-stopped_claims_no_undo
+PASS  017 V14_installed (exit 0)
+PASS  017 V15_install_sessions
+PASS  017 V16_one_transaction
+PASS  017 interrupt_rehearsed (exit 0)
+PASS  017 interrupt_backed_up (exit 0)
+PASS  017 Y01_canceled (exit 1)
+PASS  017 Y02_once
+PASS  017 Y03_int-between (exit 1)
+PASS  017 Y04_int-between_once
+PASS  017 Y05_int-between_claims_no_undo
+PASS  017 Y06_int-between_summary
+PASS  017 Y07_int-between_state_read_afterwards
+PASS  017 Y03_int-lost (exit 1)
+PASS  017 Y04_int-lost_once
+PASS  017 Y05_int-lost_claims_no_undo
+PASS  017 Y06_int-lost_summary
+PASS  017 Y07_int-lost_state_read_afterwards
+PASS  017 Y03_int-twice (exit 1)
+PASS  017 Y04_int-twice_once
+PASS  017 Y05_int-twice_claims_no_undo
+PASS  017 Y06_int-twice_summary
+PASS  017 Y07_int-twice_state_read_afterwards
+PASS  017 Y03_hup-lost (exit 1)
+PASS  017 Y04_hup-lost_once
+PASS  017 Y05_hup-lost_claims_no_undo
+PASS  017 Y06_hup-lost_summary
+PASS  017 Y07_hup-lost_state_read_afterwards
+PASS  017 Y08_int-committed (exit 0)
+PASS  017 Y09_int-committed_once
+PASS  017 Y08_term-committed (exit 0)
+PASS  017 Y09_term-committed_once
+PASS  017 folder_rehearsed (exit 0)
+PASS  017 folder_backed_up (exit 0)
+PASS  017 Z01_git_folder (exit 2)
+PASS  017 Z02_git_worktree_above (exit 2)
+PASS  017 Z03_bare_repository_above (exit 2)
+PASS  017 Z04_mode_750 (exit 2)
+PASS  017 Z04_mode_705 (exit 2)
+PASS  017 Z04_mode_711 (exit 2)
+PASS  017 Z05_access_list (exit 2)
+PASS  017 Z06_open_dump (exit 2)
+PASS  017 Z07_open_verified (exit 2)
+PASS  017 Z08_dump_is_a_link (exit 2)
+PASS  017 Z09_other_place (exit 2)
+PASS  017 Z10_folder_is_a_link (exit 2)
+PASS  017 Z11_parent_open_to_others (exit 2)
+PASS  017 Z12_open_rehearsal_record (exit 2)
+PASS  017 Z13_nothing_connected
+PASS  017 Z14_restored_folder_is_accepted (exit 0)
+PASS  017 X01_older_counts_equal_state_sql
+PASS  017 X02_016_counts_equal
+PASS  017 X02_017_counts_equal
+PASS  017 X03_identity_then_locks
+PASS  017 X04_identity_before_the_catalog
+PASS  017 X05_identity_literal_install_gate_017.sql
+PASS  017 X05_identity_literal_install_check_017.sql
+PASS  017 X05_identity_literal_state_017.sql
+PASS  017 X06_tested_locks_are_taken
+PASS  017 X07_referenced_tables_are_locked
+PASS  017 X08_no_transaction_control
+== 55 changes of 017 tested, 0 failures. No SQL was executed.
+PASS  017 X09_every_change_of_017_is_noticed
+PASS  017 attempt_rehearsed (exit 0)
+PASS  017 attempt_backed_up (exit 0)
+PASS  017 O01_failed (exit 1)
+PASS  017 O02_known_failure_leaves_no_mark
+PASS  017 O03_uncertain (exit 1)
+PASS  017 O04_uncertain_mark_stays
+PASS  017 O03_lost (exit 1)
+PASS  017 O04_lost_mark_stays
+PASS  017 O03_left-partial (exit 1)
+PASS  017 O04_left-partial_mark_stays
+PASS  017 O03_int-lost (exit 1)
+PASS  017 O04_int-lost_mark_stays
+PASS  017 O05_after_uncertain_rehearse-017_refuses (exit 2)
+PASS  017 O05_after_uncertain_rehearse-017_nothing_connected
+PASS  017 O05_after_uncertain_backup-017_refuses (exit 2)
+PASS  017 O05_after_uncertain_backup-017_nothing_connected
+PASS  017 O05_after_uncertain_install-017_refuses (exit 2)
+PASS  017 O05_after_uncertain_install-017_nothing_connected
+PASS  017 O05_after_uncertain_status_works (exit 0)
+PASS  017 O06_after_a_crash_rehearse-017_refuses (exit 2)
+PASS  017 O06_after_a_crash_rehearse-017_nothing_connected
+PASS  017 O06_after_a_crash_backup-017_refuses (exit 2)
+PASS  017 O06_after_a_crash_backup-017_nothing_connected
+PASS  017 O06_after_a_crash_install-017_refuses (exit 2)
+PASS  017 O06_after_a_crash_install-017_nothing_connected
+PASS  017 O06_after_a_crash_status_works (exit 0)
+PASS  017 O07_mark_is_a_link_rehearse-017_refuses (exit 2)
+PASS  017 O07_mark_is_a_link_rehearse-017_nothing_connected
+PASS  017 O07_mark_is_a_link_backup-017_refuses (exit 2)
+PASS  017 O07_mark_is_a_link_backup-017_nothing_connected
+PASS  017 O07_mark_is_a_link_install-017_refuses (exit 2)
+PASS  017 O07_mark_is_a_link_install-017_nothing_connected
+PASS  017 O07_mark_is_a_link_status_works (exit 0)
+PASS  017 O08_installed (exit 0)
+PASS  017 O09_success_is_recorded
+PASS  017 O10_after_success_rehearse-017_refuses (exit 2)
+PASS  017 O10_after_success_rehearse-017_nothing_connected
+PASS  017 O10_after_success_backup-017_refuses (exit 2)
+PASS  017 O10_after_success_backup-017_nothing_connected
+PASS  017 O10_after_success_install-017_refuses (exit 2)
+PASS  017 O10_after_success_install-017_nothing_connected
+PASS  017 O10_after_success_status_works (exit 0)
+PASS  017 O11_run-017_after (exit 0)
+PASS  017 O12_not_applied_again
+PASS  017 O13_no_commit
+PASS  017 O11_regress-017_after (exit 0)
+PASS  017 O12_not_applied_again
+PASS  017 O13_no_commit
+PASS  017 O11_regress-017_after (exit 0)
+PASS  017 O12_not_applied_again
+PASS  017 O13_no_commit
+PASS  017 O14_partial_status-017 (exit 0)
+PASS  017 O15_nothing_executed_status-017
+PASS  017 O14_partial_rehearse-017 (exit 2)
+PASS  017 O15_nothing_executed_rehearse-017
+PASS  017 O14_partial_backup-017 (exit 2)
+PASS  017 O15_nothing_executed_backup-017
+PASS  017 O14_partial_install-017 (exit 2)
+PASS  017 O15_nothing_executed_install-017
+PASS  017 O14_partial_run-017 (exit 2)
+PASS  017 O15_nothing_executed_run-017
+PASS  017 O14_partial_regress-017 (exit 2)
+PASS  017 O15_nothing_executed_regress-017
+PASS  018 X01_check (exit 0)
+PASS  018 X02_check_regress (exit 0)
+PASS  018 X03_nothing_connected
+PASS  018 X04_run_all (exit 0)
+PASS  018 X05_exact_sessions
+PASS  018 X06_never_commits
+PASS  018 X07_regress_all (exit 0)
+PASS  018 X08_exact_sessions
+PASS  018 X09_never_commits
+PASS  018 X10_run-018_refuses_absent (exit 2)
+PASS  018 X11_nothing_executed_run-018_absent
+PASS  018 X10_run-018_refuses_only3a (exit 2)
+PASS  018 X11_nothing_executed_run-018_only3a
+PASS  018 X10_run-018_refuses_partial (exit 2)
+PASS  018 X11_nothing_executed_run-018_partial
+PASS  018 X10_run-018_refuses_installed (exit 2)
+PASS  018 X11_nothing_executed_run-018_installed
+PASS  018 X10_run-018_refuses_installed3c (exit 2)
+PASS  018 X11_nothing_executed_run-018_installed3c
+PASS  018 X12_other_definitions_run-018 (exit 2)
+PASS  018 X13_nothing_executed_run-018
+PASS  018 X14_live_host_run-018 (exit 2)
+PASS  018 X15_changed_018_stage3c_production_corrections_run-018 (exit 2)
+PASS  018 X15_changed_rollback_ddl_gate_018_run-018 (exit 2)
+PASS  018 X16_nothing_connected_run-018
+PASS  018 X10_regress-018_refuses_absent (exit 2)
+PASS  018 X11_nothing_executed_regress-018_absent
+PASS  018 X10_regress-018_refuses_only3a (exit 2)
+PASS  018 X11_nothing_executed_regress-018_only3a
+PASS  018 X10_regress-018_refuses_partial (exit 2)
+PASS  018 X11_nothing_executed_regress-018_partial
+PASS  018 X10_regress-018_refuses_installed (exit 2)
+PASS  018 X11_nothing_executed_regress-018_installed
+PASS  018 X10_regress-018_refuses_installed3c (exit 2)
+PASS  018 X11_nothing_executed_regress-018_installed3c
+PASS  018 X12_other_definitions_regress-018 (exit 2)
+PASS  018 X13_nothing_executed_regress-018
+PASS  018 X14_live_host_regress-018 (exit 2)
+PASS  018 X15_changed_018_stage3c_production_corrections_regress-018 (exit 2)
+PASS  018 X15_changed_rollback_ddl_gate_018_regress-018 (exit 2)
+PASS  018 X16_nothing_connected_regress-018
+PASS  018 X17_definitions_left_behind (exit 4)
+PASS  018 X18_unknown_test (exit 2)
+PASS  018 X21_older_tests_of_017 (exit 0)
+PASS  018 X22_tests_of_017_run_on_018
+PASS  018 X19_run_017_without_018 (exit 0)
+PASS  018 X20_017_commands_never_apply_018
+PASS  018 Q01_status (exit 0)
+PASS  018 Q02_status_only_reads
+PASS  018 Q03_status_after_install (exit 0)
+PASS  018 address_rehearsed (exit 0)
+PASS  018 address_backed_up (exit 0)
+PASS  018 Q04_live_host_status-018 (exit 2)
+PASS  018 Q05_live_user_status-018 (exit 2)
+PASS  018 Q06_pooler_status-018 (exit 2)
+PASS  018 Q07_other_host_status-018 (exit 2)
+PASS  018 Q08_nothing_connected_status-018
+PASS  018 Q09_nothing_dumped_status-018
+PASS  018 Q04_live_host_rehearse-018 (exit 2)
+PASS  018 Q05_live_user_rehearse-018 (exit 2)
+PASS  018 Q06_pooler_rehearse-018 (exit 2)
+PASS  018 Q07_other_host_rehearse-018 (exit 2)
+PASS  018 Q08_nothing_connected_rehearse-018
+PASS  018 Q09_nothing_dumped_rehearse-018
+PASS  018 Q04_live_host_backup-018 (exit 2)
+PASS  018 Q05_live_user_backup-018 (exit 2)
+PASS  018 Q06_pooler_backup-018 (exit 2)
+PASS  018 Q07_other_host_backup-018 (exit 2)
+PASS  018 Q08_nothing_connected_backup-018
+PASS  018 Q09_nothing_dumped_backup-018
+PASS  018 Q04_live_host_install-018 (exit 2)
+PASS  018 Q05_live_user_install-018 (exit 2)
+PASS  018 Q06_pooler_install-018 (exit 2)
+PASS  018 Q07_other_host_install-018 (exit 2)
+PASS  018 Q08_nothing_connected_install-018
+PASS  018 Q09_nothing_dumped_install-018
+PASS  018 S01_rehearsal (exit 0)
+PASS  018 S02_rehearsal_sessions
+PASS  018 S03_rehearsal_never_commits
+PASS  018 S14_passed_rehearsal_is_recorded
+PASS  018 S04_changed_install_gate_018.sql (exit 2)
+PASS  018 S04_nothing_connected
+PASS  018 S04_changed_install_check_018.sql (exit 2)
+PASS  018 S04_nothing_connected
+PASS  018 S04_changed_install_finish_018.sql (exit 2)
+PASS  018 S04_nothing_connected
+PASS  018 S04_changed_state_018.sql (exit 2)
+PASS  018 S04_nothing_connected
+PASS  018 S04_changed_attestation_018.py (exit 2)
+PASS  018 S04_nothing_connected
+PASS  018 S05_changed_migration (exit 2)
+PASS  018 S06_nothing_connected
+PASS  018 S07_refuses_absent (exit 2)
+PASS  018 S07_nothing_executed
+PASS  018 S07_refuses_only3a (exit 2)
+PASS  018 S07_nothing_executed
+PASS  018 S07_refuses_partial (exit 2)
+PASS  018 S07_nothing_executed
+PASS  018 S07_refuses_installed (exit 2)
+PASS  018 S07_nothing_executed
+PASS  018 S07_refuses_installed3c (exit 2)
+PASS  018 S07_nothing_executed
+PASS  018 S07_refuses_installed018 (exit 2)
+PASS  018 S07_nothing_executed
+PASS  018 S08_other_definitions (exit 2)
+PASS  018 S09_wrong_server (exit 2)
+PASS  018 S10_wrong_server_only_read
+PASS  018 S11_wrong-server-inside (exit 1)
+PASS  018 S11_wrong-server-inside_no_commit
+PASS  018 S15_wrong-server-inside_removes_the_old_record
+PASS  018 S11_lock (exit 1)
+PASS  018 S11_lock_no_commit
+PASS  018 S15_lock_removes_the_old_record
+PASS  018 S11_state (exit 1)
+PASS  018 S11_state_no_commit
+PASS  018 S15_state_removes_the_old_record
+PASS  018 S11_migration (exit 1)
+PASS  018 S11_migration_no_commit
+PASS  018 S15_migration_removes_the_old_record
+PASS  018 S11_definitions (exit 1)
+PASS  018 S11_definitions_no_commit
+PASS  018 S15_definitions_removes_the_old_record
+PASS  018 S12_commit_attempt (exit 4)
+PASS  018 S13_left-installed (exit 4)
+PASS  018 S16_left-installed_not_recorded
+PASS  018 S13_left-partial (exit 4)
+PASS  018 S16_left-partial_not_recorded
+PASS  018 S13_definitions-changed (exit 4)
+PASS  018 S16_definitions-changed_not_recorded
+PASS  018 S13_lost (exit 4)
+PASS  018 S16_lost_not_recorded
+PASS  018 U01_backup (exit 0)
+PASS  018 U02_backup_only_reads
+PASS  018 U03_backup_never_commits
+PASS  018 U04_target_is_fixed
+PASS  018 U07_dump-fails (exit 1)
+PASS  018 U07_dump-fails_not_verified
+PASS  018 U07_dump-warns (exit 1)
+PASS  018 U07_dump-warns_not_verified
+PASS  018 U07_changed-during-dump (exit 1)
+PASS  018 U07_changed-during-dump_not_verified
+PASS  018 U07_unreadable (exit 1)
+PASS  018 U07_unreadable_not_verified
+PASS  018 U07_no-login-rows (exit 1)
+PASS  018 U07_no-login-rows_not_verified
+PASS  018 U07_has-new (exit 1)
+PASS  018 U07_has-new_not_verified
+PASS  018 U07_no-016-rows (exit 1)
+PASS  018 U07_no-016-rows_not_verified
+PASS  018 U07_no-017-rows (exit 1)
+PASS  018 U07_no-017-rows_not_verified
+PASS  018 U08_refuses_installed (exit 2)
+PASS  018 U09_git_folder (exit 2)
+PASS  018 U10_nothing_connected
+PASS  018 U11_folder_open_to_others (exit 2)
+PASS  018 U12_nothing_connected
+PASS  018 U13_folder_is_a_link (exit 2)
+PASS  018 U14_nothing_connected
+PASS  018 refuse_rehearsed (exit 0)
+PASS  018 refuse_backed_up (exit 0)
+PASS  018 V01_without_flag (exit 2)
+PASS  018 V02_without_backup (exit 2)
+PASS  018 V03_no_such_backup (exit 2)
+PASS  018 V04_unverified (exit 2)
+PASS  018 V05_changed_dump (exit 2)
+PASS  018 V06_old_backup (exit 2)
+PASS  018 V07_good_copy_reaches_the_server (exit 2)
+PASS  018 V17_no_rehearsal (exit 2)
+PASS  018 V18_rehearsal_of_other_project (exit 2)
+PASS  018 V18_rehearsal_of_other_server (exit 2)
+PASS  018 V18_rehearsal_of_other_definitions (exit 2)
+PASS  018 V18_rehearsal_of_other_files (exit 2)
+PASS  018 V18_rehearsal_of_other_runner (exit 2)
+PASS  018 V19_backup_before_the_rehearsal (exit 2)
+PASS  018 V20_runner_changed_since (exit 2)
+PASS  018 V08_nothing_connected
+PASS  018 V09_refuses_absent (exit 2)
+PASS  018 V09_absent_no_commit
+PASS  018 V09_refuses_only3a (exit 2)
+PASS  018 V09_only3a_no_commit
+PASS  018 V09_refuses_partial (exit 2)
+PASS  018 V09_partial_no_commit
+PASS  018 V09_refuses_installed (exit 2)
+PASS  018 V09_installed_no_commit
+PASS  018 V09_refuses_installed3c (exit 2)
+PASS  018 V09_installed3c_no_commit
+PASS  018 V09_refuses_installed018 (exit 2)
+PASS  018 V09_installed018_no_commit
+PASS  018 V10_other_definitions (exit 2)
+PASS  018 V11_other_executed_text (exit 2)
+PASS  018 V11_no_commit
+PASS  018 V21_other_executed_text_rehearsal (exit 2)
+PASS  018 fail_rehearsed (exit 0)
+PASS  018 fail_backed_up (exit 0)
+PASS  018 V12_wrong-server-inside (exit 1)
+PASS  018 V12_wrong-server-inside_once
+PASS  018 V12_lock (exit 1)
+PASS  018 V12_lock_once
+PASS  018 V12_state (exit 1)
+PASS  018 V12_state_once
+PASS  018 V12_migration (exit 1)
+PASS  018 V12_migration_once
+PASS  018 V12_definitions (exit 1)
+PASS  018 V12_definitions_once
+PASS  018 V12_commit-refused (exit 1)
+PASS  018 V12_commit-refused_once
+PASS  018 V13_uncertain (exit 1)
+PASS  018 V13_uncertain_once
+PASS  018 V13_uncertain_claims_no_undo
+PASS  018 V13_no-marker (exit 1)
+PASS  018 V13_no-marker_once
+PASS  018 V13_no-marker_claims_no_undo
+PASS  018 V13_left-partial (exit 1)
+PASS  018 V13_left-partial_once
+PASS  018 V13_left-partial_claims_no_undo
+PASS  018 V13_lost (exit 1)
+PASS  018 V13_lost_once
+PASS  018 V13_lost_claims_no_undo
+PASS  018 V13_lost-still (exit 1)
+PASS  018 V13_lost-still_once
+PASS  018 V13_lost-still_claims_no_undo
+PASS  018 V13_lost-early (exit 1)
+PASS  018 V13_lost-early_once
+PASS  018 V13_lost-early_claims_no_undo
+PASS  018 V13_lost-after-error (exit 1)
+PASS  018 V13_lost-after-error_once
+PASS  018 V13_lost-after-error_claims_no_undo
+PASS  018 V13_server-stopped (exit 1)
+PASS  018 V13_server-stopped_once
+PASS  018 V13_server-stopped_claims_no_undo
+PASS  018 V14_installed (exit 0)
+PASS  018 V15_install_sessions
+PASS  018 V16_one_transaction
+PASS  018 interrupt_rehearsed (exit 0)
+PASS  018 interrupt_backed_up (exit 0)
+PASS  018 Y01_canceled (exit 1)
+PASS  018 Y02_once
+PASS  018 Y03_int-between (exit 1)
+PASS  018 Y04_int-between_once
+PASS  018 Y05_int-between_claims_no_undo
+PASS  018 Y06_int-between_summary
+PASS  018 Y07_int-between_state_read_afterwards
+PASS  018 Y03_int-lost (exit 1)
+PASS  018 Y04_int-lost_once
+PASS  018 Y05_int-lost_claims_no_undo
+PASS  018 Y06_int-lost_summary
+PASS  018 Y07_int-lost_state_read_afterwards
+PASS  018 Y03_int-twice (exit 1)
+PASS  018 Y04_int-twice_once
+PASS  018 Y05_int-twice_claims_no_undo
+PASS  018 Y06_int-twice_summary
+PASS  018 Y07_int-twice_state_read_afterwards
+PASS  018 Y03_hup-lost (exit 1)
+PASS  018 Y04_hup-lost_once
+PASS  018 Y05_hup-lost_claims_no_undo
+PASS  018 Y06_hup-lost_summary
+PASS  018 Y07_hup-lost_state_read_afterwards
+PASS  018 Y08_int-committed (exit 0)
+PASS  018 Y09_int-committed_once
+PASS  018 Y08_term-committed (exit 0)
+PASS  018 Y09_term-committed_once
+PASS  018 folder_rehearsed (exit 0)
+PASS  018 folder_backed_up (exit 0)
+PASS  018 Z01_git_folder (exit 2)
+PASS  018 Z02_git_worktree_above (exit 2)
+PASS  018 Z03_bare_repository_above (exit 2)
+PASS  018 Z04_mode_750 (exit 2)
+PASS  018 Z04_mode_705 (exit 2)
+PASS  018 Z04_mode_711 (exit 2)
+PASS  018 Z05_access_list (exit 2)
+PASS  018 Z06_open_dump (exit 2)
+PASS  018 Z07_open_verified (exit 2)
+PASS  018 Z08_dump_is_a_link (exit 2)
+PASS  018 Z09_other_place (exit 2)
+PASS  018 Z10_folder_is_a_link (exit 2)
+PASS  018 Z11_parent_open_to_others (exit 2)
+PASS  018 Z12_open_rehearsal_record (exit 2)
+PASS  018 Z13_nothing_connected
+PASS  018 Z14_restored_folder_is_accepted (exit 0)
+PASS  018 X01_older_counts_equal_state_sql
+PASS  018 X02_016_counts_equal
+PASS  018 X02_017_counts_equal
+PASS  018 X02_018_counts_equal
+PASS  018 X03_identity_then_locks
+PASS  018 X04_identity_before_the_catalog
+PASS  018 X05_identity_literal_install_gate_018.sql
+PASS  018 X05_identity_literal_install_check_018.sql
+PASS  018 X05_identity_literal_state_018.sql
+PASS  018 X06_tested_locks_are_taken
+PASS  018 X07_referenced_tables_are_locked
+PASS  018 X08_no_transaction_control
+== 101 changes of 018 tested, 0 failures. No SQL was executed.
+PASS  018 X09_every_change_of_018_is_noticed
+PASS  018 attempt_rehearsed (exit 0)
+PASS  018 attempt_backed_up (exit 0)
+PASS  018 O01_failed (exit 1)
+PASS  018 O02_known_failure_leaves_no_mark
+PASS  018 O03_uncertain (exit 1)
+PASS  018 O04_uncertain_mark_stays
+PASS  018 O03_lost (exit 1)
+PASS  018 O04_lost_mark_stays
+PASS  018 O03_left-partial (exit 1)
+PASS  018 O04_left-partial_mark_stays
+PASS  018 O03_int-lost (exit 1)
+PASS  018 O04_int-lost_mark_stays
+PASS  018 O05_after_uncertain_rehearse-018_refuses (exit 2)
+PASS  018 O05_after_uncertain_rehearse-018_nothing_connected
+PASS  018 O05_after_uncertain_backup-018_refuses (exit 2)
+PASS  018 O05_after_uncertain_backup-018_nothing_connected
+PASS  018 O05_after_uncertain_install-018_refuses (exit 2)
+PASS  018 O05_after_uncertain_install-018_nothing_connected
+PASS  018 O05_after_uncertain_status_works (exit 0)
+PASS  018 O06_after_a_crash_rehearse-018_refuses (exit 2)
+PASS  018 O06_after_a_crash_rehearse-018_nothing_connected
+PASS  018 O06_after_a_crash_backup-018_refuses (exit 2)
+PASS  018 O06_after_a_crash_backup-018_nothing_connected
+PASS  018 O06_after_a_crash_install-018_refuses (exit 2)
+PASS  018 O06_after_a_crash_install-018_nothing_connected
+PASS  018 O06_after_a_crash_status_works (exit 0)
+PASS  018 O07_mark_is_a_link_rehearse-018_refuses (exit 2)
+PASS  018 O07_mark_is_a_link_rehearse-018_nothing_connected
+PASS  018 O07_mark_is_a_link_backup-018_refuses (exit 2)
+PASS  018 O07_mark_is_a_link_backup-018_nothing_connected
+PASS  018 O07_mark_is_a_link_install-018_refuses (exit 2)
+PASS  018 O07_mark_is_a_link_install-018_nothing_connected
+PASS  018 O07_mark_is_a_link_status_works (exit 0)
+PASS  018 O08_installed (exit 0)
+PASS  018 O09_success_is_recorded
+PASS  018 O10_after_success_rehearse-018_refuses (exit 2)
+PASS  018 O10_after_success_rehearse-018_nothing_connected
+PASS  018 O10_after_success_backup-018_refuses (exit 2)
+PASS  018 O10_after_success_backup-018_nothing_connected
+PASS  018 O10_after_success_install-018_refuses (exit 2)
+PASS  018 O10_after_success_install-018_nothing_connected
+PASS  018 O10_after_success_status_works (exit 0)
+PASS  018 O11_run-018_after (exit 0)
+PASS  018 O12_not_applied_again
+PASS  018 O13_no_commit
+PASS  018 O11_regress-018_after (exit 0)
+PASS  018 O12_not_applied_again
+PASS  018 O13_no_commit
+PASS  018 O11_regress-018_after (exit 0)
+PASS  018 O12_not_applied_again
+PASS  018 O13_no_commit
+PASS  018 O14_partial_status-018 (exit 0)
+PASS  018 O15_nothing_executed_status-018
+PASS  018 O14_partial_rehearse-018 (exit 2)
+PASS  018 O15_nothing_executed_rehearse-018
+PASS  018 O14_partial_backup-018 (exit 2)
+PASS  018 O15_nothing_executed_backup-018
+PASS  018 O14_partial_install-018 (exit 2)
+PASS  018 O15_nothing_executed_install-018
+PASS  018 O14_partial_run-018 (exit 2)
+PASS  018 O15_nothing_executed_run-018
+PASS  018 O14_partial_regress-018 (exit 2)
+PASS  018 O15_nothing_executed_regress-018
+PASS  019 Y01_check (exit 0)
+PASS  019 Y02_check_regress (exit 0)
+PASS  019 Y03_nothing_connected
+PASS  019 Y04_run_all (exit 0)
+PASS  019 Y05_exact_sessions
+PASS  019 Y06_never_commits
+PASS  019 Y07_a_missing_refusal_is_noticed (exit 1)
+PASS  019 Y08_regress (exit 0)
+PASS  019 Y09_exact_sessions
+PASS  019 Y10_never_commits
+PASS  019 Y11_run-019_after_installation (exit 0)
+PASS  019 Y12_not_applied_again_run-019
+PASS  019 Y13_run-019_refuses_absent (exit 2)
+PASS  019 Y14_nothing_executed_run-019_absent
+PASS  019 Y13_run-019_refuses_only3a (exit 2)
+PASS  019 Y14_nothing_executed_run-019_only3a
+PASS  019 Y13_run-019_refuses_partial (exit 2)
+PASS  019 Y14_nothing_executed_run-019_partial
+PASS  019 Y13_run-019_refuses_installed (exit 2)
+PASS  019 Y14_nothing_executed_run-019_installed
+PASS  019 Y13_run-019_refuses_installed3c (exit 2)
+PASS  019 Y14_nothing_executed_run-019_installed3c
+PASS  019 Y13_run-019_refuses_installed017 (exit 2)
+PASS  019 Y14_nothing_executed_run-019_installed017
+PASS  019 Y11_regress-019_after_installation (exit 0)
+PASS  019 Y12_not_applied_again_regress-019
+PASS  019 Y13_regress-019_refuses_absent (exit 2)
+PASS  019 Y14_nothing_executed_regress-019_absent
+PASS  019 Y13_regress-019_refuses_only3a (exit 2)
+PASS  019 Y14_nothing_executed_regress-019_only3a
+PASS  019 Y13_regress-019_refuses_partial (exit 2)
+PASS  019 Y14_nothing_executed_regress-019_partial
+PASS  019 Y13_regress-019_refuses_installed (exit 2)
+PASS  019 Y14_nothing_executed_regress-019_installed
+PASS  019 Y13_regress-019_refuses_installed3c (exit 2)
+PASS  019 Y14_nothing_executed_regress-019_installed3c
+PASS  019 Y13_regress-019_refuses_installed017 (exit 2)
+PASS  019 Y14_nothing_executed_regress-019_installed017
+PASS  019 Y15_partial_run-019 (exit 2)
+PASS  019 Y16_nothing_executed_run-019
+PASS  019 Y17_other_definitions_run-019 (exit 2)
+PASS  019 Y18_nothing_executed_run-019
+PASS  019 Y19_live_host_run-019 (exit 2)
+PASS  019 Y20_nothing_connected_run-019
+PASS  019 Y15_partial_regress-019 (exit 2)
+PASS  019 Y16_nothing_executed_regress-019
+PASS  019 Y17_other_definitions_regress-019 (exit 2)
+PASS  019 Y18_nothing_executed_regress-019
+PASS  019 Y19_live_host_regress-019 (exit 2)
+PASS  019 Y20_nothing_connected_regress-019
+PASS  019 Y21_changed_005_stage10_employees_payroll (exit 2)
+PASS  019 Y21_changed_006_stage10_employee_functions (exit 2)
+PASS  019 Y21_changed_007_stage10_attendance_functions (exit 2)
+PASS  019 Y21_changed_008_stage10_payroll_functions (exit 2)
+PASS  019 Y21_changed_009_stage10_salary_payments (exit 2)
+PASS  019 Y21_changed_010_stage10_staff_expenses (exit 2)
+PASS  019 Y21_changed_011_stage10_anonymization (exit 2)
+PASS  019 Y21_changed_012_stage10_report_watermark (exit 2)
+PASS  019 Y21_changed_019_stage3c_profit_report_v2 (exit 2)
+PASS  019 Y21_changed_rollback_ddl_gate_019 (exit 2)
+PASS  019 Y21_changed_state_019 (exit 2)
+PASS  019 Y22_nothing_connected
+PASS  019 Y23_definitions_left_behind (exit 4)
+[] []
+PASS  019 Y26_019_only_adds
+PASS  019 Y27_noticed_UPDATE
+PASS  019 Y27_noticed_CREATE
+PASS  019 Y27_noticed_ALTER
+PASS  019 Y28_gate_locks_everything
+PASS  019 Y29_same_pins_as_stage_10
+PASS  019 Q01_status (exit 0)
+PASS  019 Q02_status_only_reads
+PASS  019 Q03_status_after_install (exit 0)
+PASS  019 address_rehearsed (exit 0)
+PASS  019 address_backed_up (exit 0)
+PASS  019 Q04_live_host_status-019 (exit 2)
+PASS  019 Q05_live_user_status-019 (exit 2)
+PASS  019 Q06_pooler_status-019 (exit 2)
+PASS  019 Q07_other_host_status-019 (exit 2)
+PASS  019 Q08_nothing_connected_status-019
+PASS  019 Q09_nothing_dumped_status-019
+PASS  019 Q04_live_host_rehearse-019 (exit 2)
+PASS  019 Q05_live_user_rehearse-019 (exit 2)
+PASS  019 Q06_pooler_rehearse-019 (exit 2)
+PASS  019 Q07_other_host_rehearse-019 (exit 2)
+PASS  019 Q08_nothing_connected_rehearse-019
+PASS  019 Q09_nothing_dumped_rehearse-019
+PASS  019 Q04_live_host_backup-019 (exit 2)
+PASS  019 Q05_live_user_backup-019 (exit 2)
+PASS  019 Q06_pooler_backup-019 (exit 2)
+PASS  019 Q07_other_host_backup-019 (exit 2)
+PASS  019 Q08_nothing_connected_backup-019
+PASS  019 Q09_nothing_dumped_backup-019
+PASS  019 Q04_live_host_install-019 (exit 2)
+PASS  019 Q05_live_user_install-019 (exit 2)
+PASS  019 Q06_pooler_install-019 (exit 2)
+PASS  019 Q07_other_host_install-019 (exit 2)
+PASS  019 Q08_nothing_connected_install-019
+PASS  019 Q09_nothing_dumped_install-019
+PASS  019 S01_rehearsal (exit 0)
+PASS  019 S02_rehearsal_sessions
+PASS  019 S03_rehearsal_never_commits
+PASS  019 S14_passed_rehearsal_is_recorded
+PASS  019 S04_changed_install_gate_019.sql (exit 2)
+PASS  019 S04_nothing_connected
+PASS  019 S04_changed_install_check_019.sql (exit 2)
+PASS  019 S04_nothing_connected
+PASS  019 S04_changed_install_finish_019.sql (exit 2)
+PASS  019 S04_nothing_connected
+PASS  019 S04_changed_state_019.sql (exit 2)
+PASS  019 S04_nothing_connected
+PASS  019 S04_changed_attestation_019.py (exit 2)
+PASS  019 S04_nothing_connected
+PASS  019 S05_changed_migration (exit 2)
+PASS  019 S06_nothing_connected
+PASS  019 S07_refuses_absent (exit 2)
+PASS  019 S07_nothing_executed
+PASS  019 S07_refuses_only3a (exit 2)
+PASS  019 S07_nothing_executed
+PASS  019 S07_refuses_partial (exit 2)
+PASS  019 S07_nothing_executed
+PASS  019 S07_refuses_installed (exit 2)
+PASS  019 S07_nothing_executed
+PASS  019 S07_refuses_installed3c (exit 2)
+PASS  019 S07_nothing_executed
+PASS  019 S07_refuses_installed017 (exit 2)
+PASS  019 S07_nothing_executed
+PASS  019 S07_refuses_installed019 (exit 2)
+PASS  019 S07_nothing_executed
+PASS  019 S08_other_definitions (exit 2)
+PASS  019 S09_wrong_server (exit 2)
+PASS  019 S10_wrong_server_only_read
+PASS  019 S11_wrong-server-inside (exit 1)
+PASS  019 S11_wrong-server-inside_no_commit
+PASS  019 S15_wrong-server-inside_removes_the_old_record
+PASS  019 S11_lock (exit 1)
+PASS  019 S11_lock_no_commit
+PASS  019 S15_lock_removes_the_old_record
+PASS  019 S11_state (exit 1)
+PASS  019 S11_state_no_commit
+PASS  019 S15_state_removes_the_old_record
+PASS  019 S11_migration (exit 1)
+PASS  019 S11_migration_no_commit
+PASS  019 S15_migration_removes_the_old_record
+PASS  019 S11_definitions (exit 1)
+PASS  019 S11_definitions_no_commit
+PASS  019 S15_definitions_removes_the_old_record
+PASS  019 S12_commit_attempt (exit 4)
+PASS  019 S13_left-installed (exit 4)
+PASS  019 S16_left-installed_not_recorded
+PASS  019 S13_left-partial (exit 4)
+PASS  019 S16_left-partial_not_recorded
+PASS  019 S13_definitions-changed (exit 4)
+PASS  019 S16_definitions-changed_not_recorded
+PASS  019 S13_lost (exit 4)
+PASS  019 S16_lost_not_recorded
+PASS  019 U01_backup (exit 0)
+PASS  019 U02_backup_only_reads
+PASS  019 U03_backup_never_commits
+PASS  019 U04_target_is_fixed
+PASS  019 U07_dump-fails (exit 1)
+PASS  019 U07_dump-fails_not_verified
+PASS  019 U07_dump-warns (exit 1)
+PASS  019 U07_dump-warns_not_verified
+PASS  019 U07_changed-during-dump (exit 1)
+PASS  019 U07_changed-during-dump_not_verified
+PASS  019 U07_unreadable (exit 1)
+PASS  019 U07_unreadable_not_verified
+PASS  019 U07_no-login-rows (exit 1)
+PASS  019 U07_no-login-rows_not_verified
+PASS  019 U07_has-new (exit 1)
+PASS  019 U07_has-new_not_verified
+PASS  019 U07_no-016-rows (exit 1)
+PASS  019 U07_no-016-rows_not_verified
+PASS  019 U07_no-017-rows (exit 1)
+PASS  019 U07_no-017-rows_not_verified
+PASS  019 U07_no-018-rows (exit 1)
+PASS  019 U07_no-018-rows_not_verified
+PASS  019 U07_has-019 (exit 1)
+PASS  019 U07_has-019_not_verified
+PASS  019 U07_rows-during-dump (exit 1)
+PASS  019 U07_rows-during-dump_not_verified
+PASS  019 U08_refuses_installed (exit 2)
+PASS  019 U09_git_folder (exit 2)
+PASS  019 U10_nothing_connected
+PASS  019 U11_folder_open_to_others (exit 2)
+PASS  019 U12_nothing_connected
+PASS  019 U13_folder_is_a_link (exit 2)
+PASS  019 U14_nothing_connected
+PASS  019 refuse_rehearsed (exit 0)
+PASS  019 refuse_backed_up (exit 0)
+PASS  019 V01_without_flag (exit 2)
+PASS  019 V02_without_backup (exit 2)
+PASS  019 V03_no_such_backup (exit 2)
+PASS  019 V04_unverified (exit 2)
+PASS  019 V05_changed_dump (exit 2)
+PASS  019 V06_old_backup (exit 2)
+PASS  019 V07_good_copy_reaches_the_server (exit 2)
+PASS  019 V17_no_rehearsal (exit 2)
+PASS  019 V18_rehearsal_of_other_project (exit 2)
+PASS  019 V18_rehearsal_of_other_server (exit 2)
+PASS  019 V18_rehearsal_of_other_definitions (exit 2)
+PASS  019 V18_rehearsal_of_other_files (exit 2)
+PASS  019 V18_rehearsal_of_other_runner (exit 2)
+PASS  019 V19_backup_before_the_rehearsal (exit 2)
+PASS  019 V20_runner_changed_since (exit 2)
+PASS  019 V08_nothing_connected
+PASS  019 V09_refuses_absent (exit 2)
+PASS  019 V09_absent_no_commit
+PASS  019 V09_refuses_only3a (exit 2)
+PASS  019 V09_only3a_no_commit
+PASS  019 V09_refuses_partial (exit 2)
+PASS  019 V09_partial_no_commit
+PASS  019 V09_refuses_installed (exit 2)
+PASS  019 V09_installed_no_commit
+PASS  019 V09_refuses_installed3c (exit 2)
+PASS  019 V09_installed3c_no_commit
+PASS  019 V09_refuses_installed017 (exit 2)
+PASS  019 V09_installed017_no_commit
+PASS  019 V09_refuses_installed019 (exit 2)
+PASS  019 V09_installed019_no_commit
+PASS  019 V10_other_definitions (exit 2)
+PASS  019 V11_other_executed_text (exit 2)
+PASS  019 V11_no_commit
+PASS  019 V21_other_executed_text_rehearsal (exit 2)
+PASS  019 fail_rehearsed (exit 0)
+PASS  019 fail_backed_up (exit 0)
+PASS  019 V12_wrong-server-inside (exit 1)
+PASS  019 V12_wrong-server-inside_once
+PASS  019 V12_lock (exit 1)
+PASS  019 V12_lock_once
+PASS  019 V12_state (exit 1)
+PASS  019 V12_state_once
+PASS  019 V12_migration (exit 1)
+PASS  019 V12_migration_once
+PASS  019 V12_definitions (exit 1)
+PASS  019 V12_definitions_once
+PASS  019 V12_commit-refused (exit 1)
+PASS  019 V12_commit-refused_once
+PASS  019 V13_uncertain (exit 1)
+PASS  019 V13_uncertain_once
+PASS  019 V13_uncertain_claims_no_undo
+PASS  019 V13_no-marker (exit 1)
+PASS  019 V13_no-marker_once
+PASS  019 V13_no-marker_claims_no_undo
+PASS  019 V13_left-partial (exit 1)
+PASS  019 V13_left-partial_once
+PASS  019 V13_left-partial_claims_no_undo
+PASS  019 V13_lost (exit 1)
+PASS  019 V13_lost_once
+PASS  019 V13_lost_claims_no_undo
+PASS  019 V13_lost-still (exit 1)
+PASS  019 V13_lost-still_once
+PASS  019 V13_lost-still_claims_no_undo
+PASS  019 V13_lost-early (exit 1)
+PASS  019 V13_lost-early_once
+PASS  019 V13_lost-early_claims_no_undo
+PASS  019 V13_lost-after-error (exit 1)
+PASS  019 V13_lost-after-error_once
+PASS  019 V13_lost-after-error_claims_no_undo
+PASS  019 V13_server-stopped (exit 1)
+PASS  019 V13_server-stopped_once
+PASS  019 V13_server-stopped_claims_no_undo
+PASS  019 V14_installed (exit 0)
+PASS  019 V15_install_sessions
+PASS  019 V16_one_transaction
+PASS  019 interrupt_rehearsed (exit 0)
+PASS  019 interrupt_backed_up (exit 0)
+PASS  019 Y01_canceled (exit 1)
+PASS  019 Y02_once
+PASS  019 Y03_int-between (exit 1)
+PASS  019 Y04_int-between_once
+PASS  019 Y05_int-between_claims_no_undo
+PASS  019 Y06_int-between_summary
+PASS  019 Y07_int-between_state_read_afterwards
+PASS  019 Y03_int-lost (exit 1)
+PASS  019 Y04_int-lost_once
+PASS  019 Y05_int-lost_claims_no_undo
+PASS  019 Y06_int-lost_summary
+PASS  019 Y07_int-lost_state_read_afterwards
+PASS  019 Y03_int-twice (exit 1)
+PASS  019 Y04_int-twice_once
+PASS  019 Y05_int-twice_claims_no_undo
+PASS  019 Y06_int-twice_summary
+PASS  019 Y07_int-twice_state_read_afterwards
+PASS  019 Y03_hup-lost (exit 1)
+PASS  019 Y04_hup-lost_once
+PASS  019 Y05_hup-lost_claims_no_undo
+PASS  019 Y06_hup-lost_summary
+PASS  019 Y07_hup-lost_state_read_afterwards
+PASS  019 Y08_int-committed (exit 0)
+PASS  019 Y09_int-committed_once
+PASS  019 Y08_term-committed (exit 0)
+PASS  019 Y09_term-committed_once
+PASS  019 folder_rehearsed (exit 0)
+PASS  019 folder_backed_up (exit 0)
+PASS  019 Z01_git_folder (exit 2)
+PASS  019 Z02_git_worktree_above (exit 2)
+PASS  019 Z03_bare_repository_above (exit 2)
+PASS  019 Z04_mode_750 (exit 2)
+PASS  019 Z04_mode_705 (exit 2)
+PASS  019 Z04_mode_711 (exit 2)
+PASS  019 Z05_access_list (exit 2)
+PASS  019 Z06_open_dump (exit 2)
+PASS  019 Z07_open_verified (exit 2)
+PASS  019 Z08_dump_is_a_link (exit 2)
+PASS  019 Z09_other_place (exit 2)
+PASS  019 Z10_folder_is_a_link (exit 2)
+PASS  019 Z11_parent_open_to_others (exit 2)
+PASS  019 Z12_open_rehearsal_record (exit 2)
+PASS  019 Z13_nothing_connected
+PASS  019 Z14_restored_folder_is_accepted (exit 0)
+PASS  019 X01_older_counts_equal_state_sql
+PASS  019 X02_016_counts_equal
+PASS  019 X02_017_counts_equal
+PASS  019 X02_018_counts_equal
+PASS  019 X03_identity_then_locks
+PASS  019 X04_identity_before_the_catalog
+PASS  019 X05_identity_literal_install_gate_019.sql
+PASS  019 X05_identity_literal_install_check_019.sql
+PASS  019 X05_identity_literal_state_019.sql
+PASS  019 X06_tested_locks_are_taken
+PASS  019 X05_identity_literal_kept_019
+PASS  019 X08_no_transaction_control_kept_019
+PASS  019 X11_same_fingerprint
+== 135 new objects compared, 0 failures. No SQL was executed.
+PASS  019 X12_lists_equal_the_migrations
+PASS  019 X13_noticed_s/'clock_in', //
+PASS  019 X13_noticed_s/ELSE 135 END/ELSE 134 END/
+PASS  019 X13_noticed_s/'employees', //
+PASS  019 X13_noticed_s/'trg_number_production_run', /'trg_number_production_run', 'other', /
+PASS  019 X13_noticed_s/'clock_out',/'clock_out', 'record_sale',/
+PASS  019 X13_noticed_s/SELECT 'policy '.*/SELECT 'policy'/
+PASS  019 X07_referenced_tables_are_locked
+PASS  019 X14_only_the_reference_schema
+PASS  019 X08_no_transaction_control
+== 1005 changes tested, 9 foreign statements refused, 0 failures. No SQL was executed.
+PASS  019 X09_every_change_of_019_is_noticed
+PASS  019 attempt_rehearsed (exit 0)
+PASS  019 attempt_backed_up (exit 0)
+PASS  019 O01_failed (exit 1)
+PASS  019 O02_known_failure_leaves_no_mark
+PASS  019 O03_uncertain (exit 1)
+PASS  019 O04_uncertain_mark_stays
+PASS  019 O03_lost (exit 1)
+PASS  019 O04_lost_mark_stays
+PASS  019 O03_left-partial (exit 1)
+PASS  019 O04_left-partial_mark_stays
+PASS  019 O03_int-lost (exit 1)
+PASS  019 O04_int-lost_mark_stays
+PASS  019 O05_after_uncertain_rehearse-019_refuses (exit 2)
+PASS  019 O05_after_uncertain_rehearse-019_nothing_connected
+PASS  019 O05_after_uncertain_backup-019_refuses (exit 2)
+PASS  019 O05_after_uncertain_backup-019_nothing_connected
+PASS  019 O05_after_uncertain_install-019_refuses (exit 2)
+PASS  019 O05_after_uncertain_install-019_nothing_connected
+PASS  019 O05_after_uncertain_status_works (exit 0)
+PASS  019 O06_after_a_crash_rehearse-019_refuses (exit 2)
+PASS  019 O06_after_a_crash_rehearse-019_nothing_connected
+PASS  019 O06_after_a_crash_backup-019_refuses (exit 2)
+PASS  019 O06_after_a_crash_backup-019_nothing_connected
+PASS  019 O06_after_a_crash_install-019_refuses (exit 2)
+PASS  019 O06_after_a_crash_install-019_nothing_connected
+PASS  019 O06_after_a_crash_status_works (exit 0)
+PASS  019 O07_mark_is_a_link_rehearse-019_refuses (exit 2)
+PASS  019 O07_mark_is_a_link_rehearse-019_nothing_connected
+PASS  019 O07_mark_is_a_link_backup-019_refuses (exit 2)
+PASS  019 O07_mark_is_a_link_backup-019_nothing_connected
+PASS  019 O07_mark_is_a_link_install-019_refuses (exit 2)
+PASS  019 O07_mark_is_a_link_install-019_nothing_connected
+PASS  019 O07_mark_is_a_link_status_works (exit 0)
+PASS  019 O08_installed (exit 0)
+PASS  019 O09_success_is_recorded
+PASS  019 O10_after_success_rehearse-019_refuses (exit 2)
+PASS  019 O10_after_success_rehearse-019_nothing_connected
+PASS  019 O10_after_success_backup-019_refuses (exit 2)
+PASS  019 O10_after_success_backup-019_nothing_connected
+PASS  019 O10_after_success_install-019_refuses (exit 2)
+PASS  019 O10_after_success_install-019_nothing_connected
+PASS  019 O10_after_success_status_works (exit 0)
+PASS  019 O11_run-019_after (exit 0)
+PASS  019 O12_not_applied_again
+PASS  019 O13_no_commit
+PASS  019 O11_regress-019_after (exit 0)
+PASS  019 O12_not_applied_again
+PASS  019 O13_no_commit
+PASS  019 O11_regress-019_after (exit 0)
+PASS  019 O12_not_applied_again
+PASS  019 O13_no_commit
+PASS  019 O14_partial_status-019 (exit 0)
+PASS  019 O15_nothing_executed_status-019
+PASS  019 O14_partial_rehearse-019 (exit 2)
+PASS  019 O15_nothing_executed_rehearse-019
+PASS  019 O14_partial_backup-019 (exit 2)
+PASS  019 O15_nothing_executed_backup-019
+PASS  019 O14_partial_install-019 (exit 2)
+PASS  019 O15_nothing_executed_install-019
+PASS  019 O14_partial_run-019 (exit 2)
+PASS  019 O15_nothing_executed_run-019
+PASS  019 O14_partial_regress-019 (exit 2)
+PASS  019 O15_nothing_executed_regress-019
+PASS  019 N01_status (exit 0)
+PASS  019 N02_status_notices_another_definition (exit 0)
+PASS  019 kept_rehearsed (exit 0)
+PASS  019 kept_backed_up (exit 0)
+PASS  019 N03_backup_records_both_values
+PASS  019 N04_older_definitions_rehearse-019 (exit 2)
+PASS  019 N05_nothing_executed_rehearse-019
+PASS  019 N06_cannot_be_read_rehearse-019 (exit 2)
+PASS  019 N07_nothing_executed_rehearse-019
+PASS  019 N04_older_definitions_backup-019 (exit 2)
+PASS  019 N05_nothing_executed_backup-019
+PASS  019 N06_cannot_be_read_backup-019 (exit 2)
+PASS  019 N07_nothing_executed_backup-019
+PASS  019 N04_older_definitions_install-019 (exit 2)
+PASS  019 N05_nothing_executed_install-019
+PASS  019 N06_cannot_be_read_install-019 (exit 2)
+PASS  019 N07_nothing_executed_install-019
+PASS  019 N08_a_row_changed_after_the_backup (exit 2)
+PASS  019 N09_no_commit
+PASS  019 N10_not_recorded_as_started
+PASS  019 N11_backup_without_these_values (exit 2)
+PASS  019 N12_no_commit
+PASS  019 N13_changed_inside (exit 1)
+PASS  019 N14_once
+PASS  019 N15_not_compared_inside (exit 1)
+PASS  019 N16_once
+PASS  019 N17_kept-changed-after (exit 1)
+PASS  019 N18_kept-changed-after_once
+PASS  019 N19_kept-changed-after_is_recorded
+PASS  019 N17_kept-lost-after (exit 1)
+PASS  019 N18_kept-lost-after_once
+PASS  019 N19_kept-lost-after_is_recorded
+PASS  019 N20_new_fingerprint_is_reported (exit 0)
+PASS  019 N21_and_recorded
+PASS  019 N22_rehearsal_changes_a_row (exit 4)
+PASS  019 N23_not_recorded
+PASS  019 N24_rehearsal_without_the_comparison (exit 4)
+PASS  019 N25_not_recorded
+PASS  019 N26_older_migrations_are_not_executed
+PASS  019 N27_older_migration_in_the_list (exit 2)
+PASS  019 N28_nothing_executed
+PASS  019 N29_changed_013_stage3a_inventory_hardening.sql (exit 2)
+PASS  019 N30_nothing_connected_013_stage3a_inventory_hardening.sql
+PASS  019 N29_changed_014_stage3a_import_batches_cost_rpcs.sql (exit 2)
+PASS  019 N30_nothing_connected_014_stage3a_import_batches_cost_rpcs.sql
+PASS  019 N29_changed_015_stage3b_stock_receipts.sql (exit 2)
+PASS  019 N30_nothing_connected_015_stage3b_stock_receipts.sql
+PASS  019 N29_changed_016_stage3c_recipes_production.sql (exit 2)
+PASS  019 N30_nothing_connected_016_stage3c_recipes_production.sql
+PASS  019 N29_changed_017_stage3c_production_wastage.sql (exit 2)
+PASS  019 N30_nothing_connected_017_stage3c_production_wastage.sql
+PASS  019 N29_changed_018_stage3c_production_corrections.sql (exit 2)
+PASS  019 N30_nothing_connected_018_stage3c_production_corrections.sql
+PASS  019 N29_changed_kept_019.sql (exit 2)
+PASS  019 N30_nothing_connected_kept_019.sql
+== Stage 3C: 1387 passed, 0 failed. No database was contacted.
+real 1401.36
+user 5512.04
+sys 1992.77

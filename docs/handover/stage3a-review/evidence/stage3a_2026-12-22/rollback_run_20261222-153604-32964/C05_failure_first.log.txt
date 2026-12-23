@@ -1,0 +1,21 @@
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=4485
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/fixtures.sql:151: NOTICE:  00000: FIXTURES LOADED (rolled back at end of test)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/C05_failure_first.sql:29: NOTICE:  00000: PASS C05.1: first sale failed as expected
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/C05_failure_first.sql:42: NOTICE:  00000: PASS C05.2: no counter row after the failed first sale
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/C05_failure_first.sql:58: NOTICE:  00000: PASS C05.3: first successful sale is INV-000001
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/C05_failure_first.sql:71: NOTICE:  00000: PASS FILE C05_failure_first
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/epilogue.sql:50: NOTICE:  00000: RT_EPILOGUE_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913

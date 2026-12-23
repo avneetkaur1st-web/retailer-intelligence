@@ -1,0 +1,3 @@
+== Logs: $TMPDIR/ri-stage3a-run-20261223-163204-55298
+Test project wpqhaudrhvbulfejmvkk confirmed (server identity 7719508020808222182). Migration state: installed018. Definitions: f8bf71e1733efa2c9d81211ef7c2aaa2
+Without 005 to 012 and 019: definitions f8bf71e1733efa2c9d81211ef7c2aaa2 (the same as after 018), rows a8e65321f89ea0229677a8ba110f8b3f

@@ -1,0 +1,2 @@
+PASS   T00_installed_objects              rc=0 sqlstate=-
+PASS   C02_cost_history_bypass            rc=0 sqlstate=-

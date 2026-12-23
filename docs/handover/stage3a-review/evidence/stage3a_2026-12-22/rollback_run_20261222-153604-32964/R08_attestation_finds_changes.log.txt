@@ -1,0 +1,22 @@
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:61: NOTICE:  00000: RT_IDENTITY_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/preamble.sql:159: NOTICE:  00000: RT_PREAMBLE_OK txid=4533
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/attestation_tamper.sql:37: NOTICE:  00000: RT_TAMPER_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/T01_attestation.sql:2363: NOTICE:  00000: ATTEST UNEXPECTED column reorder_queue_items.note (privileges)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/T01_attestation.sql:2363: NOTICE:  00000: ATTEST DIFFERENT function check_import_movement_batch() (source)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/T01_attestation.sql:2363: NOTICE:  00000: ATTEST MISSING index product_cost_changes.idx_product_cost_changes_source (definition)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/T01_attestation.sql:2363: NOTICE:  00000: ATTEST DIFFERENT trigger products.trg_track_product_cost_revision (definition)
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/tests/T01_attestation.sql:2363: ERROR:  P0004: ATTEST the installed schema differs from migrations 013 and 014 in 4 place(s)
+CONTEXT:  PL/pgSQL function inline_code_block line 92 at RAISE
+LOCATION:  exec_stmt_raise, pl_exec.c:3913

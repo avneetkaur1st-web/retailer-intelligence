@@ -1,0 +1,117 @@
+===== verify.txt
+== new tables: name, owner, rls, policies, rows, privileges
+attendance_day_marks|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+attendance_entries|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+business_expense_refunds|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+business_staff_counters|postgres|t|0|0|
+employee_compensation|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+employees|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+payroll_adjustments|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+payroll_line_segments|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+payroll_lines|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+payroll_runs|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+production_report_counters|postgres|t|0|55|
+production_report_numbers|postgres|t|0|90|
+reimbursement_payment_reversals|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+reimbursement_payments|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+salary_payment_reversals|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+salary_payments|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+staff_expenses|postgres|t|1|0|authenticated:SELECT service_role:SELECT
+== policies: any not limited to authenticated SELECT
+== views: options and privileges
+v_attendance_day_conflicts|{security_invoker=true}|postgres|authenticated:SELECT
+v_employee_compensation_effective|{security_invoker=true}|postgres|authenticated:SELECT
+v_payroll_employee_balances|{security_invoker=true}|postgres|authenticated:SELECT
+v_products_with_aging|{security_invoker=true}|postgres|authenticated:SELECT service_role:SELECT
+v_staff_expense_balances|{security_invoker=true}|postgres|authenticated:SELECT
+== new functions by xmin of the installation: count, callable per role, without search_path, not owned by postgres
+62|0|29|0|0|0
+== new indexes and triggers (named in the migrations), invalid indexes, unvalidated constraints, disabled triggers
+22|0|0|0
+== report numbers: runs numbered, corrections+reversals numbered, missing, orphan or wrong shop, gaps, wrong order, counter mismatch
+67/67|23/23|0|0|0|0|55
+== leftovers: rt_ref schema, invalid
+t
+===== before.txt
+identity 7719508020808222182 postgres read_only=on
+data auth.identities 5:be2ef13309d866937d60b10cd7255022
+data auth.users 5:c37a467515d0ac7fea6f5a4375768fb6
+data public.business_invoice_counters 14:cfaf8824c901c1a6034907d246932f93
+data public.businesses 189:c1a9b2c7805c85915c2df40db852783e
+data public.inventory_import_batches 13:b46542c9f93fd81d4f5cc94f58532e21
+data public.inventory_movements 891:981398de9779f4eddb22e4401c6517e3
+data public.inventory_units 8:863cc3fdf7db31bafbe45a3ca4051be4
+data public.product_cost_changes 123:4b9ded98bf0b66bb3657f65971b2329a
+data public.product_purchase_units 0:-
+data public.product_recipe_materials 244:df75deba2e2ac26484367871600ee0b4
+data public.product_recipes 122:cfa8e7b9ce4feeb6a19bebd2a624af64
+data public.production_correction_materials 17:ab404a0637d61b4dd35a90ab7d6ffbac
+data public.production_corrections 15:9c26c870bacaf880b6345527989272f2
+data public.production_reversals 8:9f8588081131382216f61b4ac4011d80
+data public.production_run_materials 134:655ce7626c6b4b5d58029e005c5fac4b
+data public.production_run_wastage 42:fbaf4aae3e6b80ad77b2066142447afc
+data public.production_runs 67:8ea4a9e9e9a2b363781cb9e96f42aa1f
+data public.products 502:a00b6d0b3e90147fff74df13ed522d20
+data public.profiles 5:7e1af96647262c79193920ef4f3fb0da
+data public.reorder_queue_items 134:2ae7ba30116205cf4bb689c4701a8ee3
+data public.sale_items 31:727146eff2981b7e6d3abb8c721ffa06
+data public.sales 30:b2f1d4fd30758640834c741c5f77512f
+data public.stock_receipts 15:1cee4ad8261fd843462c5078e5bd1e71
+relations 306 ae8018c78244c87d10f5922e31def5d2
+functions 354 78c487e39dcb55367d9ce754ef5ecb86
+triggers 365 93b9937d6d5fbd6511a03ff82428c04c
+constraints 489 e7dd6defcab4ace03f19f0c6f520cfeb
+policies 27 1c3afbb656b31a62dc0c47a8c3c2d56a
+extensions btree_gist=1.7,pg_stat_statements=1.11,pgcrypto=1.3,plpgsql=1.0,supabase_vault=0.3.2,uuid-ossp=1.1
+schemas auth,extensions,graphql,graphql_public,information_schema,pgbouncer,public,realtime,storage,vault
+sequence public.inventory_movements_movement_seq_seq 14293
+===== after.txt
+identity 7719508020808222182 postgres read_only=on
+data auth.identities 5:be2ef13309d866937d60b10cd7255022
+data auth.users 5:c37a467515d0ac7fea6f5a4375768fb6
+data public.attendance_day_marks 0:-
+data public.attendance_entries 0:-
+data public.business_expense_refunds 0:-
+data public.business_invoice_counters 14:cfaf8824c901c1a6034907d246932f93
+data public.business_staff_counters 0:-
+data public.businesses 189:c1a9b2c7805c85915c2df40db852783e
+data public.employee_compensation 0:-
+data public.employees 0:-
+data public.inventory_import_batches 13:b46542c9f93fd81d4f5cc94f58532e21
+data public.inventory_movements 891:981398de9779f4eddb22e4401c6517e3
+data public.inventory_units 8:863cc3fdf7db31bafbe45a3ca4051be4
+data public.payroll_adjustments 0:-
+data public.payroll_line_segments 0:-
+data public.payroll_lines 0:-
+data public.payroll_runs 0:-
+data public.product_cost_changes 123:4b9ded98bf0b66bb3657f65971b2329a
+data public.product_purchase_units 0:-
+data public.product_recipe_materials 244:df75deba2e2ac26484367871600ee0b4
+data public.product_recipes 122:cfa8e7b9ce4feeb6a19bebd2a624af64
+data public.production_correction_materials 17:ab404a0637d61b4dd35a90ab7d6ffbac
+data public.production_corrections 15:9c26c870bacaf880b6345527989272f2
+data public.production_report_counters 55:8f748d09212b7318aa1dea6d076779db
+data public.production_report_numbers 90:844b649792c332915bb8beac4620f7ff
+data public.production_reversals 8:9f8588081131382216f61b4ac4011d80
+data public.production_run_materials 134:655ce7626c6b4b5d58029e005c5fac4b
+data public.production_run_wastage 42:fbaf4aae3e6b80ad77b2066142447afc
+data public.production_runs 67:8ea4a9e9e9a2b363781cb9e96f42aa1f
+data public.products 502:a00b6d0b3e90147fff74df13ed522d20
+data public.profiles 5:7e1af96647262c79193920ef4f3fb0da
+data public.reimbursement_payment_reversals 0:-
+data public.reimbursement_payments 0:-
+data public.reorder_queue_items 134:2ae7ba30116205cf4bb689c4701a8ee3
+data public.salary_payment_reversals 0:-
+data public.salary_payments 0:-
+data public.sale_items 31:727146eff2981b7e6d3abb8c721ffa06
+data public.sales 30:b2f1d4fd30758640834c741c5f77512f
+data public.staff_expenses 0:-
+data public.stock_receipts 15:1cee4ad8261fd843462c5078e5bd1e71
+relations 422 a1915fcab62f004e90ab88744a412093
+functions 416 22df0f61534992d0f8ec44e68c1b974c
+triggers 603 cf32f320b017157de4dea4bd2836ab3a
+constraints 750 5daab2f862a2b3432e72b8a7a3043be9
+policies 41 6079af6eb4a6d87f46a483b96f3a9cec
+extensions btree_gist=1.7,pg_stat_statements=1.11,pgcrypto=1.3,plpgsql=1.0,supabase_vault=0.3.2,uuid-ossp=1.1
+schemas auth,extensions,graphql,graphql_public,information_schema,pgbouncer,public,realtime,storage,vault
+sequence public.inventory_movements_movement_seq_seq 14293

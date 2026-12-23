@@ -1,0 +1,159 @@
+===== status-before.out
+== Logs: $TMPDIR/ri-stage3a-run-20261223-164935-60813
+Test project wpqhaudrhvbulfejmvkk confirmed (server identity 7719508020808222182). Migration state: installed019. Definitions: 9d7b37d30994f4958168dc5f0f78e758
+Without 005 to 012 and 019: definitions f8bf71e1733efa2c9d81211ef7c2aaa2 (the same as after 018), rows a8e65321f89ea0229677a8ba110f8b3f
+===== run.txt
+Test ids of this run start with 9a1e3a02-8f5f-40e7-8f24-1ea490
+PASS  first two productions of a shop, no shared product
+PASS  very first production is undone, the other one gets number 1
+PASS  two more productions, no shared product
+PASS  a production is undone, the waiting one gets its number
+PASS  correction first, reversal of another production second
+PASS  reversal first, correction of another production second
+PASS  a correction is undone, the waiting reversal gets its number
+PASS  correction first, another production second
+PASS  same production request twice
+PASS  two productions meet at a shared material
+PASS  a correction and a production meet at a shared material
+PASS  report during an unsaved production
+PASS  report during an unsaved correction
+PASS  report during an unsaved reversal
+PASS  sale of another product during an unsaved production
+PASS  production gives up after 5 seconds at the counter
+PASS  production first, account deletion second
+PASS  account deletion first, production second
+18 cases passed. Their archived test shops remain in the test project.
+===== after-report.txt
+40 tables read
+fingerprint 9d7b37d30994f4958168dc5f0f78e758
+test users left: 0
+9a1e3a02-8f5f-40e7-8f24-1ea490001002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=11 stock(rice/soap/oil/cake)=7/10/9/5/8/10 costs=40.00/23.25/20.00/20.00/30.00/11.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490002002 active=false archived=true owner=none runs=1 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=9 stock(rice/soap/oil/cake)=7/10/9/5/10/5 costs=40.00/23.25/20.00/20.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490003002 active=false archived=true owner=none runs=3 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=14 stock(rice/soap/oil/cake)=4/10/8/10/8/10 costs=40.00/23.25/20.00/24.00/30.00/11.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490004002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=12 stock(rice/soap/oil/cake)=4/10/8/10/10/5 costs=40.00/23.25/20.00/24.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490005002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=1 cost_change=40.00000 reversals=1 sales=0 movements=14 stock(rice/soap/oil/cake)=6/10/9/5/10/5 costs=40.00/27.25/20.00/20.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490006002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=1 cost_change=40.00000 reversals=1 sales=0 movements=14 stock(rice/soap/oil/cake)=6/10/9/5/10/5 costs=40.00/27.25/20.00/20.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490007002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=1 sales=0 movements=13 stock(rice/soap/oil/cake)=7/10/9/5/10/5 costs=40.00/23.25/20.00/20.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490008002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=1 cost_change=40.00000 reversals=0 sales=0 movements=12 stock(rice/soap/oil/cake)=6/10/9/5/8/10 costs=40.00/27.25/20.00/20.00/30.00/11.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490009002 active=false archived=true owner=none runs=1 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=9 stock(rice/soap/oil/cake)=7/10/9/5/10/5 costs=40.00/23.25/20.00/20.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea49000a002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=12 stock(rice/soap/oil/cake)=4/10/8/10/10/5 costs=40.00/23.25/20.00/24.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea49000b002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=1 cost_change=40.00000 reversals=0 sales=0 movements=13 stock(rice/soap/oil/cake)=3/10/8/10/10/5 costs=40.00/27.25/20.00/24.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea49000c002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=11 stock(rice/soap/oil/cake)=7/10/9/5/8/10 costs=40.00/23.25/20.00/20.00/30.00/11.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea49000d002 active=false archived=true owner=none runs=1 wastage_lines=0 wastage_cost=0.00000 corrections=1 cost_change=40.00000 reversals=0 sales=0 movements=10 stock(rice/soap/oil/cake)=6/10/9/5/10/5 costs=40.00/27.25/20.00/20.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea49000e002 active=false archived=true owner=none runs=1 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=1 sales=0 movements=12 stock(rice/soap/oil/cake)=10/5/10/5/10/5 costs=40.00/18.50/20.00/20.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea49000f002 active=false archived=true owner=none runs=2 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=1 movements=12 stock(rice/soap/oil/cake)=7/10/9/4/8/10 costs=40.00/23.25/20.00/20.00/30.00/11.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490010002 active=false archived=true owner=none runs=1 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=8 stock(rice/soap/oil/cake)=10/5/10/5/8/10 costs=40.00/18.50/20.00/20.00/30.00/11.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490011002 active=false archived=true owner=none runs=1 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=9 stock(rice/soap/oil/cake)=7/10/9/5/10/5 costs=40.00/23.25/20.00/20.00/30.00/10.00 negative=0 ledger_ok=true
+9a1e3a02-8f5f-40e7-8f24-1ea490012002 active=false archived=true owner=none runs=1 wastage_lines=0 wastage_cost=0.00000 corrections=0 cost_change=0 reversals=0 sales=0 movements=9 stock(rice/soap/oil/cake)=7/10/9/5/10/5 costs=40.00/23.25/20.00/20.00/30.00/10.00 negative=0 ledger_ok=true
+links to another shop: inventory_movements.product_id=0 inventory_movements.reverses_movement_id=0 production_correction_materials.product_id=0 production_correction_materials.production_correction_id=0 production_corrections.production_run_id=0 production_reversals.production_run_id=0 production_run_materials.product_id=0 production_run_materials.production_run_id=0 production_run_wastage.product_id=0 production_run_wastage.production_run_id=0 production_runs.product_id=0
+numbers per shop:
+9a1e3a02-8f5f-40e7-8f24-1ea490001002 numbers=[production 1 BREAD made, production 2 SOAP made] counter=2/0 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490002002 numbers=[production 1 SOAP made] counter=1/0 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490003002 numbers=[production 1 SOAP made, production 2 BREAD made, production 3 CAKE made] counter=3/0 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490004002 numbers=[production 1 SOAP made, production 2 CAKE made] counter=2/0 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490005002 numbers=[correction 1 SOAP corrected, correction 2 BREAD reversed, production 1 SOAP made, production 2 BREAD made] counter=2/2 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490006002 numbers=[correction 1 BREAD reversed, correction 2 SOAP corrected, production 1 SOAP made, production 2 BREAD made] counter=2/2 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490007002 numbers=[correction 1 BREAD reversed, production 1 SOAP made, production 2 BREAD made] counter=2/1 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490008002 numbers=[correction 1 SOAP corrected, production 1 SOAP made, production 2 BREAD made] counter=2/1 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490009002 numbers=[production 1 SOAP made] counter=1/0 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea49000a002 numbers=[production 1 SOAP made, production 2 CAKE made] counter=2/0 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea49000b002 numbers=[correction 1 SOAP corrected, production 1 SOAP made, production 2 CAKE made] counter=2/1 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea49000c002 numbers=[production 1 SOAP made, production 2 BREAD made] counter=2/0 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea49000d002 numbers=[correction 1 SOAP corrected, production 1 SOAP made] counter=1/1 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea49000e002 numbers=[correction 1 SOAP reversed, production 1 SOAP made] counter=1/1 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea49000f002 numbers=[production 1 SOAP made, production 2 BREAD made] counter=2/0 sale_total=45
+9a1e3a02-8f5f-40e7-8f24-1ea490010002 numbers=[production 1 BREAD made] counter=1/0 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490011002 numbers=[production 1 SOAP made] counter=1/0 sale_total=0
+9a1e3a02-8f5f-40e7-8f24-1ea490012002 numbers=[production 1 SOAP made] counter=1/0 sale_total=0
+whole project, missing/extra numbers, gaps, wrong order, counter differences: 0 0 0 0
+rows still naming a user: 0
+===== before.txt
+auth.identities|5|7d4c7e999cc8a79b710cf33408d740ff
+auth.users|5|df71fd713110032e30b2cbb056fb39c2
+public.attendance_day_marks|0|d41d8cd98f00b204e9800998ecf8427e
+public.attendance_entries|0|d41d8cd98f00b204e9800998ecf8427e
+public.business_expense_refunds|0|d41d8cd98f00b204e9800998ecf8427e
+public.business_invoice_counters|14|85d4388759ceb49edfc290f36f2fa918
+public.business_staff_counters|0|d41d8cd98f00b204e9800998ecf8427e
+public.businesses|189|b2da0e1a4f5e7009ed2ebcb3858f9432
+public.employee_compensation|0|d41d8cd98f00b204e9800998ecf8427e
+public.employees|0|d41d8cd98f00b204e9800998ecf8427e
+public.inventory_import_batches|13|08f4539be48042f95b0b02c8dc59bee8
+public.inventory_movements|891|2f4985f72ef571dd7b00a54a293b05dd
+public.inventory_units|8|1395abe5696aa24778045bce01a75609
+public.payroll_adjustments|0|d41d8cd98f00b204e9800998ecf8427e
+public.payroll_line_segments|0|d41d8cd98f00b204e9800998ecf8427e
+public.payroll_lines|0|d41d8cd98f00b204e9800998ecf8427e
+public.payroll_runs|0|d41d8cd98f00b204e9800998ecf8427e
+public.product_cost_changes|123|6a2bc9d80371879aaf339ce6542115e4
+public.product_purchase_units|0|d41d8cd98f00b204e9800998ecf8427e
+public.product_recipe_materials|244|646017e552bd28b11740f8fb4620e0c4
+public.product_recipes|122|aa7e89720fa3c8180d31afd24c8a6d7d
+public.production_correction_materials|17|a6629ea65df12b9f7d6a733600cdd8a8
+public.production_corrections|15|a8e827e0710dbc7362d4284eb0165c20
+public.production_report_counters|55|3ce57885ce7cdf85b4ae8a09acc0ea16
+public.production_report_numbers|90|171d9b0884d49df3292500df7f358b07
+public.production_reversals|8|0ae3e1f9da95082ed459784685c9d4e7
+public.production_run_materials|134|0aa8e99ad44c3e176d7301631e43e6de
+public.production_run_wastage|42|ddf19f7538f0171ef90b047b87a6a54b
+public.production_runs|67|e66e9c36867fe86d71444ab567a3fc4f
+public.products|502|3e40ca3fcecede21bb52b91e81a66842
+public.profiles|5|4bcf362962e0e57dce248dd5cf8917b5
+public.reimbursement_payment_reversals|0|d41d8cd98f00b204e9800998ecf8427e
+public.reimbursement_payments|0|d41d8cd98f00b204e9800998ecf8427e
+public.reorder_queue_items|134|9e05e86155a265d67421085f5454c3f7
+public.salary_payment_reversals|0|d41d8cd98f00b204e9800998ecf8427e
+public.salary_payments|0|d41d8cd98f00b204e9800998ecf8427e
+public.sale_items|31|10924ae65340c5d9615226db05c3f8ed
+public.sales|30|3864e9b1f5f8b6e95b5b562153527fd0
+public.staff_expenses|0|d41d8cd98f00b204e9800998ecf8427e
+public.stock_receipts|15|46ac4846df8c7b48edd903b55b4026a4
+===== after.txt
+auth.identities|5|7d4c7e999cc8a79b710cf33408d740ff
+auth.users|5|df71fd713110032e30b2cbb056fb39c2
+public.attendance_day_marks|0|d41d8cd98f00b204e9800998ecf8427e
+public.attendance_entries|0|d41d8cd98f00b204e9800998ecf8427e
+public.business_expense_refunds|0|d41d8cd98f00b204e9800998ecf8427e
+public.business_invoice_counters|14|85d4388759ceb49edfc290f36f2fa918
+public.business_staff_counters|0|d41d8cd98f00b204e9800998ecf8427e
+public.businesses|189|b2da0e1a4f5e7009ed2ebcb3858f9432
+public.employee_compensation|0|d41d8cd98f00b204e9800998ecf8427e
+public.employees|0|d41d8cd98f00b204e9800998ecf8427e
+public.inventory_import_batches|13|08f4539be48042f95b0b02c8dc59bee8
+public.inventory_movements|891|2f4985f72ef571dd7b00a54a293b05dd
+public.inventory_units|8|1395abe5696aa24778045bce01a75609
+public.payroll_adjustments|0|d41d8cd98f00b204e9800998ecf8427e
+public.payroll_line_segments|0|d41d8cd98f00b204e9800998ecf8427e
+public.payroll_lines|0|d41d8cd98f00b204e9800998ecf8427e
+public.payroll_runs|0|d41d8cd98f00b204e9800998ecf8427e
+public.product_cost_changes|123|6a2bc9d80371879aaf339ce6542115e4
+public.product_purchase_units|0|d41d8cd98f00b204e9800998ecf8427e
+public.product_recipe_materials|244|646017e552bd28b11740f8fb4620e0c4
+public.product_recipes|122|aa7e89720fa3c8180d31afd24c8a6d7d
+public.production_correction_materials|17|a6629ea65df12b9f7d6a733600cdd8a8
+public.production_corrections|15|a8e827e0710dbc7362d4284eb0165c20
+public.production_report_counters|55|3ce57885ce7cdf85b4ae8a09acc0ea16
+public.production_report_numbers|90|171d9b0884d49df3292500df7f358b07
+public.production_reversals|8|0ae3e1f9da95082ed459784685c9d4e7
+public.production_run_materials|134|0aa8e99ad44c3e176d7301631e43e6de
+public.production_run_wastage|42|ddf19f7538f0171ef90b047b87a6a54b
+public.production_runs|67|e66e9c36867fe86d71444ab567a3fc4f
+public.products|502|3e40ca3fcecede21bb52b91e81a66842
+public.profiles|5|4bcf362962e0e57dce248dd5cf8917b5
+public.reimbursement_payment_reversals|0|d41d8cd98f00b204e9800998ecf8427e
+public.reimbursement_payments|0|d41d8cd98f00b204e9800998ecf8427e
+public.reorder_queue_items|134|9e05e86155a265d67421085f5454c3f7
+public.salary_payment_reversals|0|d41d8cd98f00b204e9800998ecf8427e
+public.salary_payments|0|d41d8cd98f00b204e9800998ecf8427e
+public.sale_items|31|10924ae65340c5d9615226db05c3f8ed
+public.sales|30|3864e9b1f5f8b6e95b5b562153527fd0
+public.staff_expenses|0|d41d8cd98f00b204e9800998ecf8427e
+public.stock_receipts|15|46ac4846df8c7b48edd903b55b4026a4
+===== files.before
+91c37304e0f0b1f7920284c84baac50d35aa3daa0d0556c6cb9abbb7f993d46f  supabase/tests/stage3a/two_session/cases.ts
+800eb41b59df4b925594329a6e82efc02e17c87f570e0af29ca969456908554d  supabase/tests/stage3a/two_session/run.ts
+c59abc34a25ce4b06cabf14482de0c1311695ce9c274dfbaa9e869fc23bbaae4  supabase/tests/stage3c/two_session/cases.ts
+e4b43d6fe2f1b421f94ea6b42456a3d5313b022f22ab6ec66cbb61ad7e0ee6ef  supabase/tests/stage3c/two_session/cases_017.ts
+91c7863c3f7172951214fe07747228d4bafe5f79dbeea311a9878954990635b5  supabase/tests/stage3c/two_session/cases_018.ts
+b019908d855df3f9a3dd5f8bacc101b23e5e01bfe304e171a54e04402ad7ea05  supabase/tests/stage3c/two_session/cases_019.ts
+ca6616af7d75bfb7d544d2bc6b17a4c5759c5ddba506b99b4bd4a260e646ab8a  supabase/tests/stage9-phase7/psqlSession.ts

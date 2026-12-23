@@ -1,0 +1,271 @@
+===== run.out
+== Logs: $TMPDIR/ri-stage3a-run-20261223-170502-67206
+== Static safety check (Stage 9 checker, read-only)
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/fixtures.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/before_013.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/change_cost.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/T00_installed_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A01_access_and_rls.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/C01_cost_history.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/C03_update_unit_cost.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/C04_cost_history_mismatch.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/D01_account_deletion.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/G01_reorder_receipts.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/G02_stock_receipt.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/G03_receipt_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/G04_receipt_failures.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/L01_reorder_lifecycle.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/L02_reorder_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/L03_reorder_rollback.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/M01_movement_backfill.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/P01_import_provenance.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/S01_movement_guard.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/S02_adjust_stock_v2.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/S03_import_v2.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/S04_append_only.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/S05_reorder_received.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A01_cash_sale.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A02_upi_two_lines.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A03_card_fractional_rounding.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A04_half_up_rounding.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A05_credit_sale.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A06_input_normalisation.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A07_exact_stock.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A08_200_lines.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/A09_max_line_amount.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/B01_stock_and_product_failures.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/B06_quantity_validation.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/B16_structure_validation.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/B20_scalar_validation.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/B24_archived_business.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/B25_money_overflow.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/C02_sequential_invoices.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/C03_independent_counters.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/C04_failure_mid_sequence.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/C05_failure_first.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/C06_invoice_rollover.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/D01_replay_same_request.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/D02_conflicting_requests.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/D05_equivalent_replays.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/D06_replay_after_stock_gone.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/D07_key_per_business.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/D08_access_on_replay.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/E01_fractional_multi_line.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/E03_price_snapshots.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/E04_last_sold_and_aging.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/E05_history_intact.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/E07_constraint_backstop.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/F01_caller_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/F07_rls_visibility.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/F08_direct_writes.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/F09_counter_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/F10_stock_and_movement_writes.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/F11_append_only_triggers.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/K00_production_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/K01_recipes.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/K02_production.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/K03_production_refusals.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/K04_reversal.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/K05_production_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/K06_production_links.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/K07_production_account_deletion.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/W00_wastage_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/W01_production_wastage.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/W02_wastage_refusals.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/W03_wastage_reversal.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/W04_wastage_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/W05_wastage_links.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/W06_wastage_counted_once.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/X00_correction_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/X01_correct_production.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/X02_correction_refusals.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/X03_reversal_after_correction.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/X04_correction_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/X05_correction_links.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-170502-67206/snapshot/tests/X06_corrected_cost_counted_once.sql
+82 file(s) checked, 0 rejected
+== Profile 3c; migration state: installed019
+PASS   T00_installed_objects              rc=0 sqlstate=-
+PASS   A01_access_and_rls                 rc=0 sqlstate=-
+PASS   C01_cost_history                   rc=0 sqlstate=-
+PASS   C02_cost_history_bypass            rc=0 sqlstate=-
+PASS   C03_update_unit_cost               rc=0 sqlstate=-
+PASS   C04_cost_history_mismatch          rc=0 sqlstate=-
+PASS   C05_future_revision                rc=0 sqlstate=-
+PASS   D01_account_deletion               rc=0 sqlstate=-
+PASS   G01_reorder_receipts               rc=0 sqlstate=-
+PASS   G02_stock_receipt                  rc=0 sqlstate=-
+PASS   G03_receipt_access                 rc=0 sqlstate=-
+PASS   G04_receipt_failures               rc=0 sqlstate=-
+PASS   G05_receipt_links                  rc=0 sqlstate=-
+PASS   L01_reorder_lifecycle              rc=0 sqlstate=-
+PASS   L02_reorder_access                 rc=0 sqlstate=-
+PASS   L03_reorder_rollback               rc=0 sqlstate=-
+SKIP   M01_movement_backfill              needs a database without 013
+PASS   P01_import_provenance              rc=0 sqlstate=-
+PASS   S01_movement_guard                 rc=0 sqlstate=-
+PASS   S02_adjust_stock_v2                rc=0 sqlstate=-
+PASS   S03_import_v2                      rc=0 sqlstate=-
+PASS   S04_append_only                    rc=0 sqlstate=-
+PASS   S05_reorder_received               rc=0 sqlstate=-
+PASS   A01_cash_sale                      rc=0 sqlstate=-
+PASS   A02_upi_two_lines                  rc=0 sqlstate=-
+PASS   A03_card_fractional_rounding       rc=0 sqlstate=-
+PASS   A04_half_up_rounding               rc=0 sqlstate=-
+PASS   A05_credit_sale                    rc=0 sqlstate=-
+PASS   A06_input_normalisation            rc=0 sqlstate=-
+PASS   A07_exact_stock                    rc=0 sqlstate=-
+PASS   A08_200_lines                      rc=0 sqlstate=-
+PASS   A09_max_line_amount                rc=0 sqlstate=-
+PASS   B01_stock_and_product_failures     rc=0 sqlstate=-
+PASS   B06_quantity_validation            rc=0 sqlstate=-
+PASS   B16_structure_validation           rc=0 sqlstate=-
+PASS   B20_scalar_validation              rc=0 sqlstate=-
+PASS   B24_archived_business              rc=0 sqlstate=-
+PASS   B25_money_overflow                 rc=0 sqlstate=-
+PASS   C02_sequential_invoices            rc=0 sqlstate=-
+PASS   C03_independent_counters           rc=0 sqlstate=-
+PASS   C04_failure_mid_sequence           rc=0 sqlstate=-
+PASS   C05_failure_first                  rc=0 sqlstate=-
+PASS   C06_invoice_rollover               rc=0 sqlstate=-
+PASS   D01_replay_same_request            rc=0 sqlstate=-
+PASS   D02_conflicting_requests           rc=0 sqlstate=-
+PASS   D05_equivalent_replays             rc=0 sqlstate=-
+PASS   D06_replay_after_stock_gone        rc=0 sqlstate=-
+PASS   D07_key_per_business               rc=0 sqlstate=-
+PASS   D08_access_on_replay               rc=0 sqlstate=-
+PASS   E01_fractional_multi_line          rc=0 sqlstate=-
+PASS   E03_price_snapshots                rc=0 sqlstate=-
+PASS   E04_last_sold_and_aging            rc=0 sqlstate=-
+PASS   E05_history_intact                 rc=0 sqlstate=-
+PASS   E07_constraint_backstop            rc=0 sqlstate=-
+PASS   F01_caller_access                  rc=0 sqlstate=-
+PASS   F07_rls_visibility                 rc=0 sqlstate=-
+PASS   F08_direct_writes                  rc=0 sqlstate=-
+PASS   F09_counter_access                 rc=0 sqlstate=-
+PASS   F10_stock_and_movement_writes      rc=0 sqlstate=-
+PASS   F11_append_only_triggers           rc=0 sqlstate=-
+PASS   K00_production_objects             rc=0 sqlstate=-
+PASS   K01_recipes                        rc=0 sqlstate=-
+PASS   K02_production                     rc=0 sqlstate=-
+PASS   K03_production_refusals            rc=0 sqlstate=-
+PASS   K04_reversal                       rc=0 sqlstate=-
+PASS   K05_production_access              rc=0 sqlstate=-
+PASS   K06_production_links               rc=0 sqlstate=-
+PASS   K07_production_account_deletion    rc=0 sqlstate=-
+PASS   W00_wastage_objects                rc=0 sqlstate=-
+PASS   W01_production_wastage             rc=0 sqlstate=-
+PASS   W02_wastage_refusals               rc=0 sqlstate=-
+PASS   W03_wastage_reversal               rc=0 sqlstate=-
+PASS   W04_wastage_access                 rc=0 sqlstate=-
+PASS   W05_wastage_links                  rc=0 sqlstate=-
+PASS   W06_wastage_counted_once           rc=0 sqlstate=-
+PASS   X00_correction_objects             rc=0 sqlstate=-
+PASS   X01_correct_production             rc=0 sqlstate=-
+PASS   X02_correction_refusals            rc=0 sqlstate=-
+PASS   X03_reversal_after_correction      rc=0 sqlstate=-
+PASS   X04_correction_access              rc=0 sqlstate=-
+PASS   X05_correction_links               rc=0 sqlstate=-
+PASS   X06_corrected_cost_counted_once    rc=0 sqlstate=-
+== 81 passed, 1 skipped, of 82. Summary: $TMPDIR/ri-stage3a-run-20261223-170502-67206/summary.txt
+Residue: none (013 to 015 are still installed019)
+===== before.txt
+identity 7719508020808222182 postgres read_only=on
+data auth.identities 5:be2ef13309d866937d60b10cd7255022
+data auth.users 5:c37a467515d0ac7fea6f5a4375768fb6
+data public.attendance_day_marks 0:-
+data public.attendance_entries 0:-
+data public.business_expense_refunds 0:-
+data public.business_invoice_counters 15:981a466e771d5879ad7ec321e3cf0801
+data public.business_staff_counters 0:-
+data public.businesses 207:e370cfcf631bfd46ff48b9f78c7f9643
+data public.employee_compensation 0:-
+data public.employees 0:-
+data public.inventory_import_batches 13:b46542c9f93fd81d4f5cc94f58532e21
+data public.inventory_movements 1095:a12f35ea5ed4ad6e5d0ac850375618d2
+data public.inventory_units 8:863cc3fdf7db31bafbe45a3ca4051be4
+data public.payroll_adjustments 0:-
+data public.payroll_line_segments 0:-
+data public.payroll_lines 0:-
+data public.payroll_runs 0:-
+data public.product_cost_changes 162:66707339ce05ae2f8f0e344439a4417b
+data public.product_purchase_units 0:-
+data public.product_recipe_materials 334:5d7e648477cf8fe2e2ea8fa9a88ac449
+data public.product_recipes 176:ba69fcfa3119479c4711ead5e91d4caf
+data public.production_correction_materials 22:172a0626f03b8ab43b32d95a24dff789
+data public.production_corrections 20:24d551b2dc85316aa6de8ffeb7b1db2b
+data public.production_report_counters 73:1c3b6788589ed512da095b6496a71177
+data public.production_report_numbers 129:7317c0232b36190fad6db2f9eb2d6318
+data public.production_reversals 12:048fd1b7df07a41266e4037eb3a0d795
+data public.production_run_materials 185:0fae1dcbe36490efbef17e13d3873b5f
+data public.production_run_wastage 42:fbaf4aae3e6b80ad77b2066142447afc
+data public.production_runs 97:21c4f010c86d3ee7b6ac39af7803af0e
+data public.products 610:130b9446acb595e1238f03d7847112bd
+data public.profiles 5:7e1af96647262c79193920ef4f3fb0da
+data public.reimbursement_payment_reversals 0:-
+data public.reimbursement_payments 0:-
+data public.reorder_queue_items 134:2ae7ba30116205cf4bb689c4701a8ee3
+data public.salary_payment_reversals 0:-
+data public.salary_payments 0:-
+data public.sale_items 32:efd3440faa2538d4c95e988f2399db31
+data public.sales 31:d5c7decbcca9267acac8005e2c9bc22f
+data public.staff_expenses 0:-
+data public.stock_receipts 15:1cee4ad8261fd843462c5078e5bd1e71
+relations 422 a1915fcab62f004e90ab88744a412093
+functions 416 22df0f61534992d0f8ec44e68c1b974c
+triggers 603 cf32f320b017157de4dea4bd2836ab3a
+constraints 750 5daab2f862a2b3432e72b8a7a3043be9
+policies 41 6079af6eb4a6d87f46a483b96f3a9cec
+extensions btree_gist=1.7,pg_stat_statements=1.11,pgcrypto=1.3,plpgsql=1.0,supabase_vault=0.3.2,uuid-ossp=1.1
+schemas auth,extensions,graphql,graphql_public,information_schema,pgbouncer,public,realtime,storage,vault
+sequence public.inventory_movements_movement_seq_seq 14642
+===== after.txt
+identity 7719508020808222182 postgres read_only=on
+data auth.identities 5:be2ef13309d866937d60b10cd7255022
+data auth.users 5:c37a467515d0ac7fea6f5a4375768fb6
+data public.attendance_day_marks 0:-
+data public.attendance_entries 0:-
+data public.business_expense_refunds 0:-
+data public.business_invoice_counters 15:981a466e771d5879ad7ec321e3cf0801
+data public.business_staff_counters 0:-
+data public.businesses 207:e370cfcf631bfd46ff48b9f78c7f9643
+data public.employee_compensation 0:-
+data public.employees 0:-
+data public.inventory_import_batches 13:b46542c9f93fd81d4f5cc94f58532e21
+data public.inventory_movements 1095:a12f35ea5ed4ad6e5d0ac850375618d2
+data public.inventory_units 8:863cc3fdf7db31bafbe45a3ca4051be4
+data public.payroll_adjustments 0:-
+data public.payroll_line_segments 0:-
+data public.payroll_lines 0:-
+data public.payroll_runs 0:-
+data public.product_cost_changes 162:66707339ce05ae2f8f0e344439a4417b
+data public.product_purchase_units 0:-
+data public.product_recipe_materials 334:5d7e648477cf8fe2e2ea8fa9a88ac449
+data public.product_recipes 176:ba69fcfa3119479c4711ead5e91d4caf
+data public.production_correction_materials 22:172a0626f03b8ab43b32d95a24dff789
+data public.production_corrections 20:24d551b2dc85316aa6de8ffeb7b1db2b
+data public.production_report_counters 73:1c3b6788589ed512da095b6496a71177
+data public.production_report_numbers 129:7317c0232b36190fad6db2f9eb2d6318
+data public.production_reversals 12:048fd1b7df07a41266e4037eb3a0d795
+data public.production_run_materials 185:0fae1dcbe36490efbef17e13d3873b5f
+data public.production_run_wastage 42:fbaf4aae3e6b80ad77b2066142447afc
+data public.production_runs 97:21c4f010c86d3ee7b6ac39af7803af0e
+data public.products 610:130b9446acb595e1238f03d7847112bd
+data public.profiles 5:7e1af96647262c79193920ef4f3fb0da
+data public.reimbursement_payment_reversals 0:-
+data public.reimbursement_payments 0:-
+data public.reorder_queue_items 134:2ae7ba30116205cf4bb689c4701a8ee3
+data public.salary_payment_reversals 0:-
+data public.salary_payments 0:-
+data public.sale_items 32:efd3440faa2538d4c95e988f2399db31
+data public.sales 31:d5c7decbcca9267acac8005e2c9bc22f
+data public.staff_expenses 0:-
+data public.stock_receipts 15:1cee4ad8261fd843462c5078e5bd1e71
+relations 422 a1915fcab62f004e90ab88744a412093
+functions 416 22df0f61534992d0f8ec44e68c1b974c
+triggers 603 cf32f320b017157de4dea4bd2836ab3a
+constraints 750 5daab2f862a2b3432e72b8a7a3043be9
+policies 41 6079af6eb4a6d87f46a483b96f3a9cec
+extensions btree_gist=1.7,pg_stat_statements=1.11,pgcrypto=1.3,plpgsql=1.0,supabase_vault=0.3.2,uuid-ossp=1.1
+schemas auth,extensions,graphql,graphql_public,information_schema,pgbouncer,public,realtime,storage,vault
+sequence public.inventory_movements_movement_seq_seq 16038

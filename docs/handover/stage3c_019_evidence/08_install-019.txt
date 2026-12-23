@@ -1,0 +1,251 @@
+===== status.out
+== Logs: $TMPDIR/ri-stage3a-run-20261223-164257-57931
+Test project wpqhaudrhvbulfejmvkk confirmed (server identity 7719508020808222182). Migration state: installed018. Definitions: f8bf71e1733efa2c9d81211ef7c2aaa2
+Without 005 to 012 and 019: definitions f8bf71e1733efa2c9d81211ef7c2aaa2 (the same as after 018), rows a8e65321f89ea0229677a8ba110f8b3f
+===== install.out
+Backup accepted: ~/retailer-intelligence-backups/ri-stage9-test-pre-stage019-20261223T110724Z (started 6 minutes ago)
+Rehearsal accepted: it passed before this backup, with the same files and definitions
+== Logs: $TMPDIR/ri-stage3a-run-20261223-164330-58595
+Test project wpqhaudrhvbulfejmvkk confirmed (server identity 7719508020808222182). Migration state: installed018. Definitions: f8bf71e1733efa2c9d81211ef7c2aaa2
+Without 005 to 012 and 019: definitions f8bf71e1733efa2c9d81211ef7c2aaa2 (the same as after 018), rows a8e65321f89ea0229677a8ba110f8b3f
+The definitions and rows are still those of the backup
+Installed 005 to 012 and 019 permanently; the installed definitions match 005 to 012 and 019. Next: run-019, which tests the installed schema. Definitions now: 9d7b37d30994f4958168dc5f0f78e758. All older definitions and rows are unchanged (f8bf71e1733efa2c9d81211ef7c2aaa2 a8e65321f89ea0229677a8ba110f8b3f).
+===== end.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== end.kept.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=9d7b37d30994f4958168dc5f0f78e758
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/kept_019.sql:142: NOTICE:  00000: S019_KEPT=f8bf71e1733efa2c9d81211ef7c2aaa2 a8e65321f89ea0229677a8ba110f8b3f
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== end.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== end.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== end.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== end.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== end.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== install.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/install_gate_019.sql:48: NOTICE:  00000: RT_INSTALL019_LOCKED
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/install_check_019.sql:253: NOTICE:  00000: RT_INSTALL019_STATE_installed018
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/kept_019.sql:142: NOTICE:  00000: S019_KEPT=f8bf71e1733efa2c9d81211ef7c2aaa2 a8e65321f89ea0229677a8ba110f8b3f
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/kept_019.sql:142: NOTICE:  00000: RT_INSTALL019_KEPT_NOTED
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/migration_005_body.sql:46: NOTICE:  42710: extension "btree_gist" already exists, skipping
+LOCATION:  CreateExtension, extension.c:2059
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/T06_attestation_019.sql:5563: NOTICE:  00000: PASS FILE T06_attestation_019
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/install_finish_019.sql:16: NOTICE:  00000: drop cascades to 89 other objects
+DETAIL:  drop cascades to table rt_ref.businesses
+drop cascades to table rt_ref.production_corrections
+drop cascades to table rt_ref.production_reversals
+drop cascades to table rt_ref.production_runs
+drop cascades to table rt_ref.business_staff_counters
+drop cascades to table rt_ref.employees
+drop cascades to table rt_ref.employee_compensation
+drop cascades to table rt_ref.attendance_entries
+drop cascades to table rt_ref.attendance_day_marks
+drop cascades to table rt_ref.payroll_runs
+drop cascades to table rt_ref.payroll_lines
+drop cascades to table rt_ref.payroll_line_segments
+drop cascades to table rt_ref.payroll_adjustments
+drop cascades to table rt_ref.salary_payments
+drop cascades to table rt_ref.salary_payment_reversals
+drop cascades to table rt_ref.staff_expenses
+drop cascades to table rt_ref.business_expense_refunds
+drop cascades to table rt_ref.reimbursement_payments
+drop cascades to table rt_ref.reimbursement_payment_reversals
+drop cascades to view rt_ref.v_employee_compensation_effective
+drop cascades to view rt_ref.v_payroll_employee_balances
+drop cascades to view rt_ref.v_staff_expense_balances
+drop cascades to view rt_ref.v_attendance_day_conflicts
+drop cascades to function rt_ref._stage10_fail(text,text,text)
+drop cascades to function rt_ref._stage10_begin(uuid)
+drop cascades to function rt_ref._stage10_next_number(uuid,text)
+drop cascades to function rt_ref._stage10_next_ledger_seq(uuid)
+drop cascades to function rt_ref._stage10_idempotency_check(text,text)
+drop cascades to function rt_ref._stage10_only_refs_cleared(jsonb,jsonb,text[])
+drop cascades to function rt_ref._stage10_guard_business_staff_counters()
+drop cascades to function rt_ref._stage10_guard_employees()
+drop cascades to function rt_ref._stage10_guard_employee_compensation()
+drop cascades to function rt_ref._stage10_guard_attendance_entries()
+drop cascades to function rt_ref._stage10_guard_attendance_day_marks()
+drop cascades to function rt_ref._stage10_guard_payroll_runs()
+drop cascades to function rt_ref._stage10_guard_payroll_lines()
+drop cascades to function rt_ref._stage10_guard_payroll_line_segments()
+drop cascades to function rt_ref._stage10_guard_payroll_adjustments()
+drop cascades to function rt_ref._stage10_guard_salary_payments()
+drop cascades to function rt_ref._stage10_guard_salary_payment_reversals()
+drop cascades to function rt_ref._stage10_guard_staff_expenses()
+drop cascades to function rt_ref._stage10_guard_business_expense_refunds()
+drop cascades to function rt_ref._stage10_guard_reimbursement_payments()
+drop cascades to function rt_ref._stage10_guard_reimbursement_payment_reversals()
+drop cascades to function rt_ref._stage10_frozen_through(uuid)
+drop cascades to function rt_ref.create_employee(uuid,uuid,text,text,text,date,numeric,boolean)
+drop cascades to function rt_ref.update_employee_details(uuid,text,text,text,timestamp with time zone)
+drop cascades to function rt_ref.deactivate_employee(uuid,date,text)
+drop cascades to function rt_ref.set_employee_compensation(uuid,uuid,date,numeric,boolean,text)
+drop cascades to function rt_ref.withdraw_employee_compensation(uuid,uuid,date,text)
+drop cascades to function rt_ref._stage10_lock_employee(uuid,uuid)
+drop cascades to function rt_ref._stage10_check_shift(uuid,uuid,date,date,timestamp with time zone,timestamp with time zone,uuid)
+drop cascades to function rt_ref._stage10_attendance_result(public.attendance_entries,boolean)
+drop cascades to function rt_ref.clock_in(uuid,uuid,timestamp with time zone,text)
+drop cascades to function rt_ref.clock_out(uuid,timestamp with time zone)
+drop cascades to function rt_ref.record_attendance_interval(uuid,uuid,timestamp with time zone,timestamp with time zone,text,text)
+drop cascades to function rt_ref.correct_attendance_entry(uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,text)
+drop cascades to function rt_ref.void_attendance_entry(uuid,text)
+drop cascades to function rt_ref.set_attendance_day_mark(uuid,uuid,date,text,text)
+drop cascades to function rt_ref._stage10_lock_payroll_run(uuid,uuid)
+drop cascades to function rt_ref._stage10_calculate_payroll(uuid,date)
+drop cascades to function rt_ref._stage10_stored_payroll_lines(uuid)
+drop cascades to function rt_ref._stage10_payroll_result(public.payroll_runs)
+drop cascades to function rt_ref.compute_payroll_draft(uuid,date)
+drop cascades to function rt_ref.discard_payroll_draft(uuid)
+drop cascades to function rt_ref.finalize_payroll_run(uuid,text)
+drop cascades to function rt_ref.add_payroll_adjustment(uuid,uuid,uuid,numeric,text)
+drop cascades to function rt_ref.record_salary_payment(uuid,uuid,uuid,numeric,timestamp with time zone,text,text)
+drop cascades to function rt_ref.reverse_salary_payment(uuid,uuid,numeric,text,timestamp with time zone)
+drop cascades to function rt_ref._stage10_lock_staff_expense(uuid,uuid)
+drop cascades to function rt_ref._stage10_staff_expense_result(uuid)
+drop cascades to function rt_ref.record_staff_expense(uuid,uuid,uuid,text,text,numeric,date,text,timestamp with time zone,text,text)
+drop cascades to function rt_ref.decide_reimbursement_claim(uuid,text,numeric,text)
+drop cascades to function rt_ref.withdraw_reimbursement_claim(uuid,text)
+drop cascades to function rt_ref.void_staff_expense(uuid,text)
+drop cascades to function rt_ref.record_business_expense_refund(uuid,uuid,numeric,timestamp with time zone,text,text,text)
+drop cascades to function rt_ref.void_business_expense_refund(uuid,text)
+drop cascades to function rt_ref.record_reimbursement_payment(uuid,uuid,numeric,timestamp with time zone,text,text)
+drop cascades to function rt_ref.reverse_reimbursement_payment(uuid,uuid,numeric,text,timestamp with time zone)
+drop cascades to function rt_ref.anonymize_former_employee(uuid)
+drop cascades to function rt_ref.anonymize_staff_on_business_archive()
+drop cascades to function rt_ref.get_report_watermark(uuid)
+drop cascades to table rt_ref.production_report_counters
+drop cascades to table rt_ref.production_report_numbers
+drop cascades to function rt_ref.number_production_event()
+drop cascades to function rt_ref.get_report_watermark_v2(uuid)
+drop cascades to function rt_ref.get_production_cost_breakdown(uuid,date,date,bigint,bigint)
+drop cascades to function rt_ref.acl_text(aclitem[])
+drop cascades to function rt_ref.function_facts(oid)
+LOCATION:  reportDependentObjects, dependency.c:1165
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/install_finish_019.sql:23: NOTICE:  00000: RT_INSTALL019_FINISH_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/install_check_019.sql:253: NOTICE:  00000: RT_INSTALL019_STATE_installed019
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/kept_019.sql:142: NOTICE:  00000: S019_KEPT=f8bf71e1733efa2c9d81211ef7c2aaa2 a8e65321f89ea0229677a8ba110f8b3f
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/kept_019.sql:142: NOTICE:  00000: RT_INSTALL019_KEPT_OK
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.catalog.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=f8bf71e1733efa2c9d81211ef7c2aaa2
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.kept.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/catalog_fingerprint.sql:57: NOTICE:  00000: S3B_CATALOG=f8bf71e1733efa2c9d81211ef7c2aaa2
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/kept_019.sql:142: NOTICE:  00000: S019_KEPT=f8bf71e1733efa2c9d81211ef7c2aaa2 a8e65321f89ea0229677a8ba110f8b3f
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state-017.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state_017.sql:46: NOTICE:  00000: S017_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state-018.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state_018.sql:47: NOTICE:  00000: S018_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state-019.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state_019.sql:57: NOTICE:  00000: S019_STATE=absent
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state-3c.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state_3c.sql:50: NOTICE:  00000: S3C_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== start.state.log
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:$TMPDIR/ri-stage3a-run-20261223-164330-58595/snapshot/state.sql:85: NOTICE:  00000: S3A_STATE=installed
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+===== summary.txt
+Installed 005 to 012 and 019 permanently; the installed definitions match 005 to 012 and 019. Next: run-019, which tests the installed schema. Definitions now: 9d7b37d30994f4958168dc5f0f78e758. All older definitions and rows are unchanged (f8bf71e1733efa2c9d81211ef7c2aaa2 a8e65321f89ea0229677a8ba110f8b3f).
+===== attempt-019.txt
+started 1798024430
+logs $TMPDIR/ri-stage3a-run-20261223-164330-58595
+Installed 005 to 012 and 019 permanently; the installed definitions match 005 to 012 and 019. Next: run-019, which tests the installed schema. Definitions now: 9d7b37d30994f4958168dc5f0f78e758. All older definitions and rows are unchanged (f8bf71e1733efa2c9d81211ef7c2aaa2 a8e65321f89ea0229677a8ba110f8b3f).

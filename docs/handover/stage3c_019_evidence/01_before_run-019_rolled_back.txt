@@ -1,0 +1,28 @@
+== Logs: $TMPDIR/ri-stage3a-run-20261223-123147-71119
+== Static safety check (Stage 9 checker, read-only)
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/fixtures.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/before_013.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/change_cost.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/tests/Y00_report_objects.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/tests/Y01_sequences.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/tests/Y02_old_report_never_changes.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/tests/Y03_cost_breakdown.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/tests/Y04_report_access.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/tests/Y05_number_integrity.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/tests/Y06_existing_rows_numbered.sql
+OK     $TMPDIR/ri-stage3a-run-20261223-123147-71119/snapshot/tests/Y07_month_boundary.sql
+11 file(s) checked, 0 rejected
+== Profile 3c; migration state: installed018
+PASS   Y00_report_objects                 rc=0 sqlstate=-
+PASS   Y01_sequences                      rc=0 sqlstate=-
+PASS   Y02_old_report_never_changes       rc=0 sqlstate=-
+PASS   Y03_cost_breakdown                 rc=0 sqlstate=-
+PASS   Y04_report_access                  rc=0 sqlstate=-
+PASS   Y05_number_integrity               rc=0 sqlstate=-
+PASS   Y06_existing_rows_numbered         rc=0 sqlstate=-
+PASS   Y07_month_boundary                 rc=0 sqlstate=-
+PASS   R09_019_without_012                rc=3
+PASS   R10_019_twice                      rc=3
+== 10 passed, 0 skipped, of 10. Summary: $TMPDIR/ri-stage3a-run-20261223-123147-71119/summary.txt
+Residue: none (013 to 015 are still installed018)
+exit 0

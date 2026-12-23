@@ -1,0 +1,7 @@
+ rt_expected_sysid_loaded 
+--------------------------
+ 7719508020808222182
+(1 row)
+
+psql:/var/folders/vc/k0z0smms7rx9hysd_5jk76f00000gn/T/ri-stage3a-run-20261222-153604-32964/snapshot/residue_check.sql:96: NOTICE:  00000: RT_CLEAN no synthetic rows remain
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
