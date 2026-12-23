@@ -9,6 +9,7 @@ import {
   setProductActiveState,
   updateProductMetadata,
   type BatchImportItemPayload,
+  type ProductUpdateResult,
 } from '../services/inventoryService.ts'
 import {
   fetchBusinessReorderQueue,
@@ -25,6 +26,10 @@ import type {
   ReorderQueueProductView,
   StockMovementType,
 } from '../types/inventory.ts'
+import {
+  confirmActiveState,
+  confirmProductUpdate,
+} from '../utils/productSaveOutcome.ts'
 import type {
   ValidatedProductCreatePayload,
   ValidatedProductUpdatePayload,
@@ -181,12 +186,17 @@ export function useBusinessInventory() {
   }, [activeBusinessId, loadReorderQueue])
 
   const createProduct = useCallback(
-    async (payload: ValidatedProductCreatePayload) => {
+    async (payload: ValidatedProductCreatePayload, requestKey: string) => {
       if (!activeBusinessId) {
         return { error: 'Active business profile is required.' }
       }
-      const res = await createProductViaBatchRpc(activeBusinessId, payload)
-      if (!res.error) {
+      const res = await createProductViaBatchRpc(
+        activeBusinessId,
+        payload,
+        requestKey,
+      )
+      // After a lost response the list shows what is really saved.
+      if (!res.error || res.unconfirmed) {
         await loadProducts(activeBusinessId)
       }
       return res
@@ -195,15 +205,27 @@ export function useBusinessInventory() {
   )
 
   const editProduct = useCallback(
-    async (productId: string, payload: ValidatedProductUpdatePayload) => {
+    async (
+      productId: string,
+      payload: ValidatedProductUpdatePayload,
+      requestKey: string,
+    ): Promise<ProductUpdateResult> => {
       if (!activeBusinessId) {
-        return { error: 'Active business profile is required.' }
+        return {
+          error: 'Active business profile is required.',
+          costState: 'unchanged',
+          detailsState: 'not_sent',
+        }
       }
-      const res = await updateProductMetadata(activeBusinessId, productId, payload)
-      if (!res.error) {
-        await loadProducts(activeBusinessId)
-      }
-      return res
+      const res = await updateProductMetadata(
+        activeBusinessId,
+        productId,
+        payload,
+        requestKey,
+      )
+      return confirmProductUpdate(productId, payload, res, () =>
+        loadProducts(activeBusinessId),
+      )
     },
     [activeBusinessId, loadProducts],
   )
@@ -214,13 +236,12 @@ export function useBusinessInventory() {
         return { error: 'Active business profile is required.' }
       }
       const res = await setProductActiveState(activeBusinessId, productId, isActive)
-      if (!res.error) {
-        await Promise.all([
-          loadProducts(activeBusinessId),
-          loadReorderQueue(activeBusinessId),
-        ])
-      }
-      return res
+      if (res.error && !res.unconfirmed) return res
+      const [loaded] = await Promise.all([
+        loadProducts(activeBusinessId),
+        loadReorderQueue(activeBusinessId),
+      ])
+      return res.unconfirmed ? confirmActiveState(productId, isActive, loaded) : res
     },
     [activeBusinessId, loadProducts, loadReorderQueue],
   )
@@ -231,12 +252,13 @@ export function useBusinessInventory() {
       quantityDelta: number
       movementType: StockMovementType
       note: string | null
+      requestKey: string
     }) => {
       if (!activeBusinessId) {
         return { data: null, error: 'Active business profile is required.' }
       }
       const res = await adjustProductStockRpc(params)
-      if (!res.error) {
+      if (!res.error || res.unconfirmed) {
         await loadProducts(activeBusinessId)
       }
       return res
@@ -248,6 +270,7 @@ export function useBusinessInventory() {
     async (
       items: readonly BatchImportItemPayload[],
       existingPolicy: ExistingSkuPolicy,
+      requestKey: string,
     ): Promise<{ result: ImportCommitResult | null; error: string | null }> => {
       if (!activeBusinessId) {
         return { result: null, error: 'Active business profile is required.' }
@@ -257,8 +280,9 @@ export function useBusinessInventory() {
         items,
         existingPolicy,
         isSampleData: false,
+        requestKey,
       })
-      if (!res.error) {
+      if (!res.error || res.unconfirmed) {
         await loadProducts(activeBusinessId)
       }
       return res
@@ -266,12 +290,12 @@ export function useBusinessInventory() {
     [activeBusinessId, loadProducts],
   )
 
-  const loadSampleData = useCallback(async () => {
+  const loadSampleData = useCallback(async (requestKey: string) => {
     if (!activeBusinessId) {
       return { result: null, error: 'Active business profile is required.' }
     }
-    const res = await loadSampleInventoryRpc(activeBusinessId)
-    if (!res.error) {
+    const res = await loadSampleInventoryRpc(activeBusinessId, requestKey)
+    if (!res.error || res.unconfirmed) {
       await loadProducts(activeBusinessId)
     }
     return res
@@ -359,8 +383,11 @@ export function useBusinessInventory() {
 
   const receiveReorder = useCallback(
     async (params: {
+      requestKey: string
       reorderId: string
       receivedQuantity: number
+      purchaseUnitId?: string | null
+      purchaseUnitCost?: number
       note: string | null
     }) => {
       if (!activeBusinessId) {

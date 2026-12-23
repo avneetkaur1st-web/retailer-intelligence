@@ -9,6 +9,7 @@ import {
   STOCK_MOVEMENT_OPTIONS,
   validateStockAdjustment,
 } from '../../utils/productValidation.ts'
+import { createRequestKeys } from '../../utils/requestKey.ts'
 import { Button } from '../ui/Button.tsx'
 import { Modal } from '../ui/Modal.tsx'
 import { SelectInput } from '../ui/SelectInput.tsx'
@@ -22,6 +23,7 @@ export interface StockAdjustmentModalProps {
     quantityDelta: number
     movementType: StockMovementType
     note: string | null
+    requestKey: string
   }) => Promise<{ error: string | null }>
 }
 
@@ -47,6 +49,7 @@ function StockAdjustmentBody({
     quantity: '',
     note: '',
   })
+  const [requestKeys] = useState(() => createRequestKeys())
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -81,11 +84,15 @@ function StockAdjustmentBody({
     setFormError(null)
 
     try {
-      const res = await onSubmitAdjustment({
+      const details = {
         productId: product.id,
         quantityDelta: validation.delta,
         movementType: input.movementType,
         note: validation.note,
+      }
+      const res = await onSubmitAdjustment({
+        ...details,
+        requestKey: requestKeys.keyFor(details),
       })
       if (!isMountedRef.current) return
       if (res.error) {

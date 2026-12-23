@@ -83,6 +83,7 @@ const reorderRow = (n: number): Row => ({
   business_id: BUSINESS,
   product_id: rowId(n),
   suggested_quantity: '2.000',
+  received_quantity: '0.000',
   status: 'queued',
 })
 

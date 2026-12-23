@@ -6,6 +6,11 @@ import type {
   StockAdjustmentInput,
   StockMovementType,
 } from '../types/inventory.ts'
+import {
+  MAX_COST_REASON_LENGTH,
+  MIN_COST_REASON_LENGTH,
+  normalizeCostChangeReason,
+} from './costChangeReason.ts'
 
 export const MAX_CURRENCY_VALUE = 999999999.99
 export const MAX_STOCK_VALUE = 999999999.999
@@ -46,6 +51,7 @@ export function hasMaxDecimalPlaces(
 }
 
 export interface ValidatedProductCreatePayload {
+  productClassification?: import('../types/inventory.ts').ProductClassification
   sku: string
   productName: string
   category: string
@@ -57,14 +63,21 @@ export interface ValidatedProductCreatePayload {
   recoveryTip?: string
 }
 
+export interface UnitCostChange {
+  readonly unitCost: number
+  readonly reason: string
+}
+
 export interface ValidatedProductUpdatePayload {
+  productClassification?: import('../types/inventory.ts').ProductClassification
   productName: string
   category: string
   unitLabel: string
-  unitCost: number
   sellingPrice: number
   reorderThreshold: number | null
   recoveryTip: string | null
+  /** Null when the unit cost stays the same. */
+  costChange: UnitCostChange | null
 }
 
 function parseStrictNumber(raw: string): number | null {
@@ -72,6 +85,18 @@ function parseStrictNumber(raw: string): number | null {
   if (!trimmed) return null
   const num = Number(trimmed)
   return Number.isFinite(num) ? num : null
+}
+
+/**
+ * Whether saving this unit cost is a cost change. `savedUnitCost` is null when an
+ * earlier attempt was not confirmed, so the saved cost is not known.
+ */
+export function isUnitCostChange(
+  rawUnitCost: string,
+  savedUnitCost: number | null,
+): boolean {
+  const unitCost = parseStrictNumber(rawUnitCost)
+  return unitCost !== null && unitCost !== savedUnitCost
 }
 
 export function validateProductForm(
@@ -83,12 +108,14 @@ export function validateProductForm(
 export function validateProductForm(
   input: ProductFormInput,
   mode: 'edit',
+  savedUnitCost: number | null,
 ):
   | { error: string; data: null }
   | { error: null; data: ValidatedProductUpdatePayload }
 export function validateProductForm(
   input: ProductFormInput,
   mode: 'create' | 'edit',
+  savedUnitCost: number | null = null,
 ):
   | { error: string; data: null }
   | {
@@ -182,16 +209,28 @@ export function validateProductForm(
   }
 
   if (mode === 'edit') {
+    let costChange: UnitCostChange | null = null
+    if (isUnitCostChange(input.unitCost, savedUnitCost)) {
+      const reason = normalizeCostChangeReason(input.costChangeReason)
+      if (reason === null) {
+        return {
+          error: `Enter a reason for the new unit cost (${MIN_COST_REASON_LENGTH} to ${MAX_COST_REASON_LENGTH} characters).`,
+          data: null,
+        }
+      }
+      costChange = { unitCost, reason }
+    }
     return {
       error: null,
       data: {
         productName,
         category,
+        ...(input.productClassification ? { productClassification: input.productClassification } : {}),
         unitLabel,
-        unitCost,
         sellingPrice,
         reorderThreshold,
         recoveryTip,
+        costChange,
       },
     }
   }
@@ -213,6 +252,7 @@ export function validateProductForm(
     error: null,
     data: {
       sku: normalizedSku,
+      ...(input.productClassification ? { productClassification: input.productClassification } : {}),
       productName,
       category,
       unitLabel,
@@ -350,4 +390,8 @@ export function validateReceiveReorderInputs(input: {
   }
 
   return { error: null, receivedQuantity: parsed, note }
+}
+
+export function validPurchaseCost(value: string): boolean {
+  return /^\d+(?:\.\d{1,2})?$/.test(value.trim()) && Number(value) <= 999999999.99
 }

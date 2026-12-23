@@ -5,8 +5,10 @@ import type {
   ReorderStatus,
 } from '../types/inventory.ts'
 import {
+  isOutcomeUnknown,
   mapInventorySupabaseError,
   readAllInventoryRows,
+  UNCONFIRMED_SAVE_MESSAGE,
 } from './inventoryService.ts'
 
 interface ReorderQueueRow {
@@ -14,6 +16,8 @@ interface ReorderQueueRow {
   business_id: string
   product_id: string
   suggested_quantity: number | string | null
+  received_quantity: number | string
+  received_quantity_known?: boolean
   status: ReorderStatus
   note: string | null
   queued_by: string | null
@@ -27,11 +31,14 @@ interface ReceiveReorderRpcRaw {
   movement_id: string
   stock_before: number | string
   stock_after: number | string
-  status: 'received'
+  quantity: number | string
+  remaining_quantity: number | string
+  status: 'ordered' | 'received'
+  replayed: boolean
 }
 
 const REORDER_SELECT_COLUMNS =
-  'id, business_id, product_id, suggested_quantity, status, note, queued_by, created_at, updated_at'
+  'id, business_id, product_id, suggested_quantity, received_quantity, received_quantity_known, status, note, queued_by, created_at, updated_at'
 
 function mapReorderRow(row: ReorderQueueRow): ReorderQueueItemRecord {
   return {
@@ -40,6 +47,8 @@ function mapReorderRow(row: ReorderQueueRow): ReorderQueueItemRecord {
     productId: row.product_id,
     suggestedQuantity:
       row.suggested_quantity !== null ? Number(row.suggested_quantity) : null,
+    receivedQuantity: Number(row.received_quantity),
+    receivedQuantityKnown: row.received_quantity_known ?? true,
     status: row.status,
     note: row.note,
     queuedBy: row.queued_by,
@@ -135,17 +144,12 @@ export async function queueProductReorder(params: {
   }
 
   try {
-    // Send strictly columns permitted by GRANT INSERT on public.reorder_queue_items.
-    const { data, error } = await client
-      .from('reorder_queue_items')
-      .insert({
-        business_id: params.businessId,
-        product_id: params.productId,
-        suggested_quantity: params.suggestedQuantity,
-        note: params.note,
-      })
-      .select(REORDER_SELECT_COLUMNS)
-      .single()
+    const { data, error } = await client.rpc('queue_reorder_item', {
+      p_business_id: params.businessId,
+      p_product_id: params.productId,
+      p_suggested_quantity: params.suggestedQuantity,
+      p_note: params.note,
+    })
 
     if (error) {
       return {
@@ -153,6 +157,10 @@ export async function queueProductReorder(params: {
         error: mapReorderSupabaseError(error),
         isDuplicateQueued: error.code === '23505',
       }
+    }
+
+    if (!data) {
+      return { item: null, error: mapReorderSupabaseError(null) }
     }
 
     return {
@@ -181,18 +189,14 @@ export async function updateReorderQueueDetails(params: {
   }
 
   try {
-    // Send strictly updatable columns; enforce optimistic status precondition.
-    const { data, error } = await client
-      .from('reorder_queue_items')
-      .update({
-        suggested_quantity: params.suggestedQuantity,
-        note: params.note,
-      })
-      .eq('id', params.reorderId)
-      .eq('business_id', params.businessId)
-      .eq('status', params.expectedStatus)
-      .select(REORDER_SELECT_COLUMNS)
-      .maybeSingle()
+    // Returns null when the entry no longer has the expected status.
+    const { data, error } = await client.rpc('amend_reorder_item', {
+      p_business_id: params.businessId,
+      p_reorder_id: params.reorderId,
+      p_expected_status: params.expectedStatus,
+      p_suggested_quantity: params.suggestedQuantity,
+      p_note: params.note,
+    })
 
     if (error) {
       return { item: null, error: mapReorderSupabaseError(error) }
@@ -232,14 +236,13 @@ export async function transitionReorderQueueStatus(params: {
   }
 
   try {
-    const { data, error } = await client
-      .from('reorder_queue_items')
-      .update({ status: params.nextStatus })
-      .eq('id', params.reorderId)
-      .eq('business_id', params.businessId)
-      .eq('status', params.expectedStatus)
-      .select(REORDER_SELECT_COLUMNS)
-      .maybeSingle()
+    // Returns null when the entry no longer has the expected status.
+    const { data, error } = await client.rpc('transition_reorder_item', {
+      p_business_id: params.businessId,
+      p_reorder_id: params.reorderId,
+      p_expected_status: params.expectedStatus,
+      p_next_status: params.nextStatus,
+    })
 
     if (error) {
       return { item: null, error: mapReorderSupabaseError(error) }
@@ -263,13 +266,25 @@ export async function transitionReorderQueueStatus(params: {
   }
 }
 
+/** For receipts, which carry a request key and are safe to repeat unchanged. */
+function mapReceiptError(error: unknown): { error: string; unconfirmed: boolean } {
+  return isOutcomeUnknown(error)
+    ? { error: UNCONFIRMED_SAVE_MESSAGE, unconfirmed: true }
+    : { error: mapReorderSupabaseError(error), unconfirmed: false }
+}
+
+/** Records a full or partial delivery of an ordered item. */
 export async function receiveReorderItemRpc(params: {
+  requestKey: string
   reorderId: string
   receivedQuantity: number
+  purchaseUnitId?: string | null
+  purchaseUnitCost?: number
   note: string | null
 }): Promise<{
   result: ReceiveReorderRpcResult | null
   error: string | null
+  unconfirmed?: boolean
 }> {
   const client = supabase
   if (!client) {
@@ -277,22 +292,21 @@ export async function receiveReorderItemRpc(params: {
   }
 
   try {
-    const { data, error } = await client.rpc('receive_reorder_item', {
+    const { data, error } = await client.rpc('receive_reorder_item_v2', {
+      p_idempotency_key: params.requestKey,
       p_reorder_id: params.reorderId,
       p_received_quantity: params.receivedQuantity,
       p_note: params.note,
+      ...(params.purchaseUnitCost !== undefined ? { p_purchase_unit_id: params.purchaseUnitId ?? null, p_purchase_unit_cost: params.purchaseUnitCost } : {}),
     })
 
     if (error) {
-      return { result: null, error: mapReorderSupabaseError(error) }
+      return { result: null, ...mapReceiptError(error) }
     }
 
     const raw = data as ReceiveReorderRpcRaw | null
     if (!raw) {
-      return {
-        result: null,
-        error: 'Reorder receipt succeeded without returning confirmation data.',
-      }
+      return { result: null, error: UNCONFIRMED_SAVE_MESSAGE, unconfirmed: true }
     }
 
     return {
@@ -302,11 +316,14 @@ export async function receiveReorderItemRpc(params: {
         movementId: raw.movement_id,
         stockBefore: Number(raw.stock_before),
         stockAfter: Number(raw.stock_after),
+        quantity: Number(raw.quantity),
+        remainingQuantity: Number(raw.remaining_quantity),
         status: raw.status,
+        replayed: raw.replayed,
       },
       error: null,
     }
   } catch (err: unknown) {
-    return { result: null, error: mapReorderSupabaseError(err) }
+    return { result: null, ...mapReceiptError(err) }
   }
 }

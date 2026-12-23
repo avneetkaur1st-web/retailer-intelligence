@@ -38,7 +38,8 @@ export const OPTIONAL_IMPORT_FIELDS: readonly {
   field: ImportTargetField
   label: string
 }[] = [
-  { field: 'unitLabel', label: 'Unit Label (e.g. units, bags)' },
+  { field: 'unitLabel', label: 'Stock Unit Label (e.g. units, kg)' },
+  { field: 'productClassification', label: 'Product classification (trading_product, raw_material, finished_good)' },
   { field: 'reorderThreshold', label: 'Reorder Threshold' },
   { field: 'unsoldDays', label: 'Days Unsold' },
 ]
@@ -51,6 +52,7 @@ const FIELD_HEADER_ALIASES: Record<ImportTargetField, readonly string[]> = {
   unitCost: ['unitcost', 'cost', 'costprice', 'purchaserate', 'buyprice', 'landingcost'],
   sellingPrice: ['sellingprice', 'price', 'mrp', 'saleprice', 'retailprice', 'rate'],
   unitLabel: ['unit', 'unitlabel', 'uom', 'packunit'],
+  productClassification: ['productclassification', 'producttype'],
   reorderThreshold: ['reorderthreshold', 'reorder', 'reorderlevel', 'minstock', 'minqty'],
   unsoldDays: ['unsolddays', 'daysunsold', 'agingdays', 'ageingdays', 'idleDays', 'idle'],
 }
@@ -133,6 +135,7 @@ export function suggestColumnMapping(headers: readonly string[]): ColumnMapping 
     unitCost: '',
     sellingPrice: '',
     unitLabel: '',
+    productClassification: '',
     reorderThreshold: '',
     unsoldDays: '',
   }
@@ -169,6 +172,7 @@ export function validateImportedRows(
   mapping: ColumnMapping,
   existingItems: readonly InventoryItem[],
   existingPolicy: ExistingSkuPolicy,
+  businessModel: 'trading' | 'manufacturing' = 'trading',
 ): ImportValidationSummary {
   const headerIndex = new Map<string, number>()
   headers.forEach((h, idx) => headerIndex.set(h, idx))
@@ -206,6 +210,10 @@ export function validateImportedRows(
     const rawStock = getCell(row, 'currentStock')
     const rawUnitCost = getCell(row, 'unitCost')
     const rawSellingPrice = getCell(row, 'sellingPrice')
+    const rawClassification = getCell(row, 'productClassification')
+    const classification = rawClassification || existingSkuMap.get(rawSku.toUpperCase())?.productClassification || 'trading_product'
+    if (!['trading_product','raw_material','finished_good'].includes(classification)) errors.push('Invalid product classification')
+    if (businessModel === 'trading' && classification !== 'trading_product') errors.push('Manufacturing product classification requires a manufacturing business')
     const rawUnitLabel = getCell(row, 'unitLabel')
     const rawReorder = getCell(row, 'reorderThreshold')
     const rawUnsold = getCell(row, 'unsoldDays')
@@ -247,7 +255,7 @@ export function validateImportedRows(
       errors.push('Invalid Unit Cost (must be ≥ 0, max 2 decimals)')
     }
 
-    const parsedPrice = parseNumericCell(rawSellingPrice)
+    const parsedPrice = classification === 'raw_material' && !rawSellingPrice ? 0 : parseNumericCell(rawSellingPrice)
     if (
       parsedPrice === null ||
       parsedPrice < 0 ||
@@ -289,6 +297,7 @@ export function validateImportedRows(
     }
 
     const normalizedSku = rawSku.toUpperCase()
+    const existing = existingSkuMap.get(normalizedSku)
     if (normalizedSku) {
       const firstRow = seenFileSkus.get(normalizedSku)
       if (firstRow !== undefined) {
@@ -302,11 +311,17 @@ export function validateImportedRows(
       parsedCost !== null &&
       parsedPrice !== null &&
       parsedCost > 0 &&
-      parsedPrice < parsedCost
+      parsedPrice < parsedCost && classification !== 'raw_material'
     ) {
       warnings.push('Selling price is below unit cost (negative margin)')
     }
 
+    if (existing && existingPolicy === 'overwrite' && rawClassification && rawClassification !== (existing.productClassification ?? 'trading_product')) {
+      errors.push('Import cannot reclassify an existing SKU.')
+    }
+    if (existing && existingPolicy === 'overwrite' && rawUnitLabel && rawUnitLabel !== existing.unitLabel) {
+      errors.push('Stock unit differs from the existing SKU. Use the authoritative stock unit; imports cannot reinterpret it.')
+    }
     if (errors.length > 0) {
       invalidCount += 1
       if (warnings.length > 0) warningCount += 1
@@ -323,17 +338,17 @@ export function validateImportedRows(
 
     const item: InventoryItem = {
       sku: rawSku.toUpperCase(),
+      ...(rawClassification ? { productClassification: classification as InventoryItem['productClassification'] } : {}),
       productName: rawProductName,
       category: rawCategory,
       currentStock: parsedStock ?? 0,
-      unitLabel: rawUnitLabel || 'units',
+      unitLabel: rawUnitLabel || existing?.unitLabel || 'units',
       unitCost: parsedCost ?? 0,
       sellingPrice: parsedPrice ?? 0,
       reorderThreshold: parsedReorder,
       unsoldDays: parsedUnsold,
     }
 
-    const existing = existingSkuMap.get(normalizedSku)
     if (existing) {
       if (existingPolicy === 'skip') {
         skippedExistingCount += 1

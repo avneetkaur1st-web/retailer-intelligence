@@ -54,6 +54,7 @@ export function computeInventoryOverviewStats(
   let totalUnits = 0
   let totalCostValue = 0
   let potentialRetailValue = 0
+  let sellableCostValue = 0
   let marginSum = 0
   let marginEligibleCount = 0
   let healthyCount = 0
@@ -81,12 +82,13 @@ export function computeInventoryOverviewStats(
     activeCategories.add(item.category.trim() || item.category)
 
     const costValue = item.currentStock * item.unitCost
-    const retailValue = item.currentStock * item.sellingPrice
+    const retailValue = item.posEligible === false ? 0 : item.currentStock * item.sellingPrice
     totalUnits += item.currentStock
     totalCostValue += costValue
     potentialRetailValue += retailValue
+    if (item.posEligible !== false) sellableCostValue += costValue
 
-    if (item.sellingPrice > 0) {
+    if (item.posEligible !== false && item.sellingPrice > 0) {
       marginSum += calculateProfitMarginPercent(item.unitCost, item.sellingPrice)
       marginEligibleCount += 1
     }
@@ -122,13 +124,13 @@ export function computeInventoryOverviewStats(
   const roundedCostValue = roundTo2Decimals(totalCostValue)
   const roundedRetailValue = roundTo2Decimals(potentialRetailValue)
   const potentialUnrealizedGrossProfit = roundTo2Decimals(
-    roundedRetailValue - roundedCostValue,
+    roundedRetailValue - roundTo2Decimals(sellableCostValue),
   )
   const averageMarginPercent =
     marginEligibleCount > 0 ? marginSum / marginEligibleCount : 0
   const weightedMarginPercent =
     roundedRetailValue > 0
-      ? ((roundedRetailValue - roundedCostValue) / roundedRetailValue) * 100
+      ? ((roundedRetailValue - roundTo2Decimals(sellableCostValue)) / roundedRetailValue) * 100
       : 0
 
   const agingBreakdown: InventoryAgingBreakdown = {
@@ -197,7 +199,7 @@ export function computeCategoryBreakdown(
     }
 
     const costValue = item.currentStock * item.unitCost
-    const retailValue = item.currentStock * item.sellingPrice
+    const retailValue = item.posEligible === false ? 0 : item.currentStock * item.sellingPrice
 
     bucket.skuCount += 1
     bucket.totalUnits += item.currentStock
@@ -243,6 +245,15 @@ export function computeCategoryBreakdown(
     )
 }
 
+/** What is still expected for a reorder; null when it has no quantity. */
+export function remainingReorderQuantity(
+  item: Pick<ReorderQueueItemRecord, 'suggestedQuantity' | 'receivedQuantity' | 'receivedQuantityKnown'>,
+): number | null {
+  return item.suggestedQuantity === null || item.receivedQuantityKnown === false
+    ? null
+    : roundTo3Decimals(item.suggestedQuantity - item.receivedQuantity)
+}
+
 interface ProductReorderSummary {
   hasQueued: boolean
   orderedQuantity: number
@@ -267,12 +278,10 @@ function summarizeActiveReordersByProduct(
       summary.hasQueued = true
     } else if (entry.status === 'ordered') {
       summary.orderedCount += 1
-      if (
-        entry.suggestedQuantity !== null &&
-        Number.isFinite(entry.suggestedQuantity) &&
-        entry.suggestedQuantity > 0
-      ) {
-        summary.orderedQuantity += entry.suggestedQuantity
+      // Received stock is already part of the current stock, so count only the rest.
+      const remaining = remainingReorderQuantity(entry)
+      if (remaining !== null && Number.isFinite(remaining) && remaining > 0) {
+        summary.orderedQuantity += remaining
       }
     }
 
@@ -489,7 +498,7 @@ export function buildRuleBasedInventoryInsights(
 
   // 3. Negative or zero-margin active SKUs
   const lowOrNegativeMarginProducts = activeProducts
-    .filter((p) => p.sellingPrice <= p.unitCost)
+    .filter((p) => p.posEligible !== false && p.sellingPrice <= p.unitCost)
     .sort(
       (a, b) =>
         a.sellingPrice - a.unitCost - (b.sellingPrice - b.unitCost) ||

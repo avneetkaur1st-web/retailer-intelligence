@@ -25,6 +25,7 @@ import {
   suggestColumnMapping,
   validateImportedRows,
 } from '../../utils/inventorySpreadsheet.ts'
+import { createRequestKeys } from '../../utils/requestKey.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Modal } from '../ui/Modal.tsx'
@@ -42,11 +43,13 @@ const POLICY_OPTIONS: readonly SegmentedOption<ExistingSkuPolicy>[] = [
 export interface InventoryImportModalProps {
   isOpen: boolean
   existingItems: readonly InventoryItem[]
+  businessModel?: 'trading' | 'manufacturing'
   onClose: () => void
   onConfirmImport: (
     itemsToCommit: readonly BatchImportItemPayload[],
     existingPolicy: ExistingSkuPolicy,
     clientSummary: ImportCommitResult,
+    requestKey: string,
   ) => Promise<{ result: ImportCommitResult | null; error: string | null }>
 }
 
@@ -58,6 +61,7 @@ const EMPTY_MAPPING: ColumnMapping = {
   unitCost: '',
   sellingPrice: '',
   unitLabel: '',
+  productClassification: '',
   reorderThreshold: '',
   unsoldDays: '',
 }
@@ -65,6 +69,7 @@ const EMPTY_MAPPING: ColumnMapping = {
 export function InventoryImportModal({
   isOpen,
   existingItems,
+  businessModel,
   onClose,
   onConfirmImport,
 }: InventoryImportModalProps) {
@@ -85,6 +90,7 @@ export function InventoryImportModal({
   const [existingPolicy, setExistingPolicy] = useState<ExistingSkuPolicy>('skip')
   const [isImporting, setIsImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
+  const [requestKeys] = useState(() => createRequestKeys())
   const isImportingRef = useRef(false)
   const isMountedRef = useRef(true)
 
@@ -110,6 +116,7 @@ export function InventoryImportModal({
     setExistingPolicy('skip')
     setIsImporting(false)
     setImportError(null)
+    requestKeys.clear()
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
@@ -231,8 +238,9 @@ export function InventoryImportModal({
       mapping,
       existingItems,
       existingPolicy,
+      businessModel,
     )
-  }, [step, headers, rawRows, mapping, existingItems, existingPolicy])
+  }, [step, headers, rawRows, mapping, existingItems, existingPolicy, businessModel])
 
   const headerSelectOptions: SelectOption<string>[] = useMemo(
     () => [
@@ -280,12 +288,17 @@ export function InventoryImportModal({
     setImportError(null)
 
     try {
-      const response = await onConfirmImport(itemsToCommit, existingPolicy, {
-        addedCount: validationSummary.newCount,
-        updatedCount: validationSummary.updateCount,
-        skippedCount: validationSummary.skippedExistingCount,
-        invalidCount: validationSummary.invalidCount,
-      })
+      const response = await onConfirmImport(
+        itemsToCommit,
+        existingPolicy,
+        {
+          addedCount: validationSummary.newCount,
+          updatedCount: validationSummary.updateCount,
+          skippedCount: validationSummary.skippedExistingCount,
+          invalidCount: validationSummary.invalidCount,
+        },
+        requestKeys.keyFor([itemsToCommit, existingPolicy]),
+      )
 
       if (!isMountedRef.current) return
       if (response.error) {

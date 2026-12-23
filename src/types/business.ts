@@ -6,6 +6,8 @@ export type BusinessCategory =
   | 'food_cold_chain'
   | 'other'
 
+export type BusinessModel = 'trading' | 'manufacturing'
+
 export type EnterpriseStage = 'new_venture' | 'existing_unit'
 
 export type AnnualTurnoverBand =
@@ -22,6 +24,7 @@ export interface BusinessRecord {
   readonly ownerName: string
   readonly businessCategory: BusinessCategory
   readonly enterpriseStage: EnterpriseStage
+  readonly businessModel?: BusinessModel
   readonly city: string
   readonly state: string
   readonly annualTurnoverBand: AnnualTurnoverBand
@@ -45,6 +48,7 @@ export interface CreateBusinessInput {
   ownerName: string
   businessCategory: BusinessCategory
   enterpriseStage: EnterpriseStage
+  businessModel?: BusinessModel
   city: string
   state: string
   annualTurnoverBand: AnnualTurnoverBand

@@ -62,8 +62,16 @@ const INSIGHT_TONE_BADGE: Record<RuleInsightTone, BadgeVariant> = {
   error: 'error',
 }
 
+// Movement types added by migrations 016 to 018 (recipes, production, wastage and corrections).
+type ProductionMovementType =
+  | 'production_output'
+  | 'production_consumption'
+  | 'production_wastage'
+  | 'production_correction'
+  | 'production_reversal'
+
 const MOVEMENT_TYPE_META: Record<
-  FullMovementType,
+  FullMovementType | ProductionMovementType,
   { readonly label: string; readonly variant: BadgeVariant }
 > = {
   initial_import: { label: 'Initial Import', variant: 'neutral' },
@@ -73,6 +81,11 @@ const MOVEMENT_TYPE_META: Record<
   sale: { label: 'Sale', variant: 'accent' },
   return: { label: 'Return', variant: 'success' },
   shrinkage: { label: 'Shrinkage', variant: 'error' },
+  production_output: { label: 'Produced', variant: 'success' },
+  production_consumption: { label: 'Used in Production', variant: 'accent' },
+  production_wastage: { label: 'Wasted in Production', variant: 'warning' },
+  production_correction: { label: 'Production Correction', variant: 'neutral' },
+  production_reversal: { label: 'Production Reversal', variant: 'neutral' },
 }
 
 function formatShortTimestamp(isoString: string): string {

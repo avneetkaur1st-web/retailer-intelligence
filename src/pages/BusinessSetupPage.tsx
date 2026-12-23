@@ -61,6 +61,7 @@ export function BusinessSetupPage() {
   )
   const [businessCategory, setBusinessCategory] =
     useState<BusinessCategory>('fmcg_kirana')
+  const [businessModel, setBusinessModel] = useState<'trading' | 'manufacturing'>('trading')
   const [enterpriseStage, setEnterpriseStage] =
     useState<EnterpriseStage>('existing_unit')
   const [city, setCity] = useState('')
@@ -200,6 +201,7 @@ export function BusinessSetupPage() {
       ownerName,
       businessCategory,
       enterpriseStage,
+      businessModel,
       city,
       state: stateName,
       annualTurnoverBand,
@@ -361,6 +363,14 @@ export function BusinessSetupPage() {
             options={ENTERPRISE_STAGE_OPTIONS}
             value={enterpriseStage}
             onChange={setEnterpriseStage}
+            disabled={isSubmitting}
+          />
+          <SelectInput
+            label="Business model"
+            layout="stacked"
+            options={[{ value: 'trading', label: 'Trading / retail' }, { value: 'manufacturing', label: 'Manufacturing (including resale)' }]}
+            value={businessModel}
+            onChange={(value) => setBusinessModel(value as 'trading' | 'manufacturing')}
             disabled={isSubmitting}
           />
           <SelectInput

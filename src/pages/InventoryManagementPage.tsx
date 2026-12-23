@@ -22,6 +22,8 @@ import { InventoryIntelligenceSection } from '../components/inventory/InventoryI
 import { ProductDetailsModal } from '../components/inventory/ProductDetailsModal.tsx'
 import { ProductFormModal } from '../components/inventory/ProductFormModal.tsx'
 import { ReorderQueueModal } from '../components/inventory/ReorderQueueModal.tsx'
+import { StockReceiptModal } from '../components/inventory/StockReceiptModal.tsx'
+import { upgradeBusinessToManufacturing } from '../services/stockReceiptService.ts'
 import { StockAdjustmentModal } from '../components/inventory/StockAdjustmentModal.tsx'
 import { DataTable, type DataTableColumn } from '../components/shared/DataTable.tsx'
 import { KpiCard } from '../components/shared/KpiCard.tsx'
@@ -76,11 +78,14 @@ import {
   type ValidatedProductCreatePayload,
   type ValidatedProductUpdatePayload,
 } from '../utils/productValidation.ts'
+import { createRequestKeys } from '../utils/requestKey.ts'
 
 const PAGE_SIZE = 25
 
 export function InventoryManagementPage() {
-  const { business } = useBusiness()
+  const { business, refreshBusiness } = useBusiness()
+  const [receivingProduct, setReceivingProduct] = useState<ProductRecord | null>(null)
+  const [modelFeedback, setModelFeedback] = useState<string | null>(null)
   const {
     products,
     isLoading,
@@ -158,6 +163,7 @@ export function InventoryManagementPage() {
   } | null>(null)
 
   const isSeedingRef = useRef(false)
+  const [sampleKeys] = useState(() => createRequestKeys())
   const queueingRef = useRef(false)
   const isMountedRef = useRef(true)
 
@@ -471,8 +477,9 @@ export function InventoryManagementPage() {
 
   const handleCreateProduct = async (
     payload: ValidatedProductCreatePayload,
+    requestKey: string,
   ) => {
-    const res = await createProduct(payload)
+    const res = await createProduct(payload, requestKey)
     if (!res.error) {
       void reloadMovements()
       if (isMountedRef.current) {
@@ -488,8 +495,9 @@ export function InventoryManagementPage() {
   const handleUpdateProduct = async (
     productId: string,
     payload: ValidatedProductUpdatePayload,
+    requestKey: string,
   ) => {
-    const res = await editProduct(productId, payload)
+    const res = await editProduct(productId, payload, requestKey)
     if (!res.error && isMountedRef.current) {
       setFeedbackMessage({
         tone: 'success',
@@ -530,6 +538,7 @@ export function InventoryManagementPage() {
     quantityDelta: number
     movementType: StockMovementType
     note: string | null
+    requestKey: string
   }) => {
     const res = await adjustStock(params)
     if (!res.error && res.data) {
@@ -537,7 +546,7 @@ export function InventoryManagementPage() {
       if (isMountedRef.current) {
         setFeedbackMessage({
           tone: 'success',
-          text: `Stock updated from ${res.data.stock_before} to ${res.data.stock_after} via secure adjust_inventory_stock RPC.`,
+          text: `Stock updated from ${res.data.stock_before} to ${res.data.stock_after}.`,
         })
       }
     }
@@ -548,8 +557,9 @@ export function InventoryManagementPage() {
     itemsToCommit: readonly BatchImportItemPayload[],
     existingPolicy: ExistingSkuPolicy,
     clientSummary: ImportCommitResult,
+    requestKey: string,
   ) => {
-    const res = await importBatch(itemsToCommit, existingPolicy)
+    const res = await importBatch(itemsToCommit, existingPolicy, requestKey)
     if (!isMountedRef.current) return res
 
     if (!res.error && res.result) {
@@ -579,12 +589,13 @@ export function InventoryManagementPage() {
     setIsSeedingSample(true)
 
     try {
-      const res = await loadSampleData()
+      const res = await loadSampleData(sampleKeys.keyFor('sample'))
       if (!isMountedRef.current) return
       if (res.error) {
         setFeedbackMessage({ tone: 'error', text: res.error })
         return
       }
+      sampleKeys.clear()
       void reloadMovements()
       setIsSampleConfirmOpen(false)
       setFeedbackMessage({
@@ -600,12 +611,15 @@ export function InventoryManagementPage() {
   }
 
   const handleReceiveReorder = async (params: {
+    requestKey: string
     reorderId: string
     receivedQuantity: number
+    purchaseUnitId?: string | null
+    purchaseUnitCost?: number
     note: string | null
   }) => {
     const res = await receiveReorder(params)
-    if (!res.error) {
+    if (res.result) {
       void reloadMovements()
     }
     return res
@@ -652,7 +666,7 @@ export function InventoryManagementPage() {
       cellClassName: 'whitespace-nowrap',
       renderCell: (row) => (
         <span className="font-mono text-mono-md text-on-surface-variant">
-          {row.sku}
+          {row.sku}<span className="block text-xs font-body">{(row.productClassification ?? 'trading_product').replaceAll('_', ' ')}</span>
         </span>
       ),
     },
@@ -725,7 +739,7 @@ export function InventoryManagementPage() {
       cellClassName: 'whitespace-nowrap',
       renderCell: (row) => (
         <span className="font-body text-body-md text-on-surface tabular-nums">
-          {formatInr(row.sellingPrice)}
+          {row.posEligible === false ? 'N/A' : formatInr(row.sellingPrice)}
         </span>
       ),
     },
@@ -738,6 +752,7 @@ export function InventoryManagementPage() {
         setSortBy((prev) => (prev === 'margin-desc' ? 'default' : 'margin-desc')),
       cellClassName: 'whitespace-nowrap',
       renderCell: (row) => {
+        if (row.posEligible === false) return <span className="text-on-surface-variant">N/A</span>
         const margin = calculateProfitMarginPercent(row.unitCost, row.sellingPrice)
         return (
           <span
@@ -819,6 +834,7 @@ export function InventoryManagementPage() {
 
         return (
           <div className="inline-flex items-center justify-end gap-gutter-xs">
+            <Button variant="secondary" size="sm" disabled={!row.isActive} onClick={() => setReceivingProduct(row)}>Receive stock</Button>
             <Button
               variant="secondary"
               size="sm"
@@ -1267,10 +1283,22 @@ export function InventoryManagementPage() {
         </>
       )}
 
-      {/* 3-Step Upload / Map / Validate / Confirm Modal -> import_inventory_batch RPC */}
+      {business?.businessModel === 'trading' && <div className="flex flex-wrap gap-2 items-center">
+        <Button variant="secondary" size="sm" onClick={async () => {
+          if (!window.confirm('Upgrade to manufacturing? Manufacturing history will prevent a future downgrade.')) return
+          try {
+            const result = await upgradeBusinessToManufacturing(business.id)
+            setModelFeedback(result.error ?? 'Manufacturing enabled.')
+            if (!result.error) await refreshBusiness()
+          } catch { setModelFeedback('Business upgrade could not be confirmed.') }
+        }}>Enable manufacturing</Button>
+        {modelFeedback && <span role="status">{modelFeedback}</span>}
+      </div>}
+            {/* 3-Step Upload / Map / Validate / Confirm Modal -> import_inventory_batch_v2 RPC */}
       <InventoryImportModal
         isOpen={isImportOpen}
         existingItems={products}
+        businessModel={business?.businessModel}
         onClose={() => setIsImportOpen(false)}
         onConfirmImport={handleConfirmImport}
       />
@@ -1280,6 +1308,7 @@ export function InventoryManagementPage() {
         isOpen={isProductFormOpen}
         editingProduct={editingProduct}
         existingCategories={existingCategoryNames}
+        businessModel={business?.businessModel}
         onClose={() => {
           setIsProductFormOpen(false)
           setEditingProduct(null)
@@ -1288,7 +1317,9 @@ export function InventoryManagementPage() {
         onUpdateProduct={handleUpdateProduct}
       />
 
-      {/* Secure Stock Adjustment Modal -> adjust_inventory_stock RPC */}
+      {receivingProduct && <StockReceiptModal key={receivingProduct.id} product={receivingProduct}
+        onClose={() => setReceivingProduct(null)} onSaved={async () => { await reloadProducts(); await reloadMovements() }} />}
+      {/* Secure Stock Adjustment Modal -> adjust_inventory_stock_v2 RPC */}
       <StockAdjustmentModal
         product={adjustingProduct}
         onClose={() => setAdjustingProduct(null)}
