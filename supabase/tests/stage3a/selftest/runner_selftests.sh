@@ -472,9 +472,13 @@ rolled_back P15 "${R_ALL%$'\n'catalog_fingerprint}"
 ok P16_reader_finds_a_commit
 # In the runner, only the two install commands use psql's commit mode.
 [ "$(grep -c 'psql_to_log .*--single-transaction' "$ROOT/run_tests.sh")" = 2 ] \
-  && ! sed -n '/^  rehearse-3b|rehearse-3c|rehearse-017|rehearse-018)/,/^    ;;/p;/^prepare_3b()/,/^}/p;/^prepare_3c()/,/^}/p' "$ROOT/run_tests.sh" | grep -v '^ *#' | grep -q -e '--single-transaction' -e 'COMMIT;'
+  && ! sed -n '/^  rehearse-3b|rehearse-3c|rehearse-017|rehearse-018|rehearse-019)/,/^    ;;/p;/^prepare_3b()/,/^}/p;/^prepare_3c()/,/^}/p' "$ROOT/run_tests.sh" | grep -v '^ *#' | grep -q -e '--single-transaction' -e 'COMMIT;'
 ok P17_no_commit_mode_in_the_rehearsal
-[ "$(grep -c ' STEPS=(' "$ROOT/run_tests.sh")" = 2 ] && [ "$(grep -c 'psql_to_log .*"${STEPS\[@\]}"' "$ROOT/run_tests.sh")" = 2 ]
+# Three lists: 015, the one migration of -3c, -017 and -018, and the nine of -019. All are made in prepare_*.
+grep -q '^  rehearse-3b|rehearse-3c|rehearse-017|rehearse-018|rehearse-019)$' "$ROOT/run_tests.sh" \
+  && [ "$(grep -c ' STEPS=(' "$ROOT/run_tests.sh")" = 3 ] \
+  && [ "$(grep -c ' STEPS+\{0,1\}=(' "$ROOT/run_tests.sh")" = "$(sed -n '/^prepare_3b()/,/^}/p;/^prepare_3c()/,/^}/p' "$ROOT/run_tests.sh" | grep -c ' STEPS+\{0,1\}=(')" ] \
+  && [ "$(grep -c 'psql_to_log .*"${STEPS\[@\]}"' "$ROOT/run_tests.sh")" = 2 ]
 ok P18_same_steps_as_the_install
 
 # attest3b NAME EXIT_CODE PATTERN SED_SCRIPT  -> the 3B generator on a changed copy of 015

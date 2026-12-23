@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { alwaysTrue, buildCases, idPrefix, idsFor, installedSql, LOCKING_FUNCTIONS, unusedIdsSql } from '../../supabase/tests/stage3a/two_session/cases.ts'
 import { CONFIRM_FLAG, findUnusedRunTag, main, newRunTag, runCase, type OpenSession } from '../../supabase/tests/stage3a/two_session/run.ts'
+import { buildReportCases } from '../../supabase/tests/stage3c/two_session/cases_019.ts'
 
 const TAG = '0123456789abcdef'
 const cases = buildCases(TAG)
@@ -253,5 +254,52 @@ describe('Isolated 013–014 profile (offline contracts only)', () => {
       prev = pos
     }
     assert.match(body, /SET lock_timeout = '5s'/)
+  })
+})
+
+describe('Profit Report V2 cases (offline contracts only)', () => {
+  const reports = buildReportCases(TAG)
+  const findReport = (name: string) => reports.find((c) => c.test.name === name)!
+  const steps = (log: string[]) => log.filter((l) => /^(first|second|blocked)/.test(l) && !l.endsWith('close'))
+  it('have their own names and ids, and never switch a trigger off or write a number', () => {
+    assert.equal(new Set(reports.map((c) => c.test.name)).size, reports.length)
+    assert.equal(new Set(reports.flatMap((c) => Object.values(c.ids))).size, reports.length * Object.keys(reports[0].ids).length)
+    const sql = JSON.stringify(reports)
+    assert.doesNotMatch(sql, /DISABLE TRIGGER|session_replication_role|TRUNCATE|DELETE FROM public/i)
+    assert.doesNotMatch(sql, /(INSERT INTO|UPDATE) public\.production_/)
+  })
+  it('roll the first call back only after the second one is seen waiting', async () => {
+    const { ids, test } = findReport('a production is undone, the waiting one gets its number')
+    const db = standIn()
+    await runCase(db.open, ids, test)
+    assert.deepEqual(steps(db.log), ['first: sql', 'second: sql', 'blocked?', 'first: ROLLBACK;'])
+  })
+  it('fail when productions without a shared product do not wait for each other', { timeout: 10_000 }, async () => {
+    const { ids, test } = findReport('two more productions, no shared product')
+    await assert.rejects(runCase(standIn({ blocked: false }).open, ids, test), /was never blocked as expected/)
+  })
+  it('commit the first call only after the report has answered', async () => {
+    const { ids, test } = findReport('report during an unsaved production')
+    // Answers at once, unlike the stand-in above, whose second session always waits.
+    const log: string[] = []
+    const open: OpenSession = async (label) => ({
+      pid: 1,
+      async queryReadOnly() { return ['t'] },
+      async execWrite(sql) {
+        log.push(`${label}: ${sql === 'COMMIT;' ? sql : 'sql'}`)
+        return { ok: true, lines: label === 'second' ? ['report 0 1 0 140'] : [] }
+      },
+      async close() { log.push(`${label}: close`) },
+    })
+    await runCase(open, ids, test)
+    assert.deepEqual(steps(log), ['first: sql', 'second: sql', 'first: COMMIT;'])
+  })
+  it('need 019, the exact confirmation and nothing else', async () => {
+    const open: OpenSession = () => { throw new Error('must not connect') }
+    assert.equal(await main(['plan-019'], { open, log: () => undefined }), 0)
+    assert.equal(await main(['run-019'], { open, log: () => undefined }), 2)
+    const db = standIn({ installed: 'f' })
+    assert.equal(await main(['run-019', CONFIRM_FLAG], { open: db.open, log: () => undefined }), 2)
+    assert.deepEqual(db.writes, [])
   })
 })

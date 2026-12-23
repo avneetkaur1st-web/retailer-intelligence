@@ -5,6 +5,8 @@ export type Profile = '3a' | 'combined'
 
 export type Mode =
   | 'hold' // the first call finishes but stays uncommitted while the second one waits
+  | 'abort' // like 'hold', but the first call is rolled back
+  | 'beside' // the second call must finish while the first one is still uncommitted
   | 'gate' // a third session holds the product (or the reorder), so both calls are waiting half-way
   | 'reorder-gate' // hold the reorder and verify the waiting receipt has not locked its product
   | 'timeout' // the product (or the reorder) stays locked, so the first call must give up after 5 seconds

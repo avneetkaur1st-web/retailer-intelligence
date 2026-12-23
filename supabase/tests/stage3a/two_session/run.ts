@@ -15,10 +15,11 @@
 //
 // plan-3c and run-3c do the same for the cases of ../../stage3c/two_session (production),
 // plan-017 and run-017 for those of cases_017.ts in that folder (production with wastage),
-// plan-018 and run-018 for those of cases_018.ts (production corrections).
+// plan-018 and run-018 for those of cases_018.ts (production corrections),
+// plan-019 and run-019 for those of cases_019.ts (numbers of Profit Report V2).
 //
 // run-3a needs only 013 and 014 installed; run requires 015 as well, run-3c also 016,
-// run-017 also 017, run-018 also 018. Connections go through the Stage 9 Phase 7
+// run-017 also 017, run-018 also 018, run-019 also 005 to 012 and 019. Connections go through the Stage 9 Phase 7
 // session helper, which accepts only the test project and checks the server
 // identity before sending any SQL.
 
@@ -33,6 +34,7 @@ import {
 import { buildProductionCases, PRODUCTION_INSTALLED_SQL, unusedProductionIdsSql } from '../../stage3c/two_session/cases.ts'
 import { buildWastageCases, WASTAGE_INSTALLED_SQL } from '../../stage3c/two_session/cases_017.ts'
 import { buildCorrectionCases, CORRECTION_INSTALLED_SQL, unusedCorrectionIdsSql } from '../../stage3c/two_session/cases_018.ts'
+import { buildReportCases, REPORT_INSTALLED_SQL } from '../../stage3c/two_session/cases_019.ts'
 
 export const CONFIRM_FLAG = '--i-accept-permanent-test-rows'
 
@@ -156,14 +158,21 @@ export async function runCase(open: OpenSession, ids: Ids, test: TwoSessionCase,
       throw new Error(`The test shop was not created: ${created.message}`)
     }
 
-    if (test.mode === 'hold') {
+    if (test.mode === 'hold' || test.mode === 'abort') {
       if (!test.second) throw new Error('A hold case needs a second call.')
       const second = await connect('second')
       checkOutcome('first', test.first, await send(first, test.first, ''))
       const waiting = send(second, test.second, 'COMMIT;')
       await untilBlocked(observer, second, first, 'second call waits for a row held by first', trace)
-      await write(first, 'COMMIT;')
+      await write(first, test.mode === 'abort' ? 'ROLLBACK;' : 'COMMIT;')
       checkOutcome('second', test.second, await waiting)
+    } else if (test.mode === 'beside') {
+      if (!test.second) throw new Error('A beside case needs a second call.')
+      const second = await connect('second')
+      checkOutcome('first', test.first, await send(first, test.first, ''))
+      // The first call stays uncommitted. If the second one waited for it, it would time out here.
+      checkOutcome('second', test.second, await send(second, test.second, 'COMMIT;'))
+      await write(first, 'COMMIT;')
     } else if (test.mode === 'reorder-gate') {
       const gate = await connect('gate')
       const probe = await connect('probe')
@@ -227,16 +236,17 @@ export async function main(
   const profile: Profile = args[0] === 'plan-3a' || args[0] === 'run-3a' ? '3a' : 'combined'
   const wastage = args[0] === 'plan-017' || args[0] === 'run-017'
   const correction = args[0] === 'plan-018' || args[0] === 'run-018'
-  const production = wastage || correction || args[0] === 'plan-3c' || args[0] === 'run-3c'
-  const build = (tag: string) => correction ? buildCorrectionCases(tag) : wastage ? buildWastageCases(tag) : production ? buildProductionCases(tag) : buildCases(tag, profile)
-  if ((args[0] === 'plan' || args[0] === 'plan-3a' || args[0] === 'plan-3c' || args[0] === 'plan-017' || args[0] === 'plan-018') && args.length === 1) {
+  const report = args[0] === 'plan-019' || args[0] === 'run-019'
+  const production = wastage || correction || report || args[0] === 'plan-3c' || args[0] === 'run-3c'
+  const build = (tag: string) => report ? buildReportCases(tag) : correction ? buildCorrectionCases(tag) : wastage ? buildWastageCases(tag) : production ? buildProductionCases(tag) : buildCases(tag, profile)
+  if ((args[0] === 'plan' || args[0] === 'plan-3a' || args[0] === 'plan-3c' || args[0] === 'plan-017' || args[0] === 'plan-018' || args[0] === 'plan-019') && args.length === 1) {
     const cases = build('0'.repeat(16))
     cases.forEach(({ test }, n) => log(`${String(n + 1).padStart(2)}  ${test.mode.padEnd(7)}  ${test.name}`))
     log(`${cases.length} cases. No database was contacted.`)
     return 0
   }
-  if ((args[0] !== 'run' && args[0] !== 'run-3a' && args[0] !== 'run-3c' && args[0] !== 'run-017' && args[0] !== 'run-018') || args[1] !== CONFIRM_FLAG || args.length !== 2) {
-    log(`STOP: use "plan" / "plan-3a" / "plan-3c" / "plan-017" / "plan-018", or "run" / "run-3a" / "run-3c" / "run-017" / "run-018" with ${CONFIRM_FLAG}. The run leaves archived test shops in the test project.`)
+  if ((args[0] !== 'run' && args[0] !== 'run-3a' && args[0] !== 'run-3c' && args[0] !== 'run-017' && args[0] !== 'run-018' && args[0] !== 'run-019') || args[1] !== CONFIRM_FLAG || args.length !== 2) {
+    log(`STOP: use "plan" / "plan-3a" / "plan-3c" / "plan-017" / "plan-018" / "plan-019", or "run" / "run-3a" / "run-3c" / "run-017" / "run-018" / "run-019" with ${CONFIRM_FLAG}. The run leaves archived test shops in the test project.`)
     return 2
   }
 
@@ -245,11 +255,11 @@ export async function main(
   let runTag: string
   const check = await open('check')
   try {
-    if ((await check.queryReadOnly(correction ? CORRECTION_INSTALLED_SQL : wastage ? WASTAGE_INSTALLED_SQL : production ? PRODUCTION_INSTALLED_SQL : installedSql(profile))).join() !== 't') {
-      log(correction ? 'STOP: migrations 013 to 018 are not all installed. Nothing was written.' : wastage ? 'STOP: migrations 013 to 017 are not all installed. Nothing was written.' : production ? 'STOP: migrations 013 to 016 are not all installed. Nothing was written.' : profile === '3a' ? 'STOP: expected only migrations 013 and 014; 015 must be absent. Nothing was written.' : 'STOP: migrations 013, 014 and 015 are not all installed. Nothing was written.')
+    if ((await check.queryReadOnly(report ? REPORT_INSTALLED_SQL : correction ? CORRECTION_INSTALLED_SQL : wastage ? WASTAGE_INSTALLED_SQL : production ? PRODUCTION_INSTALLED_SQL : installedSql(profile))).join() !== 't') {
+      log(report ? 'STOP: migrations 005 to 019 are not all installed. Nothing was written.' : correction ? 'STOP: migrations 013 to 018 are not all installed. Nothing was written.' : wastage ? 'STOP: migrations 013 to 017 are not all installed. Nothing was written.' : production ? 'STOP: migrations 013 to 016 are not all installed. Nothing was written.' : profile === '3a' ? 'STOP: expected only migrations 013 and 014; 015 must be absent. Nothing was written.' : 'STOP: migrations 013, 014 and 015 are not all installed. Nothing was written.')
       return 2
     }
-    runTag = await findUnusedRunTag(check, deps.nextTag ?? newRunTag, profile, correction ? unusedCorrectionIdsSql : production ? unusedProductionIdsSql : undefined)
+    runTag = await findUnusedRunTag(check, deps.nextTag ?? newRunTag, profile, correction || report ? unusedCorrectionIdsSql : production ? unusedProductionIdsSql : undefined)
   } catch (err) {
     log(`STOP: ${err instanceof Error ? err.message : String(err)} Nothing was written.`)
     return 2

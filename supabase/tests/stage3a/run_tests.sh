@@ -41,6 +41,15 @@
 #                                 CONNECTS to TEST project and COMMITS 018
 #   ./run_tests.sh check-regress-018 LOCAL ONLY: the same checks for the tests of regress-018
 #   ./run_tests.sh regress-018 [PATTERN] CONNECTS to TEST project; ALL OLDER tests on 018, rolled back
+#   ./run_tests.sh check-019      LOCAL ONLY: pins and static checks of 005 to 012, 019 and its tests
+#   ./run_tests.sh run-019 [PATTERN] CONNECTS to TEST project; 005 to 012, 019 and ../stage3c/tests_019, rolled back
+#   ./run_tests.sh status-019     CONNECTS to TEST project, read-only: identity, state with 005 to 012 and 019, definitions
+#   ./run_tests.sh rehearse-019   CONNECTS to TEST project; the steps of install-019, always rolled back
+#   ./run_tests.sh backup-019     CONNECTS to TEST project, read-only: a new backup for install-019
+#   ./run_tests.sh install-019 --i-accept-permanent-install FOLDER
+#                                 CONNECTS to TEST project and COMMITS 005 to 012 and 019
+#   ./run_tests.sh check-regress-019 LOCAL ONLY: the same checks for the tests of regress-019
+#   ./run_tests.sh regress-019 [PATTERN] CONNECTS to TEST project; ALL OLDER tests on 019, rolled back
 #
 # PATTERN may contain only letters, digits, _ * ?  (default: all tests).
 # Connection settings are those of ../stage10/run_tests.sh (see its header).
@@ -56,7 +65,7 @@
 # row remains and that the installed state is unchanged.
 # run-3a also compares the installed definitions with 013 and 014 (T01, written by
 # support/attestation.py from the pinned files) and runs the Stage 9 sales tests.
-# install-3a, install-3b, install-3c, install-017 and install-018 are the only commands that commit. install-3a needs the state "absent", checks the
+# install-3a, install-3b, install-3c, install-017, install-018 and install-019 are the only commands that commit. install-3a needs the state "absent", checks the
 # server identity and absence again inside the transaction, attests the installed
 # definitions, removes the reference schema, then commits both migrations or neither.
 # install-3b does the same for 015 alone. It needs the state "only3a"; it checks the
@@ -94,6 +103,18 @@
 # "installed017" (or, for run-018 and regress-018, "installed018") with exactly the definitions
 # that 017 left behind, compare with 013 to 018 (support/attestation_018.py) and write
 # attempt-018.txt. regress-018 also runs the tests of 017.
+# 019 needs Stage 10. Every session of run-019 and regress-019 loads 005 to 012 before the
+# fixtures (as ../stage10/run_tests.sh does) and 019 after them. They need the state "installed018"
+# with exactly the definitions that 018 left behind, or later "installed019". regress-019 also
+# runs the tests of 018. run-019 without a pattern also
+# checks that 019 refuses to run without 012 and a second time.
+# status-019, rehearse-019, backup-019 and install-019 work like the -018 commands, with these
+# differences. install-019 executes nine migrations, 005 to 012 and then 019, in ONE transaction:
+# all or none. It never executes 013 to 018. They are compared instead: support/kept_019.sql gives
+# one value for every older definition and one for every older row. Both must be the same before and
+# after the nine migrations inside the transaction, before and after a rehearsal, in the backup and
+# at the start of the installation, and once more after the COMMIT. The new objects are compared
+# with 005 to 012 and 019 (support/attestation_019.py). install-019 writes attempt-019.txt.
 # Everything runs from a read-only snapshot whose pins are verified first.
 # =============================================================================
 set -u
@@ -112,6 +133,7 @@ MIGRATION_015="$REPO_SUPABASE/migrations/015_stage3b_stock_receipts.sql"
 MIGRATION_016="$REPO_SUPABASE/migrations/016_stage3c_recipes_production.sql"
 MIGRATION_017="$REPO_SUPABASE/migrations/017_stage3c_production_wastage.sql"
 MIGRATION_018="$REPO_SUPABASE/migrations/018_stage3c_production_corrections.sql"
+MIGRATION_019="$REPO_SUPABASE/migrations/019_stage3c_profit_report_v2.sql"
 STAGE3C="$TESTS_ROOT/stage3c"
 
 EXPECTED_REF="wpqhaudrhvbulfejmvkk"
@@ -187,6 +209,35 @@ PIN_INSTALL_CHECK_018="3f5a0bd100e8013e25d5b96b7c0d2e82181f9c92522a8173f3207fa52
 PIN_INSTALL_FINISH_018="0b2e56c434a2dcf58a17a16b37750af3c8b9f59c3f4bd8aa3a7d011a608ad508"
 # Migration 018 without its BEGIN;/COMMIT; lines: exactly what install-018 executes.
 PIN_MIGRATION_018_BODY="6f03640598f233a6da4ed4001bac48d59a618c320ab4de380ff65cd866a9b6e2"
+# The definitions of the test project after 018 was installed (23 December 2026; 005 to 012 and 019 absent).
+EXPECTED_CATALOG_019="f8bf71e1733efa2c9d81211ef7c2aaa2"
+PIN_MIGRATION_019="da7210b55e05489f1d814ecdf3a9e8753ef60f3b1750a3e62c68ec6d953d2d82"
+PIN_ROLLBACK_DDL_GATE_019="a71f9188f9c30f738319792ab84dacbbc8c3211be38f6f113de027ef7aa1f690"
+PIN_STATE_019="05790cb3cbab760b5395615bbcc743e61b771a55ea10e8698bb5b06ddb94eb09"
+# Stage 10, needed by 019: NUMBER|FILE|PIN. The pins are those of ../stage10/run_tests.sh.
+STAGE10_MIGRATIONS="005|005_stage10_employees_payroll.sql|f5153eb9d421ef66bae4f3f6b4eaddcec755bd18b2c2d3abadb46b797796a53e
+006|006_stage10_employee_functions.sql|9c6bfa7913f98561e3357ec37904d087ff23497ced5b0e85394ce4791a273254
+007|007_stage10_attendance_functions.sql|c715225a7ce238a7cb1aea3a98e6458c289cc9a3b2eac3dbb9419ec196a1d290
+008|008_stage10_payroll_functions.sql|bd3336c8be0673d20c3a8727bdd15b9af5c3ab9e7a17c8ba14ea6f32aae3303c
+009|009_stage10_salary_payments.sql|7f675d2f5c2da8fabc3d5197f19de846be6948fdf3ae75ca3a7d05e64af972a5
+010|010_stage10_staff_expenses.sql|f3ac28c7ab056e92cec7cb8d34931dea1403e249bec0fb50ff5308f718770667
+011|011_stage10_anonymization.sql|40b2a99559fbae7910c6f8536c1dcf0258716f3b03fa766d4a977573aa5e203c
+012|012_stage10_report_watermark.sql|b1d737e3c304c69fc1d422cf74d92df656dc6855cf71e84e955852e192b132a3"
+# What install-019 executes, in this order: NUMBER|PIN of the file without its BEGIN;/COMMIT; lines.
+MIGRATION_019_BODIES="005|d119026ce2284c7c41ef974f6f757a998b0a3e2d7d7bcf9ca6533990626730c9
+006|e333aed28441f06077830f32b2120cea1f3469335dd47833d25ec99829a30ecb
+007|71701fd42339531497f5bd833e87c6cfed12a6b500225ddb30180cbf225ef156
+008|4a51b8fe6ea316383bcdf5fa320f917e747d03f353f3778c2791f0f0c3bb2641
+009|9c56f27ea308bae7d9ec53ac5425b1f5ee5544c226d93d9b52293fcfe41a6efb
+010|06a625ea6d6b6c40a381625b972ef963d307ffdce8c9e69115a30a8429940415
+011|613a055a624a4a6784e23e408f882df083e802bcb8d0a9d83d582029d3e229fd
+012|3cd8ea3c383f4fbc3c560333ca0c3524bc286d0d62f8a43e9c93e738dafa4794
+019|1cfb5b742421e247074149152869df5e3c7da3dca607dbf2b1df017f8445fb04"
+PIN_ATTESTATION_019="30be821c4ca658952ee043a40e55d97a2a211b04db3f8139e1a847e3b2a95b2a"
+PIN_INSTALL_GATE_019="7922dc4e2ce557e435a8df13afb9cc760c132eb0d795412211f0e3829add856d"
+PIN_INSTALL_CHECK_019="0fdb2873a0358bf872e806f965b967df3b71ff456ed604a97482849f07f9b122"
+PIN_INSTALL_FINISH_019="0cbb8e22e523dfa2f1449e9499f2384b571658a25277ec2eb61f8e7baec19eef"
+PIN_KEPT_019="2fe265e6eea38f383dbae5f500c01edbbd1a1670e2b60c3a9955d1c4fe0186b2"
 PIN_MIGRATION_016="31dafef50edc9662e7f9a00c9e17b0a1d23e224d2173c6283539e9f6681c0146"
 PIN_MIGRATION_015="09dcfadb484fca60726673e2a6c25ef474454ade076b4c82d6f1d8e755c090bc"
 
@@ -198,14 +249,17 @@ SYSID=""
 START_STATE=""
 START_CATALOG=""
 PROFILE="combined"
-case "${1:-}" in check-3a|run-3a|status-3a|install-3a) PROFILE="3a";; check-3c|run-3c|check-regress-3c|regress-3c|status-3c|rehearse-3c|backup-3c|install-3c|check-017|run-017|check-regress-017|regress-017|status-017|rehearse-017|backup-017|install-017|check-018|run-018|check-regress-018|regress-018|status-018|rehearse-018|backup-018|install-018) PROFILE="3c";; esac
+case "${1:-}" in check-3a|run-3a|status-3a|install-3a) PROFILE="3a";; check-3c|run-3c|check-regress-3c|regress-3c|status-3c|rehearse-3c|backup-3c|install-3c|check-017|run-017|check-regress-017|regress-017|status-017|rehearse-017|backup-017|install-017|check-018|run-018|check-regress-018|regress-018|status-018|rehearse-018|backup-018|install-018|check-019|run-019|check-regress-019|regress-019|status-019|rehearse-019|backup-019|install-019) PROFILE="3c";; esac
 REGRESS=0
-case "${1:-}" in check-regress-3c|regress-3c|check-regress-017|regress-017|check-regress-018|regress-018) REGRESS=1;; esac
+case "${1:-}" in check-regress-3c|regress-3c|check-regress-017|regress-017|check-regress-018|regress-018|check-regress-019|regress-019) REGRESS=1;; esac
 WITH_017=0
-case "${1:-}" in *-017|*-018) WITH_017=1;; esac
+case "${1:-}" in *-017|*-018|*-019) WITH_017=1;; esac
 WITH_018=0
-case "${1:-}" in *-018) WITH_018=1;; esac
-# What the status, rehearse, backup and install commands of 016 (-3c), 017 and 018 differ in.
+case "${1:-}" in *-018|*-019) WITH_018=1;; esac
+WITH_019=0
+case "${1:-}" in *-019) WITH_019=1;; esac
+# What the status, rehearse, backup and install commands of 016 (-3c), 017, 018 and 019 differ in.
+# WHAT: the migrations that are installed, for the messages. NEW: the name of the files.
 SUF="3c"; STAGE="3C"; NEW="016"; RANGE="013 to 016"; ATTEST="T03_attestation_3c"
 BEFORE="installed"; BEFORE_TEXT="013 to 015 installed, 016 absent"; AFTER="installed3c"
 BASE_CATALOG="$EXPECTED_CATALOG_3C"; PIN_FILE="$PIN_MIGRATION_016"; PIN_BODY="$PIN_MIGRATION_016_BODY"; ATTEMPT_NAME=""
@@ -219,13 +273,21 @@ if [ "$WITH_018" = "1" ]; then
   BEFORE="installed017"; BEFORE_TEXT="013 to 017 installed, 018 absent"; AFTER="installed018"
   BASE_CATALOG="$EXPECTED_CATALOG_018"; PIN_FILE="$PIN_MIGRATION_018"; PIN_BODY="$PIN_MIGRATION_018_BODY"; ATTEMPT_NAME="attempt-018.txt"
 fi
+if [ "$WITH_019" = "1" ]; then
+  SUF="019"; STAGE="019"; NEW="019"; RANGE="005 to 012 and 019"; ATTEST="T06_attestation_019"
+  BEFORE="installed018"; BEFORE_TEXT="013 to 018 installed, 005 to 012 and 019 absent"; AFTER="installed019"
+  BASE_CATALOG="$EXPECTED_CATALOG_019"; PIN_FILE="$PIN_MIGRATION_019"; PIN_BODY="$MIGRATION_019_BODIES"; ATTEMPT_NAME="attempt-019.txt"
+fi
+WHAT="$NEW"; WAS="was"
+if [ "$WITH_019" = "1" ]; then WHAT="$RANGE"; WAS="were"; fi
 NEXT="run-$SUF"
+START_KEPT=""
 
 die() { echo "STOP: $*" >&2; exit 2; }
 
 usage() {
   echo "STOP: missing or unknown command. Usage:" >&2
-  sed -n '3,43p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,52p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -307,6 +369,20 @@ EOF
       "$HERE/support/install_check_018.sql|install_check_018.sql|$PIN_INSTALL_CHECK_018" \
       "$HERE/support/install_finish_018.sql|install_finish_018.sql|$PIN_INSTALL_FINISH_018"
   fi
+  if [ "$WITH_019" = "1" ]; then
+    local n file pin
+    while IFS='|' read -r n file pin; do
+      printf '%s\n' "$REPO_SUPABASE/migrations/$file|migration_$n.sql|$pin"
+    done <<< "$STAGE10_MIGRATIONS"
+    printf '%s\n' "$MIGRATION_019|migration_019.sql|$PIN_MIGRATION_019" \
+      "$HERE/support/rollback_ddl_gate_019.sql|rollback_ddl_gate_019.sql|$PIN_ROLLBACK_DDL_GATE_019" \
+      "$HERE/support/state_019.sql|state_019.sql|$PIN_STATE_019" \
+      "$HERE/support/attestation_019.py|attestation_019.py|$PIN_ATTESTATION_019" \
+      "$HERE/support/install_gate_019.sql|install_gate_019.sql|$PIN_INSTALL_GATE_019" \
+      "$HERE/support/install_check_019.sql|install_check_019.sql|$PIN_INSTALL_CHECK_019" \
+      "$HERE/support/install_finish_019.sql|install_finish_019.sql|$PIN_INSTALL_FINISH_019" \
+      "$HERE/support/kept_019.sql|kept_019.sql|$PIN_KEPT_019"
+  fi
 }
 
 verify_trusted() {
@@ -318,6 +394,11 @@ verify_trusted() {
   if [ "$PROFILE" = "3c" ]; then migration_form 016 "$MIGRATION_016" "$PIN_MIGRATION_016"; fi
   if [ "$WITH_017" = "1" ]; then migration_form 017 "$MIGRATION_017" "$PIN_MIGRATION_017"; fi
   if [ "$WITH_018" = "1" ]; then migration_form 018 "$MIGRATION_018" "$PIN_MIGRATION_018"; fi
+  if [ "$WITH_019" = "1" ]; then
+    local n file
+    while IFS='|' read -r n file pin; do migration_form "$n" "$REPO_SUPABASE/migrations/$file" "$pin"; done <<< "$STAGE10_MIGRATIONS"
+    migration_form 019 "$MIGRATION_019" "$PIN_MIGRATION_019"
+  fi
 }
 
 # migration_form NUMBER FILE PIN  -> dies unless the file has the expected wrapper,
@@ -350,11 +431,12 @@ migration_form() {
   verify_pin "$file" "$pin"
 }
 
-# expand_tests_3c PATTERN  -> sets TEST_FILES (K00, W00 for 017 or X00 for 018 first; then the matching tests, sorted)
+# expand_tests_3c PATTERN  -> sets TEST_FILES (K00, W00 for 017, X00 for 018 or Y00 for 019 first; then the matching tests, sorted)
 expand_tests_3c() {
   local f name matched=0 dir="$STAGE3C/tests" first="K00_production_objects.sql"
   if [ "$WITH_017" = "1" ]; then dir="$STAGE3C/tests_017"; first="W00_wastage_objects.sql"; fi
   if [ "$WITH_018" = "1" ]; then dir="$STAGE3C/tests_018"; first="X00_correction_objects.sql"; fi
+  if [ "$WITH_019" = "1" ]; then dir="$STAGE3C/tests_019"; first="Y00_report_objects.sql"; fi
   for f in "$STAGE3C" "$dir"; do
     [ ! -L "$f" ] && [ -d "$f" ] || die "missing or symlinked stage3c test directory"
   done
@@ -423,6 +505,12 @@ expand_tests() {
       while IFS= read -r name; do
         if [[ "$name" == $pattern ]]; then TEST_FILES+=("$STAGE3C/tests_017/$name.sql"); fi
       done < <(for f in "$STAGE3C"/tests_017/*.sql; do basename "$f" .sql; done | LC_ALL=C sort)
+    fi
+    if [ "$WITH_019" = "1" ]; then
+      [ ! -L "$STAGE3C/tests_018" ] && [ -d "$STAGE3C/tests_018" ] || die "missing or symlinked stage3c/tests_018 directory"
+      while IFS= read -r name; do
+        if [[ "$name" == $pattern ]]; then TEST_FILES+=("$STAGE3C/tests_018/$name.sql"); fi
+      done < <(for f in "$STAGE3C"/tests_018/*.sql; do basename "$f" .sql; done | LC_ALL=C sort)
     fi
     if [ "${#TEST_FILES[@]}" -eq 1 ] && [[ T00_installed_objects != $pattern ]]; then
       [ "$REGRESS" = "0" ] || die "no Stage 3A/3B or Stage 9 tests match '$pattern'"
@@ -567,6 +655,7 @@ snapshot() {
   if [ "$PROFILE" = "3c" ]; then migrations+=(016); fi
   if [ "$WITH_017" = "1" ]; then migrations+=(017); fi
   if [ "$WITH_018" = "1" ]; then migrations+=(018); fi
+  if [ "$WITH_019" = "1" ]; then migrations+=(005 006 007 008 009 010 011 012 019); fi
   for n in "${migrations[@]}"; do
     grep -v -x -e 'BEGIN;' -e 'COMMIT;' "$SNAP/migration_$n.sql" > "$SNAP/migration_${n}_body.sql" \
       || die "cannot prepare migration $n"
@@ -597,8 +686,10 @@ psql_to_log() {
 # "installed3c" means all four. Only the -017 commands also look for 017: "installed3c" then
 # means that 017 is absent, "installed017" means all five. Only the
 # -018 commands also look for 018, in the same way: "installed018" means all six.
+# Only the -019 commands also look for Stage 10 and 019: "installed018" then means that both are
+# absent, "installed019" that both are there.
 read_state() {
-  local state state_016 state_017 state_018
+  local state state_016 state_017 state_018 state_019
   psql_to_log "$1" "$SNAP/state.sql" || return 1
   state="$(sed -n 's/.*S3A_STATE=\([a-z0-9]*\)$/\1/p' "$1" | grep -x -e absent -e only3a -e installed -e partial)" || return 1
   if [ "$PROFILE" = "3c" ] && [ "$state" = "installed" ]; then
@@ -616,6 +707,11 @@ read_state() {
     state_018="$(sed -n 's/.*S018_STATE=\([a-z]*\)$/\1/p' "${1%.log}-018.log" | grep -x -e absent -e installed -e partial)" || return 1
     case "$state_018" in installed) state="installed018";; partial) state="partial";; esac
   fi
+  if [ "$WITH_019" = "1" ] && [ "$state" = "installed018" ]; then
+    psql_to_log "${1%.log}-019.log" "$SNAP/state_019.sql" || return 1
+    state_019="$(sed -n 's/.*S019_STATE=\([a-z]*\)$/\1/p' "${1%.log}-019.log" | grep -x -e absent -e installed -e partial)" || return 1
+    case "$state_019" in installed) state="installed019";; partial) state="partial";; esac
+  fi
   echo "$state"
 }
 
@@ -632,6 +728,13 @@ clean_after() {
 read_catalog() {
   psql_to_log "$1" "$SNAP/catalog_fingerprint.sql" || return 1
   sed -n 's/.*S3B_CATALOG=\([0-9a-f]*\)$/\1/p' "$1" | grep -x -E '[0-9a-f]{32}'
+}
+
+# read_kept LOG  -> prints the two values of kept_019.sql: all older definitions, all older rows.
+# catalog_fingerprint.sql runs first in the same session: it makes the session read-only.
+read_kept() {
+  psql_to_log "$1" "$SNAP/catalog_fingerprint.sql" "$SNAP/kept_019.sql" || return 1
+  sed -n 's/.*S019_KEPT=\([0-9a-f ]*\)$/\1/p' "$1" | grep -x -E '[0-9a-f]{32} [0-9a-f]{32}'
 }
 
 # prepare_3b COMMAND  -> everything install-3b and rehearse-3b do before they write:
@@ -654,13 +757,13 @@ prepare_3b() {
   verify_pin "$SNAP/migration_015.sql" "$PIN_MIGRATION_015"
   verify_pin "$SNAP/migration_015_body.sql" "$PIN_MIGRATION_015_BODY"
   STAGE="3B"; ATTEST="T02_attestation_3b"; BEFORE="only3a"; AFTER="installed"
-  NEW="015"; RANGE="013 to 015"; NEXT="run"
+  NEW="015"; WHAT="015"; RANGE="013 to 015"; NEXT="run"
   STEPS=("$SNAP/install_gate_3b.sql" "$SNAP/install_check_3b.sql" \
     "$SNAP/migration_015_body.sql" "$LOGDIR/T02_attestation_3b.sql" \
     "$SNAP/install_finish_3b.sql" "$SNAP/install_check_3b.sql")
 }
 
-# prepare_3c COMMAND  -> the same for the -3c, -017 and -018 commands: the state $BEFORE and exactly
+# prepare_3c COMMAND  -> the same for the -3c, -017, -018 and -019 commands: the state $BEFORE and exactly
 # the definitions that the new migration was tested on. Also sets START_CATALOG.
 prepare_3c() {
   verify_trusted
@@ -671,13 +774,24 @@ prepare_3c() {
   local -a sources=("$SNAP/migration_013.sql" "$SNAP/migration_014.sql" "$SNAP/migration_015.sql" "$SNAP/migration_016.sql")
   if [ "$WITH_017" = "1" ]; then sources+=("$SNAP/migration_017.sql"); fi
   if [ "$WITH_018" = "1" ]; then sources+=("$SNAP/migration_018.sql"); fi
-  "$PY" -I -B "$SNAP/attestation_$SUF.py" "${sources[@]}" "$SNAP/migration_002.sql" "$SNAP/migration_004.sql" > "$LOGDIR/$ATTEST.sql" \
+  sources+=("$SNAP/migration_002.sql" "$SNAP/migration_004.sql")
+  # T06 is written from the new migrations only.
+  local n pin
+  if [ "$WITH_019" = "1" ]; then
+    sources=()
+    while IFS='|' read -r n pin; do sources+=("$SNAP/migration_$n.sql"); done <<< "$MIGRATION_019_BODIES"
+  fi
+  "$PY" -I -B "$SNAP/attestation_$SUF.py" "${sources[@]}" > "$LOGDIR/$ATTEST.sql" \
     || die "the attestation of install-$SUF cannot be written from the migrations"
   chmod a-w "$LOGDIR/$ATTEST.sql"
   START_STATE="$(read_state "$LOGDIR/start.state.log")" || die "cannot confirm the test project or read its state; see $LOGDIR/start.state*.log"
   START_CATALOG="$(read_catalog "$LOGDIR/start.catalog.log")" \
     || die "cannot read the definitions; nothing was executed. See $LOGDIR/start.catalog.log"
   echo "Test project $EXPECTED_REF confirmed (server identity $SYSID). Migration state: $START_STATE. Definitions: $START_CATALOG"
+  if [ "$WITH_019" = "1" ]; then
+    START_KEPT="$(read_kept "$LOGDIR/start.kept.log")" || die "cannot read the older definitions and rows; nothing was executed. See $LOGDIR/start.kept.log"
+    echo "Without 005 to 012 and 019: definitions ${START_KEPT% *} ($([ "${START_KEPT% *}" = "$BASE_CATALOG" ] && echo "the same as after 018" || echo "NOT the same as after 018")), rows ${START_KEPT#* }"
+  fi
   [ "$1" = "status-$SUF" ] && return 0
   [ "$START_STATE" = "$BEFORE" ] \
     || die "$1 needs the state $BEFORE ($BEFORE_TEXT); nothing was changed"
@@ -685,6 +799,18 @@ prepare_3c() {
     || die "$1: the definitions are not the ones that $NEW was tested on ($BASE_CATALOG); nothing was changed"
   # The last look at the exact text, right before it is executed.
   verify_pin "$SNAP/migration_$NEW.sql" "$PIN_FILE"
+  if [ "$WITH_019" = "1" ]; then
+    [ "${START_KEPT% *}" = "$BASE_CATALOG" ] || die "$1: the older definitions are not the ones that 018 left behind; nothing was changed"
+    # Only the nine migrations of the list. 013 to 018 are installed and are never executed here.
+    STEPS=("$SNAP/install_gate_019.sql" "$SNAP/install_check_019.sql" "$SNAP/kept_019.sql")
+    while IFS='|' read -r n pin; do
+      case "$n" in 005|006|007|008|009|010|011|012|019) ;; *) die "$1: migration $n does not belong here; nothing was changed";; esac
+      verify_pin "$SNAP/migration_${n}_body.sql" "$pin"
+      STEPS+=("$SNAP/migration_${n}_body.sql")
+    done <<< "$MIGRATION_019_BODIES"
+    STEPS+=("$LOGDIR/$ATTEST.sql" "$SNAP/install_finish_019.sql" "$SNAP/install_check_019.sql" "$SNAP/kept_019.sql")
+    return 0
+  fi
   verify_pin "$SNAP/migration_${NEW}_body.sql" "$PIN_BODY"
   STEPS=("$SNAP/install_gate_$SUF.sql" "$SNAP/install_check_$SUF.sql" \
     "$SNAP/migration_${NEW}_body.sql" "$LOGDIR/$ATTEST.sql" \
@@ -698,6 +824,7 @@ steps_completed() {
                 "RT_INSTALL${STAGE}_FINISH_OK" "RT_INSTALL${STAGE}_STATE_$AFTER"; do
     grep -q "$marker\$" "$1" || return 1
   done
+  [ "$WITH_019" != "1" ] || { grep -q 'RT_INSTALL019_KEPT_NOTED$' "$1" && grep -q 'RT_INSTALL019_KEPT_OK$' "$1"; }
 }
 
 # install_failed LOG PSQL_EXIT_CODE  -> 0 only if PostgreSQL itself reported an error, so that
@@ -791,7 +918,14 @@ check_archive() {
       for name in 'TABLE DATA public production_run_wastage' 'FUNCTION public record_production_v2('; do
         grep -q -F " $name" "$list" || { echo "the archive does not contain: $name" >&2; return 1; }
       done
-      if grep -E ' (TABLE|TABLE DATA|FUNCTION) public (production_correction|correct_production)' "$list" >&2; then
+      if [ "$WITH_019" = "1" ]; then
+        for name in 'TABLE DATA public production_corrections' 'TABLE DATA public production_correction_materials' 'FUNCTION public correct_production('; do
+          grep -q -F " $name" "$list" || { echo "the archive does not contain: $name" >&2; return 1; }
+        done
+        if grep -E ' (TABLE|TABLE DATA|VIEW|FUNCTION) public (_stage10_|business_staff_counters|employee|attendance_|payroll_|salary_payment|staff_expenses|business_expense_refunds|reimbursement_payment|v_payroll_|get_report_watermark|production_report_|number_production_event|get_production_cost_breakdown)' "$list" >&2; then
+          echo "the archive already contains objects of 005 to 012 or 019" >&2; return 1
+        fi
+      elif grep -E ' (TABLE|TABLE DATA|FUNCTION) public (production_correction|correct_production)' "$list" >&2; then
         echo "the archive already contains objects of 018" >&2; return 1
       fi
     elif grep -E ' (TABLE|TABLE DATA|FUNCTION) public (production_run_wastage|record_production_v2)' "$list" >&2; then
@@ -825,10 +959,19 @@ require_backup() {
   now="$(date +%s)"
   [ -n "$started" ] && [ "$now" -ge "$started" ] && [ $((now - started)) -le "$BACKUP_MAX_AGE" ] \
     || die "the backup is older than $((BACKUP_MAX_AGE / 60)) minutes; run backup-$SUF again"
-  [ "$(grep -v '^started ' "$folder/VERIFIED.txt")" = "$(backup_facts "$folder")" ] \
+  # The line "kept" (019 only) is compared with the database later, by same_as_backup.
+  [ "$(grep -v -e '^started ' -e '^kept ' "$folder/VERIFIED.txt")" = "$(backup_facts "$folder")" ] \
     || die "the backup file does not match its VERIFIED.txt; run backup-$SUF again"
   check_archive "$folder" || die "the backup cannot be used; run backup-$SUF again"
   echo "Backup accepted: $folder (started $(((now - started) / 60)) minutes ago)"
+}
+
+# same_as_backup FOLDER  -> dies unless the older definitions and rows are still those of the backup
+same_as_backup() {
+  [ "$WITH_019" = "1" ] || return 0
+  [ "$(sed -n 's/^kept //p' "$1/VERIFIED.txt")" = "$START_KEPT" ] \
+    || die "a definition or a row changed after the backup; nothing was changed. Run backup-$SUF again"
+  echo "The definitions and rows are still those of the backup"
 }
 
 on_exit() {
@@ -851,7 +994,7 @@ report() {
 
 # run_one FILE  -> sets RESULT to PASS, SKIP, FAIL, ERROR or GUARD
 run_one() {
-  local stem log rc state
+  local stem log rc state n
   stem="$(basename "$1" .sql)"
   log="$LOGDIR/$stem.log"
   if [[ "$stem" == M* ]] && [ "$START_STATE" != "absent" ]; then
@@ -870,6 +1013,9 @@ run_one() {
     files+=("$SNAP/rollback_ddl_gate_017.sql")
   elif [ "$WITH_018" = "1" ] && [ "$START_STATE" = "installed017" ]; then
     files+=("$SNAP/rollback_ddl_gate_018.sql")
+  elif [ "$WITH_019" = "1" ] && [ "$START_STATE" = "installed018" ]; then
+    files+=("$SNAP/rollback_ddl_gate_019.sql")
+    for n in 005 006 007 008 009 010 011 012; do files+=("$SNAP/migration_${n}_body.sql"); done
   fi
   files+=("$SNAP/fixtures.sql")
   [[ "$stem" == M* ]] && files+=("$SNAP/before_013.sql")
@@ -878,6 +1024,7 @@ run_one() {
   if [ "$PROFILE" = "3c" ] && [ "$START_STATE" = "installed" ]; then files+=("$SNAP/migration_016_body.sql"); fi
   if [ "$WITH_017" = "1" ] && [ "$START_STATE" = "installed3c" ]; then files+=("$SNAP/migration_017_body.sql"); fi
   if [ "$WITH_018" = "1" ] && [ "$START_STATE" = "installed017" ]; then files+=("$SNAP/migration_018_body.sql"); fi
+  if [ "$WITH_019" = "1" ] && [ "$START_STATE" = "installed018" ]; then files+=("$SNAP/migration_019_body.sql"); fi
   psql_to_log "$log" "${files[@]}" "$1" "$SNAP/epilogue.sql"
   rc=$?
   state="$(grep -o 'ERROR:  [0-9A-Z]\{5\}' "$log" | head -1 | awk '{print $2}')"
@@ -964,7 +1111,7 @@ require_pass() {
 }
 
 case "${1:-}" in
-  check|check-3a|check-3c|check-regress-3c|check-017|check-regress-017|check-018|check-regress-018)
+  check|check-3a|check-3c|check-regress-3c|check-017|check-regress-017|check-018|check-regress-018|check-019|check-regress-019)
     verify_trusted
     expand_tests "*"
     static_check "$STAGE9" "$STAGE9/lib/fixtures.sql" "$HERE/support/before_013.sql" "$HERE/support/change_cost.sql" "${TEST_FILES[@]}"
@@ -986,6 +1133,12 @@ case "${1:-}" in
     if [ "$WITH_018" = "1" ]; then
       "$PY" -I -B "$HERE/support/attestation_018.py" "$MIGRATION_013" "$MIGRATION_014" "$MIGRATION_015" "$MIGRATION_016" "$MIGRATION_017" "$MIGRATION_018" "$MIGRATION_002" "$MIGRATION_004" >/dev/null \
         || die "the attestation of install-018 cannot be written from the migrations"
+    fi
+    if [ "$WITH_019" = "1" ]; then
+      sources=()
+      while IFS='|' read -r n file pin; do sources+=("$REPO_SUPABASE/migrations/$file"); done <<< "$STAGE10_MIGRATIONS"
+      "$PY" -I -B "$HERE/support/attestation_019.py" "${sources[@]}" "$MIGRATION_019" >/dev/null \
+        || die "the attestation of install-019 cannot be written from the migrations"
     fi
     echo "Local check passed: pins match and ${#TEST_FILES[@]} test files are accepted. No database was contacted."
     ;;
@@ -1030,12 +1183,12 @@ case "${1:-}" in
     exit 1
     ;;
 
-  status-3c|status-017|status-018)
+  status-3c|status-017|status-018|status-019)
     [ "$#" -eq 1 ] || die "$1 takes no options"
     prepare_3c "$1"
     ;;
 
-  backup-3c|backup-017|backup-018)
+  backup-3c|backup-017|backup-018|backup-019)
     [ "$#" -eq 1 ] || die "$1 takes no options"
     case "${PGSSLROOTCERT:-}${PGPASSFILE:-}${HOME:-}" in *[\'\\]*) die "a path contains a quote or a backslash";; esac
     for f in pg_dump pg_restore; do [ -x "$(dirname "$PSQL")/$f" ] || die "$f not found next to $PSQL"; done
@@ -1058,8 +1211,10 @@ case "${1:-}" in
     elif [ ! -s "$BACKUP/pg_dump.log" ] || grep -q -E '^pg_dump: (warning|error):' "$BACKUP/pg_dump.log"; then problem="pg_dump reported a warning or an error"
     elif [ "$(read_state "$LOGDIR/end.state.log")" != "$BEFORE" ] \
          || [ "$(read_catalog "$LOGDIR/end.catalog.log")" != "$START_CATALOG" ]; then problem="the database changed during the backup, or could not be read again"
+    elif [ "$WITH_019" = "1" ] && [ "$(read_kept "$LOGDIR/end.kept.log")" != "$START_KEPT" ]; then problem="a definition or a row changed during the backup, or could not be read again"
     elif ! mv -n "$BACKUP/$DUMP_NAME.partial" "$BACKUP/$DUMP_NAME" || ! check_archive "$BACKUP"; then problem="the archive did not pass its checks"
-    elif ! facts="$(backup_facts "$BACKUP")" || ! printf 'started %s\n%s\n' "$started" "$facts" > "$BACKUP/VERIFIED.txt"; then problem="the result could not be written"
+    elif ! facts="$(backup_facts "$BACKUP")" || ! printf 'started %s\n%s\n' "$started" "$facts" > "$BACKUP/VERIFIED.txt" \
+         || { [ "$WITH_019" = "1" ] && ! echo "kept $START_KEPT" >> "$BACKUP/VERIFIED.txt"; }; then problem="the result could not be written"
     fi
     if [ -n "$problem" ]; then
       echo "BACKUP NOT COMPLETE: $problem. Do not use it and do not install. See $BACKUP/pg_dump.log and $LOGDIR." >&2
@@ -1071,7 +1226,7 @@ case "${1:-}" in
     echo "It can be used by install-$SUF for $((BACKUP_MAX_AGE / 60)) minutes. A restore has not been tested."
     ;;
 
-  install-3b|install-3c|install-017|install-018)
+  install-3b|install-3c|install-017|install-018|install-019)
     if [ "$1" = "install-3b" ]; then
       [ "$#" -eq 2 ] && [ "$2" = "--i-accept-permanent-install" ] \
         || die "install-3b needs --i-accept-permanent-install; it cannot be undone"
@@ -1085,6 +1240,7 @@ case "${1:-}" in
       require_backup "$3"
       require_rehearsal "$3"
       prepare_3c "$1"
+      same_as_backup "$3"
     fi
     # From here an interruption must not end the runner: it still reads the state once and
     # says what is known. It never starts the installation again.
@@ -1102,13 +1258,24 @@ case "${1:-}" in
     END_STATE="$(read_state "$LOGDIR/end.state.log")" || END_STATE="unknown"
     note=""; [ "$interrupted" = "0" ] || note=" (the command was interrupted)"
     if [ "$rc" -eq 0 ] && steps_completed "$LOGDIR/install.log" && [ "$END_STATE" = "$AFTER" ]; then
-      result="Installed $NEW permanently$note; the installed definitions match $RANGE. Next: $NEXT, which tests the installed schema."
+      result="Installed $WHAT permanently$note; the installed definitions match $RANGE. Next: $NEXT, which tests the installed schema."
+      if [ "$WITH_019" = "1" ]; then
+        # A last look from outside, after the COMMIT. The transaction itself made the same comparison.
+        END_CATALOG="$(read_catalog "$LOGDIR/end.catalog.log")" || END_CATALOG=""
+        END_KEPT="$(read_kept "$LOGDIR/end.kept.log")" || END_KEPT=""
+        if [ -z "$END_CATALOG" ] || [ "$END_KEPT" != "$START_KEPT" ]; then
+          result="INSTALLED, BUT THE LAST CHECK DID NOT PASS — DO NOT RETRY. $WHAT are installed$note. After the COMMIT the older definitions and rows could not be read, or are not those from before (before: $START_KEPT, now: ${END_KEPT:-unknown}). Somebody else may have used the test project. See $LOGDIR and run only status-$SUF."
+          echo "$result" >> "$attempt"; echo "$result" > "$LOGDIR/summary.txt"; echo "$result" >&2
+          exit 1
+        fi
+        result="$result Definitions now: $END_CATALOG. All older definitions and rows are unchanged ($END_KEPT)."
+      fi
       echo "$result" > "$LOGDIR/summary.txt"; echo "$result"
       [ -z "$attempt" ] || echo "$result" >> "$attempt"
       exit 0
     fi
     if install_failed "$LOGDIR/install.log" "$rc" && [ "$END_STATE" = "$BEFORE" ]; then
-      result="$NEW was NOT installed (psql $rc)$note: PostgreSQL reported an error and rolled back; the state is still $BEFORE. See $LOGDIR/install.log before trying again."
+      result="$WHAT $WAS NOT installed (psql $rc)$note: PostgreSQL reported an error and rolled back; the state is still $BEFORE. See $LOGDIR/install.log before trying again."
       [ -z "$attempt" ] || rm -f "$attempt"
     else
       result="NOT CONFIRMED — DO NOT RETRY. The result is NOT confirmed (psql $rc, state now: $END_STATE)$note; see $LOGDIR/install.log. The server may still finish or undo the installation. Do not retry until the state is reconciled."
@@ -1118,15 +1285,15 @@ case "${1:-}" in
     exit 1
     ;;
 
-  rehearse-3b|rehearse-3c|rehearse-017|rehearse-018)
+  rehearse-3b|rehearse-3c|rehearse-017|rehearse-018|rehearse-019)
     [ "$#" -eq 1 ] || die "$1 takes no options; it never installs anything"
-    echo "== REHEARSAL ONLY: migration $([ "$1" = rehearse-3b ] && echo 015 || echo "$NEW") will be rolled back, whatever happens"
+    echo "== REHEARSAL ONLY: migration $([ "$1" = rehearse-3b ] && echo 015 || echo "$WHAT") will be rolled back, whatever happens"
     if [ "$1" = "rehearse-3b" ]; then prepare_3b "$1"; else backup_home; no_open_attempt; prepare_3c "$1"; fi
     CATALOG="$(read_catalog "$LOGDIR/start.catalog.log")" \
       || die "cannot read the definitions before the rehearsal; nothing was executed. See $LOGDIR/start.catalog.log"
     # Interrupted: on_exit still checks the state and the residue.
     trap on_exit EXIT
-    trap 'echo "REHEARSAL INTERRUPTED: no result. '"$NEW"' was not installed by this command." >&2; exit 130' INT TERM HUP
+    trap 'echo "REHEARSAL INTERRUPTED: no result. '"$WHAT $WAS"' not installed by this command." >&2; exit 130' INT TERM HUP
     # A new attempt replaces the record of the last one, also when it fails.
     [ "$STAGE" = "3B" ] || rm -f "$BACKUPS/$REHEARSAL_NAME" || die "cannot remove the old rehearsal record; nothing was executed"
     RT_ARMED=1
@@ -1136,6 +1303,7 @@ case "${1:-}" in
     log="$LOGDIR/rehearsal.log"
     unchanged=0
     if clean_after rehearsal && [ "$(read_catalog "$LOGDIR/rehearsal.catalog.log")" = "$CATALOG" ]; then unchanged=1; fi
+    if [ "$WITH_019" = "1" ] && [ "$(read_kept "$LOGDIR/rehearsal.kept.log")" != "$START_KEPT" ]; then unchanged=0; fi
     RT_ARMED=0
     sqlstate="$(grep -o 'ERROR:  [0-9A-Z]\{5\}' "$log" | head -1 | awk '{print $2}')"
     if [ "$unchanged" != "1" ]; then
@@ -1146,7 +1314,7 @@ case "${1:-}" in
       code=4
     elif [ "$rc" -eq 0 ] && [ -z "$sqlstate" ] && steps_completed "$log" \
          && grep -q 'RT_IDENTITY_OK$' "$log" && grep -q 'RT_PREAMBLE_OK' "$log" && grep -q 'RT_EPILOGUE_OK$' "$log"; then
-      result="REHEARSAL PASSED and rolled back. NOTHING WAS INSTALLED: $NEW is still absent and the database is unchanged."
+      result="REHEARSAL PASSED and rolled back. NOTHING WAS INSTALLED: $([ "$WITH_019" = 1 ] && echo "$WHAT are" || echo "$NEW is") still absent and the database is unchanged."
       code=0
     elif [ "$rc" -eq 3 ] && [ -n "$sqlstate" ]; then
       result="REHEARSAL FAILED (sqlstate $sqlstate) and rolled back. Nothing was installed and the database is unchanged. Find the cause in $log first."
@@ -1167,7 +1335,7 @@ case "${1:-}" in
     exit "$code"
     ;;
 
-  run|run-3a|run-3c|regress-3c|run-017|regress-017|run-018|regress-018)
+  run|run-3a|run-3c|regress-3c|run-017|regress-017|run-018|regress-018|run-019|regress-019)
     pattern="${2:-*}"
     verify_trusted
     expand_tests "$pattern"
@@ -1184,11 +1352,15 @@ case "${1:-}" in
       die "Stage 3A-only profile refuses an installed migration 015; legacy receiving would be replaced"
     fi
     if [ "$PROFILE" = "3c" ]; then
-      case "$START_STATE" in installed|installed3c|installed017|installed018) ;; *) die "$1 needs 013 to 015 installed; nothing was changed";; esac
+      case "$START_STATE" in installed|installed3c|installed017|installed018|installed019) ;; *) die "$1 needs 013 to 015 installed; nothing was changed";; esac
       START_CATALOG="$(read_catalog "$LOGDIR/start.catalog.log")" \
         || die "cannot read the definitions before the tests; nothing was executed. See $LOGDIR/start.catalog.log"
     fi
-    if [ "$WITH_018" = "1" ]; then
+    if [ "$WITH_019" = "1" ]; then
+      case "$START_STATE" in installed018|installed019) ;; *) die "$1 needs 013 to 018 installed; nothing was changed";; esac
+      [ "$START_STATE" = "installed019" ] || [ "$START_CATALOG" = "$EXPECTED_CATALOG_019" ] \
+        || die "$1: the definitions are not the ones that 018 left behind ($EXPECTED_CATALOG_019); nothing was changed"
+    elif [ "$WITH_018" = "1" ]; then
       case "$START_STATE" in installed017|installed018) ;; *) die "$1 needs 013 to 017 installed; nothing was changed";; esac
       [ "$START_STATE" = "installed018" ] || [ "$START_CATALOG" = "$EXPECTED_CATALOG_018" ] \
         || die "$1: the definitions are not the ones that 017 left behind ($EXPECTED_CATALOG_018); nothing was changed"
@@ -1210,6 +1382,15 @@ case "${1:-}" in
         run_one "$SNAP/tests/T01_attestation.sql"; require_pass
       fi
     done
+    if [ "$pattern" = "*" ] && [ "$1" = "run-019" ] && [ "$START_STATE" = "installed018" ]; then
+      run_refusal R09_019_without_012 '019: migration 012 must be applied first.' "$SNAP/migration_019_body.sql"
+      require_pass
+      STAGE10_BODIES=()
+      for n in 005 006 007 008 009 010 011 012; do STAGE10_BODIES+=("$SNAP/migration_${n}_body.sql"); done
+      run_refusal R10_019_twice '019: one or more Profit Report V2 objects already exist; refusing to re-apply.' \
+        "$SNAP/rollback_ddl_gate_019.sql" "${STAGE10_BODIES[@]}" "$SNAP/migration_019_body.sql" "$SNAP/migration_019_body.sql"
+      require_pass
+    fi
     if [ "$pattern" = "*" ] && [ "$PROFILE" != "3c" ]; then
       if [ "$PROFILE" = "3a" ]; then run_tamper; require_pass; fi
       B013="$SNAP/migration_013_body.sql"; B014="$SNAP/migration_014_body.sql"; B015="$SNAP/migration_015_body.sql"
