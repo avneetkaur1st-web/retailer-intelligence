@@ -1,14 +1,9 @@
-import {
-  Building2,
-  Loader2,
-  LogOut,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { Check, Loader2, LogOut, RefreshCw } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthCardLayout } from '../components/auth/AuthCardLayout.tsx'
-import { Badge } from '../components/ui/Badge.tsx'
+import { TextField } from '../components/auth/AuthFields.tsx'
+import { ShopSetupLayout } from '../components/auth/ShopSetupLayout.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { SelectInput } from '../components/ui/SelectInput.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
@@ -27,6 +22,53 @@ import {
   validateCreateBusinessInput,
 } from '../utils/businessValidation.ts'
 
+const SELECT_STYLE = {
+  layout: 'stacked',
+  className: 'h-[46px]! text-[16px]!',
+  containerClassName:
+    'min-w-0 gap-gutter-sm! [&_label]:text-label-md! [&_label]:text-on-surface!',
+} as const
+
+function SetupSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="min-w-0 border-0 p-0 m-0">
+      <legend className="mb-gutter-md font-headline text-headline-md">{title}</legend>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-gutter-lg gap-y-gutter-lg">
+        {children}
+      </div>
+    </fieldset>
+  )
+}
+
+interface SetupCheckboxProps {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  disabled: boolean
+}
+
+function SetupCheckbox({ label, checked, onChange, disabled }: SetupCheckboxProps) {
+  return (
+    <label className="flex items-center gap-gutter-sm font-body text-body-lg cursor-pointer">
+      <span className="relative inline-flex size-[26px] shrink-0">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          disabled={disabled}
+          className="peer size-full appearance-none rounded-[7px] border border-outline bg-surface-container-low checked:border-orange checked:bg-orange cursor-pointer disabled:opacity-50"
+        />
+        <Check
+          className="pointer-events-none absolute inset-0 m-auto w-5 h-5 hidden peer-checked:block"
+          strokeWidth={3}
+          aria-hidden="true"
+        />
+      </span>
+      <span>{label}</span>
+    </label>
+  )
+}
+
 export function BusinessSetupPage() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -38,17 +80,6 @@ export function BusinessSetupPage() {
     refreshBusiness,
     createBusiness,
   } = useBusiness()
-
-  const storeNameId = useId()
-  const legalNameId = useId()
-  const ownerNameId = useId()
-  const cityId = useId()
-  const stateId = useId()
-  const nicCodeId = useId()
-  const contactEmailId = useId()
-  const contactPhoneId = useId()
-  const udyamId = useId()
-  const fssaiId = useId()
 
   const [storeName, setStoreName] = useState(
     () => profile?.organizationName.trim() || '',
@@ -120,9 +151,8 @@ export function BusinessSetupPage() {
   if (isBusinessLoading) {
     return (
       <AuthCardLayout
-        eyebrow="RETAILER ONBOARDING"
-        title="Checking Business Profile"
-        description="Checking whether your store profile is already set up."
+        title="Checking your shop"
+        description="We are looking for a shop you already set up."
       >
         <div
           role="status"
@@ -134,7 +164,7 @@ export function BusinessSetupPage() {
             aria-hidden="true"
           />
           <span className="font-label text-label-lg">
-            Loading store profile...
+            Loading store profile…
           </span>
         </div>
       </AuthCardLayout>
@@ -144,9 +174,8 @@ export function BusinessSetupPage() {
   if (businessError) {
     return (
       <AuthCardLayout
-        eyebrow="BUSINESS CHECK FAILED"
-        title="Unable to Load Business Setup"
-        description="We could not check your existing business record."
+        title="We could not check your shop"
+        description="Your details are safe. Try again in a moment."
       >
         <StatusBanner tone="error" description={businessError} />
         <div className="flex flex-col sm:flex-row gap-gutter-sm">
@@ -155,7 +184,7 @@ export function BusinessSetupPage() {
             size="md"
             fullWidth
             isLoading={isRetrying}
-            loadingText="Retrying..."
+            loadingText="Retrying…"
             leftIcon={<RefreshCw className="w-4 h-4" />}
             onClick={() => {
               if (isRetrying) return
@@ -174,7 +203,7 @@ export function BusinessSetupPage() {
             size="md"
             fullWidth
             isLoading={isSigningOut}
-            loadingText="Signing out..."
+            loadingText="Signing out…"
             leftIcon={<LogOut className="w-4 h-4" />}
             onClick={() => {
               void handleSignOut()
@@ -242,124 +271,146 @@ export function BusinessSetupPage() {
     }
   }
 
-  const inputClasses =
-    'w-full h-10 rounded bg-surface-container-low border border-outline-variant px-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed'
+  const isFilled = (value: string) => value.trim().length > 0
+  const isShopDone = [legalName, storeName, ownerName].every(isFilled)
+  const isPlaceDone = isShopDone && isFilled(city) && isFilled(stateName)
+  const firstEmptyField = [
+    { label: 'Legal business name', value: legalName },
+    { label: 'Name on the dashboard', value: storeName },
+    { label: 'Owner', value: ownerName },
+    { label: 'City', value: city },
+    { label: 'State', value: stateName },
+  ].find((field) => !isFilled(field.value))
 
   return (
-    <AuthCardLayout
-      eyebrow="STAGE 1 • STORE ONBOARDING"
-      title="Set Up Your Retail Business"
-      description="Create your business profile once to unlock your Retailer Dashboard, inventory ledger, and workspace tools."
-      badge={<Badge variant="accent">Retailer Account</Badge>}
-      footer={
-        <div className="flex flex-wrap items-center justify-between gap-gutter-sm font-label text-label-sm text-on-surface-variant">
-          <span className="truncate">
+    <ShopSetupLayout
+      steps={[
+        { label: 'Your shop', isDone: isShopDone },
+        { label: 'Where it is', isDone: isPlaceDone },
+        { label: 'How big it is', isDone: isPlaceDone },
+      ]}
+      account={
+        <div className="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-sm font-body text-body-md text-apricot">
+          <span className="min-w-0 break-words">
             Signed in as {profile?.email ?? user?.email ?? 'retailer'}
           </span>
-          <Button
+          <button
             type="button"
-            variant="secondary"
-            size="sm"
-            leftIcon={<LogOut className="w-3.5 h-3.5" />}
-            isLoading={isSigningOut}
-            loadingText="Signing out..."
+            disabled={isSigningOut}
             onClick={() => {
               void handleSignOut()
             }}
+            className="py-2 -my-2 font-semibold text-cream underline underline-offset-4 rounded-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            Sign Out
-          </Button>
+            {isSigningOut ? 'Signing out…' : 'Sign out'}
+          </button>
         </div>
       }
     >
-      <StatusBanner
-        tone="privacy"
-        icon={<ShieldCheck className="w-4 h-4 text-electric-blue" />}
-        description="Your store details are private to your retailer account via Supabase RLS. Do not enter Aadhaar, PAN, full GSTIN, or bank details here."
-      />
-
-      {formError ? <StatusBanner tone="error" description={formError} /> : null}
-
       <form
         onSubmit={(e) => {
           void handleSubmit(e)
         }}
         noValidate
-        className="flex flex-col gap-gutter-md"
+        className="flex flex-col gap-10"
       >
-        <div className="flex flex-col gap-gutter-xs">
-          <label
-            htmlFor={storeNameId}
-            className="font-label text-label-sm text-on-surface"
-          >
-            Store Display Name
-          </label>
-          <input
-            id={storeNameId}
-            type="text"
-            required
-            maxLength={160}
-            value={storeName}
-            onChange={(e) => setStoreName(e.target.value)}
-            disabled={isSubmitting}
-            placeholder="e.g., Shree Ganesh Supermart"
-            className={inputClasses}
-          />
-        </div>
-
-        <div className="flex flex-col gap-gutter-xs">
-          <label
-            htmlFor={legalNameId}
-            className="font-label text-label-sm text-on-surface"
-          >
-            Legal Business Name
-          </label>
-          <input
-            id={legalNameId}
+        <SetupSection title="Your shop">
+          <TextField
+            label="Legal business name"
             type="text"
             required
             maxLength={200}
             value={legalName}
-            onChange={(e) => setLegalName(e.target.value)}
+            onValueChange={setLegalName}
             disabled={isSubmitting}
-            placeholder="e.g., Shree Ganesh Retail Enterprises"
-            className={inputClasses}
           />
-        </div>
-
-        <div className="flex flex-col gap-gutter-xs">
-          <label
-            htmlFor={ownerNameId}
-            className="font-label text-label-sm text-on-surface"
-          >
-            Owner / Primary Contact Name
-          </label>
-          <input
-            id={ownerNameId}
+          <TextField
+            label="Name on the dashboard"
+            type="text"
+            required
+            maxLength={160}
+            value={storeName}
+            onValueChange={setStoreName}
+            disabled={isSubmitting}
+          />
+          <TextField
+            label="Owner"
             type="text"
             required
             maxLength={160}
             value={ownerName}
-            onChange={(e) => setOwnerName(e.target.value)}
+            onValueChange={setOwnerName}
             disabled={isSubmitting}
-            placeholder="e.g., Rajesh Kulkarni"
-            className={inputClasses}
           />
-        </div>
-
-        <SelectInput
-          label="Business Category"
-          layout="stacked"
-          options={BUSINESS_CATEGORY_OPTIONS}
-          value={businessCategory}
-          onChange={setBusinessCategory}
-          disabled={isSubmitting}
-        />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <TextField
+            label="Phone (optional)"
+            type="tel"
+            maxLength={24}
+            value={contactPhone}
+            onValueChange={setContactPhone}
+            disabled={isSubmitting}
+          />
+          <TextField
+            label="Email (optional)"
+            type="email"
+            maxLength={254}
+            value={contactEmail}
+            onValueChange={setContactEmail}
+            disabled={isSubmitting}
+          />
           <SelectInput
-            label="Enterprise Stage"
-            layout="stacked"
+            label="Kind of shop"
+            {...SELECT_STYLE}
+            options={BUSINESS_CATEGORY_OPTIONS}
+            value={businessCategory}
+            onChange={setBusinessCategory}
+            disabled={isSubmitting}
+          />
+        </SetupSection>
+
+        <SetupSection title="Where it is">
+          <TextField
+            label="City"
+            type="text"
+            required
+            maxLength={100}
+            value={city}
+            onValueChange={setCity}
+            disabled={isSubmitting}
+          />
+          <TextField
+            label="State"
+            type="text"
+            required
+            maxLength={100}
+            value={stateName}
+            onValueChange={setStateName}
+            disabled={isSubmitting}
+          />
+          <TextField
+            label="Retail code, NIC (optional)"
+            type="text"
+            inputMode="numeric"
+            maxLength={5}
+            value={nicCode}
+            onValueChange={setNicCode}
+            disabled={isSubmitting}
+            placeholder="e.g., 47"
+          />
+        </SetupSection>
+
+        <SetupSection title="How big it is">
+          <SelectInput
+            label="Yearly sales"
+            {...SELECT_STYLE}
+            options={ANNUAL_TURNOVER_BAND_OPTIONS}
+            value={annualTurnoverBand}
+            onChange={setAnnualTurnoverBand}
+            disabled={isSubmitting}
+          />
+          <SelectInput
+            label="Stage"
+            {...SELECT_STYLE}
             options={ENTERPRISE_STAGE_OPTIONS}
             value={enterpriseStage}
             onChange={setEnterpriseStage}
@@ -367,171 +418,52 @@ export function BusinessSetupPage() {
           />
           <SelectInput
             label="Business model"
-            layout="stacked"
-            options={[{ value: 'trading', label: 'Trading / retail' }, { value: 'manufacturing', label: 'Manufacturing (including resale)' }]}
+            {...SELECT_STYLE}
+            options={[
+              { value: 'trading', label: 'Trading / retail' },
+              { value: 'manufacturing', label: 'Manufacturing (including resale)' },
+            ]}
             value={businessModel}
             onChange={(value) => setBusinessModel(value as 'trading' | 'manufacturing')}
             disabled={isSubmitting}
           />
-          <SelectInput
-            label="Annual Turnover Band"
-            layout="stacked"
-            options={ANNUAL_TURNOVER_BAND_OPTIONS}
-            value={annualTurnoverBand}
-            onChange={setAnnualTurnoverBand}
+        </SetupSection>
+
+        <div className="-mt-gutter-md flex flex-wrap gap-x-gutter-xl gap-y-gutter-md">
+          <SetupCheckbox
+            label="Udyam registration done"
+            checked={udyamRegistered}
+            onChange={setUdyamRegistered}
+            disabled={isSubmitting}
+          />
+          <SetupCheckbox
+            label="FSSAI food licence applies"
+            checked={fssaiApplicable}
+            onChange={setFssaiApplicable}
             disabled={isSubmitting}
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-          <div className="flex flex-col gap-gutter-xs">
-            <label
-              htmlFor={cityId}
-              className="font-label text-label-sm text-on-surface"
-            >
-              City
-            </label>
-            <input
-              id={cityId}
-              type="text"
-              required
-              maxLength={100}
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              disabled={isSubmitting}
-              placeholder="e.g., Pune"
-              className={inputClasses}
-            />
-          </div>
+        {formError ? <StatusBanner tone="error" description={formError} /> : null}
 
-          <div className="flex flex-col gap-gutter-xs">
-            <label
-              htmlFor={stateId}
-              className="font-label text-label-sm text-on-surface"
-            >
-              State
-            </label>
-            <input
-              id={stateId}
-              type="text"
-              required
-              maxLength={100}
-              value={stateName}
-              onChange={(e) => setStateName(e.target.value)}
-              disabled={isSubmitting}
-              placeholder="e.g., Maharashtra"
-              className={inputClasses}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-          <div className="flex flex-col gap-gutter-xs">
-            <label
-              htmlFor={nicCodeId}
-              className="font-label text-label-sm text-on-surface"
-            >
-              NIC Code (optional)
-            </label>
-            <input
-              id={nicCodeId}
-              type="text"
-              inputMode="numeric"
-              maxLength={5}
-              value={nicCode}
-              onChange={(e) => setNicCode(e.target.value)}
-              disabled={isSubmitting}
-              placeholder="e.g., 47"
-              className={inputClasses}
-            />
-          </div>
-
-          <div className="flex flex-col gap-gutter-xs">
-            <label
-              htmlFor={contactPhoneId}
-              className="font-label text-label-sm text-on-surface"
-            >
-              Business Phone (optional)
-            </label>
-            <input
-              id={contactPhoneId}
-              type="tel"
-              maxLength={24}
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              disabled={isSubmitting}
-              placeholder="e.g., +91 98XXXXXXXX"
-              className={inputClasses}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-gutter-xs">
-          <label
-            htmlFor={contactEmailId}
-            className="font-label text-label-sm text-on-surface"
+        <div className="flex flex-wrap items-center gap-x-gutter-lg gap-y-gutter-md">
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            className="min-h-14! px-gutter-xl! text-[17px]!"
+            isLoading={isSubmitting}
+            loadingText="Saving your shop…"
           >
-            Business Contact Email (optional)
-          </label>
-          <input
-            id={contactEmailId}
-            type="email"
-            maxLength={254}
-            value={contactEmail}
-            onChange={(e) => setContactEmail(e.target.value)}
-            disabled={isSubmitting}
-            placeholder="store@example.com"
-            className={inputClasses}
-          />
+            Open my shop
+          </Button>
+          {firstEmptyField ? (
+            <p className="font-body text-body-lg text-on-surface-variant">
+              {firstEmptyField.label} is still empty.
+            </p>
+          ) : null}
         </div>
-
-        <div className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
-          <span className="font-label text-label-sm text-on-surface">
-            Registrations (optional, for scheme guidance)
-          </span>
-          <label
-            htmlFor={udyamId}
-            className="flex items-center gap-gutter-sm font-body text-body-md text-on-surface-variant cursor-pointer"
-          >
-            <input
-              id={udyamId}
-              type="checkbox"
-              checked={udyamRegistered}
-              onChange={(e) => setUdyamRegistered(e.target.checked)}
-              disabled={isSubmitting}
-              className="h-4 w-4 rounded border-outline-variant bg-surface text-accent focus:ring-accent"
-            />
-            <span>Udyam MSME Registration completed</span>
-          </label>
-
-          <label
-            htmlFor={fssaiId}
-            className="flex items-center gap-gutter-sm font-body text-body-md text-on-surface-variant cursor-pointer"
-          >
-            <input
-              id={fssaiId}
-              type="checkbox"
-              checked={fssaiApplicable}
-              onChange={(e) => setFssaiApplicable(e.target.checked)}
-              disabled={isSubmitting}
-              className="h-4 w-4 rounded border-outline-variant bg-surface text-accent focus:ring-accent"
-            />
-            <span>FSSAI food license applicable</span>
-          </label>
-        </div>
-
-        <Button
-          type="submit"
-          variant="primary"
-          size="md"
-          fullWidth
-          isLoading={isSubmitting}
-          loadingText="Creating business profile..."
-          leftIcon={<Building2 className="w-4 h-4" />}
-        >
-          Save Store & Open Dashboard
-        </Button>
       </form>
-    </AuthCardLayout>
+    </ShopSetupLayout>
   )
 }

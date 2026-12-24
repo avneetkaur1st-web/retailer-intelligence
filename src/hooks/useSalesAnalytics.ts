@@ -8,7 +8,7 @@
 // after the business or period changed are discarded.
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { SalesRangeIncompleteReason } from '../types/sales.ts'
+import type { SaleRecord, SalesRangeIncompleteReason } from '../types/sales.ts'
 import {
   ANALYTICS_MESSAGES,
   checkRange,
@@ -42,6 +42,8 @@ export interface SalesAnalyticsSnapshot {
   readonly rangeProblems: readonly RangeProblem[]
   /** Present only for 'loaded' and 'empty'. */
   readonly summary: SalesAnalyticsSummary | null
+  /** The sales behind `summary`, for charts. Empty unless the read was complete. */
+  readonly rows: readonly SaleRecord[]
   /** When the complete read finished (ISO); null otherwise. */
   readonly asOf: string | null
   readonly incompleteReason: SalesRangeIncompleteReason | null
@@ -110,6 +112,7 @@ export function createSalesAnalyticsController(
       range,
       rangeProblems,
       summary: null,
+      rows: [],
       asOf: null,
       incompleteReason: null,
       loadedCount: 0,
@@ -153,6 +156,7 @@ export function createSalesAnalyticsController(
         emit({
           ...base(result.summary.saleCount === 0 ? 'empty' : 'loaded', null),
           summary: result.summary,
+          rows: result.rows,
           asOf: result.asOf,
         })
         return

@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import type { BusinessModel } from '../types/business.ts'
 import type {
   ColumnMapping,
   ExistingSkuPolicy,
@@ -44,6 +45,12 @@ export const OPTIONAL_IMPORT_FIELDS: readonly {
   { field: 'reorderThreshold', label: 'Reorder Threshold' },
   { field: 'unsoldDays', label: 'Days Unsold' },
 ]
+
+/** Trading shops have one kind of product, so they are not asked for it. */
+export const optionalImportFields = (businessModel: BusinessModel | undefined) =>
+  businessModel === 'manufacturing'
+    ? OPTIONAL_IMPORT_FIELDS
+    : OPTIONAL_IMPORT_FIELDS.filter(({ field }) => field !== 'productClassification')
 
 const FIELD_HEADER_ALIASES: Record<ImportTargetField, readonly string[]> = {
   sku: ['sku', 'skucode', 'itemcode', 'productcode', 'code'],
@@ -171,6 +178,18 @@ export function suggestColumnMapping(headers: readonly string[]): ColumnMapping 
   assignMatches((header, alias) => header.includes(alias))
 
   return mapping
+}
+
+/**
+ * The suggested columns for this kind of shop. In a trading shop every product
+ * is an ordinary one, so a column such as "Product Type" is not used.
+ */
+export function suggestColumnMappingFor(
+  headers: readonly string[],
+  businessModel: BusinessModel | undefined,
+): ColumnMapping {
+  const mapping = suggestColumnMapping(headers)
+  return businessModel === 'manufacturing' ? mapping : { ...mapping, productClassification: '' }
 }
 
 function parseNumericCell(raw: string): number | null {

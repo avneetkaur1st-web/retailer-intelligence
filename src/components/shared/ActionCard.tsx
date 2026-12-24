@@ -70,14 +70,8 @@ export function ActionCard({
           <div className="flex items-start gap-gutter-md min-w-0 flex-1">
             {avatar ? <div className="shrink-0">{avatar}</div> : null}
             <div className="min-w-0 flex-1">
-              {eyebrow ? (
-                <span className="font-mono text-mono-md text-accent block">
-                  {eyebrow}
-                </span>
-              ) : null}
-
               {onInspect ? (
-                <h3 className={eyebrow ? 'mt-gutter-xs' : undefined}>
+                <h3>
                   <button
                     type="button"
                     onClick={onInspect}
@@ -88,11 +82,7 @@ export function ActionCard({
                   </button>
                 </h3>
               ) : (
-                <h3
-                  className={`font-title text-title-lg text-on-surface ${
-                    eyebrow ? 'mt-gutter-xs' : ''
-                  }`.trim()}
-                >
+                <h3 className="font-title text-title-lg text-on-surface">
                   {title}
                 </h3>
               )}
@@ -101,6 +91,12 @@ export function ActionCard({
                 <p className="font-body text-body-md text-on-surface-variant mt-gutter-xs">
                   {subtitle}
                 </p>
+              ) : null}
+
+              {eyebrow ? (
+                <span className="font-label text-label-sm text-on-surface-variant block mt-gutter-xs">
+                  {eyebrow}
+                </span>
               ) : null}
             </div>
           </div>
@@ -125,7 +121,7 @@ export function ActionCard({
 
         {metrics && metrics.length > 0 ? (
           <div
-            className={`grid ${metricsGridCols} gap-gutter-sm rounded bg-surface-container-low border border-outline-variant p-gutter-md`}
+            className={`grid ${metricsGridCols} gap-gutter-md border-t border-outline-variant pt-gutter-md`}
           >
             {metrics.map((metric) => (
               <div key={metric.label}>
@@ -151,7 +147,7 @@ export function ActionCard({
         <footer className="pt-gutter-sm border-t border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="min-w-0">{footerLeft}</div>
           {footerActions ? (
-            <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
+            <div className="flex flex-wrap items-center gap-gutter-sm max-w-full">
               {footerActions}
             </div>
           ) : null}

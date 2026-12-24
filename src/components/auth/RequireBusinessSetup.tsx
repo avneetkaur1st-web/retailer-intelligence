@@ -32,7 +32,7 @@ export function RequireBusinessSetup({ children }: RequireBusinessSetupProps) {
   if (isBusinessLoading) {
     return (
       <AuthCardLayout
-        eyebrow="STORE WORKSPACE"
+        eyebrow="Store workspace"
         title="Checking Business Setup"
         description="Verifying your active store profile before opening your retailer workspace."
       >
@@ -46,7 +46,7 @@ export function RequireBusinessSetup({ children }: RequireBusinessSetupProps) {
             aria-hidden="true"
           />
           <span className="font-label text-label-lg">
-            Loading store profile...
+            Loading store profile…
           </span>
         </div>
       </AuthCardLayout>
@@ -56,7 +56,7 @@ export function RequireBusinessSetup({ children }: RequireBusinessSetupProps) {
   if (businessError) {
     return (
       <AuthCardLayout
-        eyebrow="BUSINESS CHECK FAILED"
+        eyebrow="Business check failed"
         title="Unable to Verify Store Setup"
         description="We could not verify your retailer business record in Supabase."
       >
@@ -67,7 +67,7 @@ export function RequireBusinessSetup({ children }: RequireBusinessSetupProps) {
             size="md"
             fullWidth
             isLoading={isRetrying}
-            loadingText="Retrying..."
+            loadingText="Retrying…"
             leftIcon={<RefreshCw className="w-4 h-4" />}
             onClick={() => {
               if (isRetrying) return
@@ -86,7 +86,7 @@ export function RequireBusinessSetup({ children }: RequireBusinessSetupProps) {
             size="md"
             fullWidth
             isLoading={isSigningOut}
-            loadingText="Signing out..."
+            loadingText="Signing out…"
             leftIcon={<LogOut className="w-4 h-4" />}
             onClick={() => {
               if (isSigningOut) return

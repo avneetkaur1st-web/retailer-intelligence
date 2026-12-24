@@ -1,22 +1,7 @@
-import {
-  Bot,
-  CalendarClock,
-  ChartNoAxesColumn,
-  ClipboardCheck,
-  Factory,
-  HandCoins,
-  Handshake,
-  Landmark,
-  LayoutDashboard,
-  Package,
-  ReceiptText,
-  ShieldCheck,
-  ShoppingCart,
-  Users,
-  Wallet,
-} from 'lucide-react'
 import { getFiscalLabel } from '../utils/dateLabels.ts'
+import type { BusinessModel } from '../types/business.ts'
 import type {
+  AppNavEntry,
   AppNavItem,
   AppShellConfig,
   MarketingAnchorItem,
@@ -25,8 +10,8 @@ import type {
 
 export const MARKETING_ANCHOR_LINKS: readonly MarketingAnchorItem[] = [
   { label: 'Platform', hash: '#features', to: '/#features' },
-  { label: 'AI Co-Pilot', hash: '#copilot', to: '/#copilot' },
-  { label: 'Investor Marketplace', hash: '#marketplace', to: '/#marketplace' },
+  { label: 'AI assistant', hash: '#copilot', to: '/#copilot' },
+  { label: 'Investors', hash: '#marketplace', to: '/#marketplace' },
 ]
 
 export const MARKETING_FOOTER_LINKS: readonly MarketingFooterLink[] = [
@@ -37,83 +22,67 @@ export const MARKETING_FOOTER_LINKS: readonly MarketingFooterLink[] = [
   { label: 'Blind Pitch Marketplace', to: '/marketplace' },
 ]
 
-export const RETAILER_NAV_ITEMS: readonly AppNavItem[] = [
+export const RETAILER_NAV_ITEMS: readonly AppNavEntry[] = [
   {
     label: 'Retailer Dashboard',
     to: '/dashboard',
-    icon: LayoutDashboard,
     end: true,
   },
   {
     label: 'POS Checkout',
     to: '/pos',
-    icon: ShoppingCart,
     end: true,
   },
   {
     label: 'Sales History',
     to: '/sales',
-    icon: ReceiptText,
     end: true,
   },
   {
     label: 'AI Co-Pilot',
     to: '/copilot',
-    icon: Bot,
     end: true,
   },
   {
     label: 'Inventory Management',
     to: '/inventory',
-    icon: Package,
     end: true,
   },
   {
     label: 'Production',
     to: '/production',
-    icon: Factory,
     end: true,
   },
   {
     label: 'Staff',
-    to: '/staff',
-    icon: Users,
+    basePath: '/staff',
+    children: [
+      { label: 'People', to: '/staff', end: true },
+      { label: 'Attendance', to: '/staff/attendance', end: true },
+      { label: 'Payroll', to: '/staff/payroll', end: true },
+      { label: 'Expenses', to: '/staff/expenses', end: true },
+      { label: 'Staff Reports', to: '/staff/reports', end: true },
+    ],
+  },
+  {
+    label: 'Operating Expenses',
+    to: '/operating-expenses',
     end: true,
   },
   {
-    label: 'Attendance',
-    to: '/staff/attendance',
-    icon: CalendarClock,
+    label: 'Market Intelligence',
+    to: '/market/competitors',
     end: true,
-  },
-  {
-    label: 'Payroll',
-    to: '/staff/payroll',
-    icon: Wallet,
-    end: true,
-  },
-  {
-    label: 'Staff Expenses',
-    to: '/staff/expenses',
-    icon: HandCoins,
-    end: true,
-  },
-  {
-    label: 'Staff Reports',
-    to: '/staff/reports',
-    icon: ChartNoAxesColumn,
-    end: true,
+    sectionBasePath: '/market',
   },
   {
     label: 'Government Schemes',
     to: '/schemes',
-    icon: Landmark,
     end: true,
   },
   {
     label: 'Investor Approvals',
     to: '/approvals',
-    icon: ShieldCheck,
     end: true,
   },
 ]
@@ -122,13 +91,11 @@ export const INVESTOR_NAV_ITEMS: readonly AppNavItem[] = [
   {
     label: 'Deal Discovery',
     to: '/marketplace',
-    icon: Handshake,
     end: true,
   },
   {
     label: 'My Submitted Interests',
     to: '/marketplace/interests',
-    icon: ClipboardCheck,
     end: true,
   },
 ]
@@ -152,6 +119,15 @@ export const RETAILER_SHELL_CONFIG: AppShellConfig = {
     fullName: 'Rajesh Kulkarni',
   },
 }
+
+const TRADING_SHELL_CONFIG: AppShellConfig = {
+  ...RETAILER_SHELL_CONFIG,
+  navItems: RETAILER_NAV_ITEMS.filter((entry) => !('to' in entry) || entry.to !== '/production'),
+}
+
+/** Production is in the menu only when the shop has turned manufacturing on. */
+export const retailerShellConfig = (businessModel: BusinessModel | undefined): AppShellConfig =>
+  businessModel === 'manufacturing' ? RETAILER_SHELL_CONFIG : TRADING_SHELL_CONFIG
 
 /** Fictional demo investor profile for the Investor frontend demo shell. */
 export const INVESTOR_SHELL_CONFIG: AppShellConfig = {

@@ -1,20 +1,19 @@
-import { Factory, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CorrectProductionDialog, ProductionDetailsDialog, ReverseProductionDialog } from '../components/production/ProductionDetailDialogs.tsx'
 import { RecipeDialog } from '../components/production/RecipeDialog.tsx'
 import { RecordProductionDialog } from '../components/production/RecordProductionDialog.tsx'
-import { DataTable, type DataTableColumn } from '../components/shared/DataTable.tsx'
-import { EmptyPanel, StaffPageFrame } from '../components/staff/StaffPageParts.tsx'
+import { TextTabs } from '../components/shared/TextTabs.tsx'
+import { LoadedContent } from '../components/staff/StaffPageParts.tsx'
 import { Badge } from '../components/ui/Badge.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { getButtonClasses } from '../components/ui/buttonStyles.ts'
-import { SegmentedToggle } from '../components/ui/SegmentedToggle.tsx'
+import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { useBusiness } from '../hooks/useBusiness.ts'
 import { useProductionOverview } from '../hooks/useProduction.ts'
 import { supabase } from '../lib/supabase.ts'
 import type { StaffClient } from '../services/staffService.ts'
-import type { ProductionRun, Recipe } from '../types/production.ts'
+import type { Recipe } from '../types/production.ts'
 import { formatPaiseInr } from '../utils/money.ts'
 import { currentRecipes, formatQuantity, productionCosts, productionStatus } from '../utils/production.ts'
 import { formatIndiaTime } from '../utils/reportReference.ts'
@@ -30,6 +29,9 @@ const VIEWS = [
   { value: 'history', label: 'History' },
 ] as const
 
+const EMPTY_CLASSES = 'rounded-xl bg-surface-container p-gutter-lg font-body text-body-md text-on-surface-variant'
+const RUN_COLUMNS = 'md:grid-cols-[minmax(0,1fr)_7rem_8rem_8rem_4rem] gap-x-gutter-md'
+
 export function ProductionPage() {
   const { business } = useBusiness()
   if (!business) return null
@@ -39,10 +41,20 @@ export function ProductionPage() {
 
 function ManufacturingOff() {
   return (
-    <EmptyPanel icon={<Factory className="w-8 h-8" />} title="Production is for manufacturing shops">
-      <p>This shop is set up for trading. To make products from raw materials, choose “Enable manufacturing” at the bottom of the Inventory page.</p>
-      <Link to="/inventory" className={getButtonClasses({ variant: 'secondary', size: 'sm' })}>Go to Inventory</Link>
-    </EmptyPanel>
+    <section className="rounded-xl bg-surface-container p-gutter-lg sm:p-gutter-xl flex flex-col items-start gap-gutter-md">
+      <div className="max-w-xl flex flex-col gap-gutter-sm font-body text-body-md text-on-surface-variant">
+        <h2 className="font-headline text-headline-lg-mobile text-on-surface">Manufacturing is optional</h2>
+        <p>
+          Your shop is set up for buying and selling, so you do not need this page. Inventory, purchases, POS, sales and
+          reports all work without it.
+        </p>
+        <p>
+          If you start making products from raw materials, the owner can turn it on later with “Enable manufacturing
+          (optional)” at the bottom of the Inventory page.
+        </p>
+      </div>
+      <Link to="/inventory" className={getButtonClasses({ variant: 'secondary' })}>Go to Inventory</Link>
+    </section>
   )
 }
 
@@ -81,93 +93,106 @@ function ProductionContent({ client, businessId, storeName }: { client: StaffCli
     },
   }
 
-  const text = (value: string) => <span className="font-body text-body-md text-on-surface">{value}</span>
-  const amount = (value: string) => <span className="font-mono tabular-nums text-body-md text-on-surface whitespace-nowrap">{value}</span>
-  const recipeColumns: readonly DataTableColumn<Recipe>[] = [
-    { key: 'product', header: 'Finished good', renderCell: (r) => text(nameOf(r.productId)) },
-    { key: 'version', header: 'Version', renderCell: (r) => amount(String(r.version)) },
-    { key: 'output', header: 'Makes', align: 'right', renderCell: (r) => amount(`${formatQuantity(r.outputMilli)} ${r.unit}`) },
-    {
-      key: 'materials',
-      header: 'Materials',
-      renderCell: (r) => (
-        <span className="block max-w-96 font-body text-body-sm text-on-surface-variant">
-          {r.materials.map((m) => `${nameOf(m.productId)} ${formatQuantity(m.enteredMilli)} ${m.enteredUnit}`).join(', ')}
-        </span>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Actions',
-      align: 'right',
-      renderCell: (r) =>
-        isActiveGood(r.productId) ? (
-          <div className="flex flex-wrap justify-end gap-gutter-sm">
-            <Button variant="secondary" size="sm" aria-label={`Change recipe for ${nameOf(r.productId)}`} onClick={() => open({ kind: 'recipe', recipe: r })}>Change</Button>
-            <Button size="sm" aria-label={`Record production of ${nameOf(r.productId)}`} onClick={() => open({ kind: 'record', productId: r.productId })}>Record</Button>
-          </div>
-        ) : (
-          <Badge variant="neutral">Product not active</Badge>
-        ),
-    },
-  ]
-  const runColumns: readonly DataTableColumn<ProductionRun>[] = [
-    { key: 'date', header: 'Date', renderCell: (r) => <span className="font-body text-body-sm text-on-surface whitespace-nowrap">{formatIndiaTime(r.createdAt)}</span> },
-    { key: 'product', header: 'Product', renderCell: (r) => text(nameOf(r.productId)) },
-    { key: 'quantity', header: 'Quantity', align: 'right', renderCell: (r) => amount(`${formatQuantity(r.quantityMilli)} ${r.unit}`) },
-    { key: 'cost', header: 'Total cost', align: 'right', renderCell: (r) => amount(formatPaiseInr(productionCosts(r).totalPaise, { fixedDecimals: true })) },
-    {
-      key: 'status',
-      header: 'Status',
-      renderCell: (r) => {
-        const { label, tone } = productionStatus(r)
-        return <Badge variant={tone}>{label}</Badge>
-      },
-    },
-    {
-      key: 'actions',
-      header: 'Details',
-      align: 'right',
-      renderCell: (r) => (
-        <Button variant="secondary" size="sm" aria-label={`View production of ${nameOf(r.productId)}, ${formatIndiaTime(r.createdAt)}`} onClick={() => open({ kind: 'details', runId: r.id })}>View</Button>
-      ),
-    },
-  ]
-
   return (
-    <>
-      <StaffPageFrame
-        title={`${storeName} production`}
-        message={message}
-        noun="production"
-        hasLoaded={overview !== null}
-        {...loading}
-        toolbar={<SegmentedToggle ariaLabel="Production view" options={VIEWS} value={view} onChange={setView} className="self-start" />}
-        actions={
-          <>
-            <Button variant="secondary" size="sm" leftIcon={<Plus className="w-4 h-4" />} disabled={withoutRecipe.length === 0} onClick={() => open({ kind: 'recipe', recipe: null })}>Add Recipe</Button>
-            <Button size="sm" leftIcon={<Factory className="w-4 h-4" />} disabled={usable.length === 0} onClick={() => open({ kind: 'record', productId: '' })}>Record Production</Button>
-          </>
-        }
-      >
+    <div className="min-w-0 flex flex-col gap-gutter-md sm:gap-gutter-lg">
+      <div className="flex flex-wrap items-end justify-between gap-gutter-md">
+        <div className="min-w-0">
+          <h2 className="sr-only">{storeName} production</h2>
+          {overview ? (
+            <p className="pb-gutter-sm font-body text-body-md text-on-surface-variant tabular-nums">
+              <span className="font-label text-label-lg text-on-surface">{recipes.length} {recipes.length === 1 ? 'recipe' : 'recipes'}</span>
+              , {runs.length} {runs.length === 1 ? 'production' : 'productions'} recorded
+            </p>
+          ) : null}
+          <TextTabs ariaLabel="Production view" options={VIEWS} value={view} onChange={setView} />
+        </div>
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <Button variant="secondary" className="px-gutter-md!" disabled={loading.isLoading} onClick={loading.reload}>{loading.isLoading ? 'Refreshing…' : 'Refresh'}</Button>
+          <Button variant="secondary" className="px-gutter-md!" disabled={withoutRecipe.length === 0} onClick={() => open({ kind: 'recipe', recipe: null })}>Add recipe</Button>
+          <Button className="px-gutter-md!" disabled={usable.length === 0} onClick={() => open({ kind: 'record', productId: '' })}>Record production</Button>
+        </div>
+      </div>
+      {message ? <StatusBanner tone="success" description={message} announce /> : null}
+
+      <LoadedContent noun="production" hasLoaded={overview !== null} {...loading}>
         {view === 'recipes' ? (
-          <DataTable
-            caption="Current recipes" columns={recipeColumns} rows={recipes} getRowKey={(r) => r.id}
-            emptyState={
-              <p className="font-body text-body-md text-on-surface-variant text-center">
-                {withoutRecipe.length === 0
-                  ? 'Add a finished good and its raw materials on the Inventory page first.'
-                  : 'No recipes yet. Add one to say which materials a finished good needs.'}
-              </p>
-            }
-          />
+          recipes.length === 0 ? (
+            <p className={EMPTY_CLASSES}>
+              {withoutRecipe.length === 0
+                ? 'Add a finished good and its raw materials on the Inventory page first.'
+                : 'No recipes yet. Add one to say which materials a finished good needs.'}
+            </p>
+          ) : (
+            <ul aria-label="Current recipes" className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md">
+              {recipes.map((r) => (
+                <li key={r.id} className="min-w-0 rounded-xl bg-surface-container overflow-hidden grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                  <div className="min-w-0 bg-apricot text-chocolate p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-md">
+                    <div>
+                      <h3 className="font-title text-title-lg font-extrabold break-words">{nameOf(r.productId)}</h3>
+                      <p className="font-body text-body-sm">Version {r.version}</p>
+                    </div>
+                    <p className="font-label text-label-lg break-words">
+                      Makes
+                      <span className="block font-headline text-headline-lg-mobile tabular-nums">{formatQuantity(r.outputMilli)} {r.unit}</span>
+                    </p>
+                  </div>
+                  <div className="min-w-0 p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-md">
+                    <div>
+                      <h4 className="pb-gutter-xs border-b border-outline-variant font-body text-body-sm text-on-surface-variant">Needs</h4>
+                      <ul className="divide-y divide-outline-variant">
+                        {r.materials.map((m) => (
+                          <li key={m.productId} className="py-gutter-sm flex items-start justify-between gap-gutter-md font-body text-body-md text-on-surface">
+                            <span className="min-w-0 break-words">{nameOf(m.productId)}</span>
+                            <span className="shrink-0 font-label text-label-lg tabular-nums">{formatQuantity(m.enteredMilli)} {m.enteredUnit}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    {isActiveGood(r.productId) ? (
+                      <div className="flex flex-wrap gap-gutter-sm">
+                        <Button variant="dark" size="sm" aria-label={`Record production of ${nameOf(r.productId)}`} onClick={() => open({ kind: 'record', productId: r.productId })}>Record</Button>
+                        <Button variant="secondary" size="sm" aria-label={`Change recipe for ${nameOf(r.productId)}`} onClick={() => open({ kind: 'recipe', recipe: r })}>Change recipe</Button>
+                      </div>
+                    ) : (
+                      <Badge variant="neutral">Product not active</Badge>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : runs.length === 0 ? (
+          <p className={EMPTY_CLASSES}>No production has been recorded yet.</p>
         ) : (
-          <DataTable
-            caption="Production history" columns={runColumns} rows={runs} getRowKey={(r) => r.id}
-            emptyState={<p className="font-body text-body-md text-on-surface-variant text-center">No production has been recorded yet.</p>}
-          />
+          <section aria-label="Production history" className="rounded-xl bg-surface-container px-gutter-md sm:px-gutter-lg">
+            <div aria-hidden="true" className={`hidden md:grid ${RUN_COLUMNS} py-gutter-sm border-b border-outline-variant font-body text-body-sm text-on-surface-variant`}>
+              <span>Product</span>
+              <span className="text-right">Made</span>
+              <span className="text-right">Total cost</span>
+              <span>Status</span>
+            </div>
+            <ul className="divide-y divide-outline-variant">
+              {runs.map((r) => {
+                const status = productionStatus(r)
+                return (
+                  <li key={r.id} className={`py-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-gutter-sm ${RUN_COLUMNS}`}>
+                    <div className="min-w-0">
+                      <p className="font-title text-title-sm text-on-surface break-words">{nameOf(r.productId)}</p>
+                      <p className="font-body text-body-sm text-on-surface-variant">{formatIndiaTime(r.createdAt)}</p>
+                    </div>
+                    <p className="text-right font-title text-title-md font-extrabold text-on-surface tabular-nums">{formatQuantity(r.quantityMilli)} {r.unit}</p>
+                    <p className="md:text-right font-body text-body-md text-on-surface tabular-nums">
+                      <span className="md:sr-only">Cost </span>{formatPaiseInr(productionCosts(r).totalPaise, { fixedDecimals: true })}
+                    </p>
+                    <div className="justify-self-end md:justify-self-start"><Badge variant={status.tone}>{status.label}</Badge></div>
+                    <Button variant="secondary" size="sm" className="justify-self-start md:justify-self-end" aria-label={`View production of ${nameOf(r.productId)}, ${formatIndiaTime(r.createdAt)}`} onClick={() => open({ kind: 'details', runId: r.id })}>View</Button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
         )}
-      </StaffPageFrame>
+      </LoadedContent>
 
       {dialog?.kind === 'recipe' ? <RecipeDialog {...formProps} products={products} recipe={dialog.recipe} finishedGoods={withoutRecipe} /> : null}
       {dialog?.kind === 'record' ? <RecordProductionDialog {...formProps} products={products} recipes={usable} initialProductId={dialog.productId} /> : null}
@@ -179,6 +204,6 @@ function ProductionContent({ client, businessId, storeName }: { client: StaffCli
       ) : null}
       {selected && dialog?.kind === 'correct' ? <CorrectProductionDialog {...formProps} businessId={businessId} run={selected} nameOf={nameOf} /> : null}
       {selected && dialog?.kind === 'reverse' ? <ReverseProductionDialog {...formProps} run={selected} nameOf={nameOf} /> : null}
-    </>
+    </div>
   )
 }

@@ -30,7 +30,7 @@ export function GuestOnlyRoute({ children }: GuestOnlyRouteProps) {
   if (isConfigured && isLoading) {
     return (
       <AuthCardLayout
-        eyebrow="SESSION CHECK"
+        eyebrow="Session check"
         title="Checking Authentication"
         description="Please wait while we check your current session."
       >
@@ -44,7 +44,7 @@ export function GuestOnlyRoute({ children }: GuestOnlyRouteProps) {
             aria-hidden="true"
           />
           <span className="font-label text-label-lg">
-            Verifying active session...
+            Verifying active session…
           </span>
         </div>
       </AuthCardLayout>
@@ -60,7 +60,7 @@ export function GuestOnlyRoute({ children }: GuestOnlyRouteProps) {
     if (!profile || !role) {
       return (
         <AuthCardLayout
-          eyebrow="PROFILE ERROR"
+          eyebrow="Profile error"
           title="Unable to Load Account Role"
           description="Your session is active, but your profile role could not be retrieved from the database."
         >

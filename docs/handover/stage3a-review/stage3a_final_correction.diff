@@ -1,0 +1,3210 @@
+diff -ruN a/src/services/reorderService.ts b/src/services/reorderService.ts
+--- a/src/services/reorderService.ts	2026-12-21 18:03:02
++++ b/src/services/reorderService.ts	2026-12-21 18:13:10
+@@ -142,17 +142,12 @@
+   }
+ 
+   try {
+-    // Send strictly columns permitted by GRANT INSERT on public.reorder_queue_items.
+-    const { data, error } = await client
+-      .from('reorder_queue_items')
+-      .insert({
+-        business_id: params.businessId,
+-        product_id: params.productId,
+-        suggested_quantity: params.suggestedQuantity,
+-        note: params.note,
+-      })
+-      .select(REORDER_SELECT_COLUMNS)
+-      .single()
++    const { data, error } = await client.rpc('queue_reorder_item', {
++      p_business_id: params.businessId,
++      p_product_id: params.productId,
++      p_suggested_quantity: params.suggestedQuantity,
++      p_note: params.note,
++    })
+ 
+     if (error) {
+       return {
+@@ -162,6 +157,10 @@
+       }
+     }
+ 
++    if (!data) {
++      return { item: null, error: mapReorderSupabaseError(null) }
++    }
++
+     return {
+       item: mapReorderRow(data as ReorderQueueRow),
+       error: null,
+@@ -188,18 +187,14 @@
+   }
+ 
+   try {
+-    // Send strictly updatable columns; enforce optimistic status precondition.
+-    const { data, error } = await client
+-      .from('reorder_queue_items')
+-      .update({
+-        suggested_quantity: params.suggestedQuantity,
+-        note: params.note,
+-      })
+-      .eq('id', params.reorderId)
+-      .eq('business_id', params.businessId)
+-      .eq('status', params.expectedStatus)
+-      .select(REORDER_SELECT_COLUMNS)
+-      .maybeSingle()
++    // Returns null when the entry no longer has the expected status.
++    const { data, error } = await client.rpc('amend_reorder_item', {
++      p_business_id: params.businessId,
++      p_reorder_id: params.reorderId,
++      p_expected_status: params.expectedStatus,
++      p_suggested_quantity: params.suggestedQuantity,
++      p_note: params.note,
++    })
+ 
+     if (error) {
+       return { item: null, error: mapReorderSupabaseError(error) }
+@@ -239,14 +234,13 @@
+   }
+ 
+   try {
+-    const { data, error } = await client
+-      .from('reorder_queue_items')
+-      .update({ status: params.nextStatus })
+-      .eq('id', params.reorderId)
+-      .eq('business_id', params.businessId)
+-      .eq('status', params.expectedStatus)
+-      .select(REORDER_SELECT_COLUMNS)
+-      .maybeSingle()
++    // Returns null when the entry no longer has the expected status.
++    const { data, error } = await client.rpc('transition_reorder_item', {
++      p_business_id: params.businessId,
++      p_reorder_id: params.reorderId,
++      p_expected_status: params.expectedStatus,
++      p_next_status: params.nextStatus,
++    })
+ 
+     if (error) {
+       return { item: null, error: mapReorderSupabaseError(error) }
+diff -ruN a/supabase/migrations/014_stage3a_import_batches_cost_rpcs.sql b/supabase/migrations/014_stage3a_import_batches_cost_rpcs.sql
+--- a/supabase/migrations/014_stage3a_import_batches_cost_rpcs.sql	2026-12-21 18:03:02
++++ b/supabase/migrations/014_stage3a_import_batches_cost_rpcs.sql	2026-12-21 18:06:44
+@@ -1,12 +1,14 @@
+ -- =============================================================================
+ -- Migration: 014_stage3a_import_batches_cost_rpcs.sql
+ -- Stage 3A (part 2 of 2): import-batch idempotency, product cost history and
+--- the three approved RPCs.
++-- the approved stock, import, cost and reorder RPCs.
+ --
+ -- STATUS: LOCAL DRAFT. No installation or PostgreSQL run is recorded in this
+ -- project. Needs its own database tests and an explicit approval first.
+ --
+ -- Prerequisites:
++--   - The application must already call the three reorder functions of scope 7:
++--     its older direct INSERT/UPDATE calls are refused after this migration.
+ --   - 013_stage3a_inventory_hardening.sql has been applied (columns
+ --     products.cost_revision / cost_updated_at, inventory_movements.
+ --     idempotency_key / movement_seq / reference_type, shared append-only
+@@ -24,6 +26,10 @@
+ --      legacy import_inventory_batch(...) as hardened by 013
+ --   6. public.update_product_unit_cost(...)    idempotent cost change with a
+ --      required reason (5 to 300 characters)
++--   7. public.queue_reorder_item(...), public.amend_reorder_item(...) and
++--      public.transition_reorder_item(...): the only way for the application to
++--      create, edit, order or cancel a reorder. Direct INSERT and UPDATE on
++--      reorder_queue_items are revoked. Receiving stays receive_reorder_item()
+ --
+ -- Legacy RPC signatures are unchanged. New objects get explicit, minimal
+ -- grants (Supabase default privileges for `postgres`-created objects are
+@@ -53,12 +59,8 @@
+     RAISE EXCEPTION '014: migration 013 must be applied first.' USING ERRCODE = 'P0001';
+   END IF;
+ 
+-  -- 013 must come directly before 014; never fabricate missing audit rows.
+-  IF EXISTS (SELECT 1 FROM public.products WHERE cost_revision <> 1) THEN
+-    RAISE EXCEPTION '014: costs changed since 013 without the audit schema; reconcile before proceeding.'
+-      USING ERRCODE = 'P0001';
+-  END IF;
+-
++  -- Checked before the costs: once 014 is installed, changed costs are normal and
++  -- a second run must still be reported as a second run.
+   IF pg_catalog.to_regclass('public.inventory_import_batches') IS NOT NULL
+      OR pg_catalog.to_regclass('public.product_cost_changes') IS NOT NULL
+      OR EXISTS (
+@@ -68,11 +70,18 @@
+          AND p.proname IN ('adjust_inventory_stock_v2', 'import_inventory_batch_v2',
+                            'update_product_unit_cost', 'write_product_cost_change',
+                            'check_cost_change_revision_reached', 'check_product_cost_transition',
+-                           'check_import_movement_batch')
++                           'check_import_movement_batch', 'queue_reorder_item',
++                           'amend_reorder_item', 'transition_reorder_item')
+      ) THEN
+     RAISE EXCEPTION '014: one or more Phase 3A objects already exist; refusing to re-apply.'
+       USING ERRCODE = 'P0001';
+   END IF;
++
++  -- 013 must come directly before 014; never fabricate missing audit rows.
++  IF EXISTS (SELECT 1 FROM public.products WHERE cost_revision <> 1) THEN
++    RAISE EXCEPTION '014: costs changed since 013 without the audit schema; reconcile before proceeding.'
++      USING ERRCODE = 'P0001';
++  END IF;
+ END
+ $pre$;
+ 
+@@ -949,6 +958,335 @@
+   FROM PUBLIC, anon, authenticated, service_role;
+ GRANT EXECUTE ON FUNCTION public.update_product_unit_cost(uuid, uuid, numeric, text) TO authenticated;
+ 
++-- -----------------------------------------------------------------------------
++-- 8. Reorder lifecycle: queue, amend, order or cancel
++-- Lock order: profiles (SHARE) -> businesses (SHARE) -> reorder_queue_items
++-- (UPDATE) -> products (UPDATE), as in receive_reorder_item().
++--   - queue_reorder_item has no reorder row yet, so it locks only the product.
++--     It may still wait for the unique index of queued reorders. That cannot
++--     deadlock: a transaction that changes a queued reorder never waits for its
++--     product, and two queue calls for one product take turns on the product.
++--   - amend and transition change nothing about the product and do not lock it;
++--     a reorder of an archived product must stay cancellable.
++-- Each function returns the saved row. amend and transition return NULL when the
++-- reorder no longer has the expected status. The rules in the table's trigger
++-- protect_reorder_queue_columns() still apply to every write.
++-- -----------------------------------------------------------------------------
++CREATE FUNCTION public.queue_reorder_item(
++  p_business_id uuid,
++  p_product_id uuid,
++  p_suggested_quantity numeric,
++  p_note text
++)
++RETURNS jsonb
++LANGUAGE plpgsql
++VOLATILE
++SECURITY DEFINER
++SET search_path = ''
++SET lock_timeout = '5s'
++AS $$
++DECLARE
++  v_uid uuid;
++  v_product_active boolean;
++  v_clean_note text;
++  v_reorder public.reorder_queue_items%ROWTYPE;
++BEGIN
++  v_uid := auth.uid();
++  IF v_uid IS NULL OR NOT public.is_retailer() THEN
++    RAISE EXCEPTION 'Authenticated retailer account required.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  IF p_business_id IS NULL THEN
++    RAISE EXCEPTION 'p_business_id is required.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  IF p_product_id IS NULL THEN
++    RAISE EXCEPTION 'p_product_id is required.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  IF p_suggested_quantity IS NOT NULL
++    AND NOT (p_suggested_quantity > 0 AND p_suggested_quantity <= 999999999.999) THEN
++    RAISE EXCEPTION 'p_suggested_quantity must be a finite positive number within bounds.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  IF p_suggested_quantity <> pg_catalog.round(p_suggested_quantity, 3) THEN
++    RAISE EXCEPTION 'p_suggested_quantity supports at most 3 decimal places.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  v_clean_note := NULLIF(pg_catalog.btrim(COALESCE(p_note, '')), '');
++  IF v_clean_note IS NOT NULL AND pg_catalog.char_length(v_clean_note) > 300 THEN
++    RAISE EXCEPTION 'Reorder note must be 300 characters or fewer.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE;
++  IF NOT FOUND THEN
++    RAISE EXCEPTION 'Authenticated retailer account required.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  PERFORM 1
++  FROM public.businesses AS b
++  WHERE b.id = p_business_id
++    AND b.owner_user_id = v_uid
++    AND b.is_active = true
++  FOR SHARE OF b;
++
++  IF NOT FOUND THEN
++    RAISE EXCEPTION 'Business not found or access denied.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  -- Locked, so that the product cannot be archived before the reorder is saved.
++  SELECT p.is_active
++  INTO v_product_active
++  FROM public.products AS p
++  WHERE p.id = p_product_id
++    AND p.business_id = p_business_id
++  FOR UPDATE OF p;
++
++  IF NOT FOUND OR v_product_active IS DISTINCT FROM true THEN
++    RAISE EXCEPTION 'Cannot queue reorder for an inactive or missing product.'
++      USING ERRCODE = '23503';
++  END IF;
++
++  -- A second queued reorder of the same product fails with 23505 from
++  -- idx_reorder_active_per_product, exactly as the direct INSERT did.
++  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity, note)
++  VALUES (p_business_id, p_product_id, p_suggested_quantity, v_clean_note)
++  RETURNING * INTO v_reorder;
++
++  RETURN pg_catalog.to_jsonb(v_reorder);
++END;
++$$;
++
++ALTER FUNCTION public.queue_reorder_item(uuid, uuid, numeric, text) OWNER TO postgres;
++REVOKE ALL ON FUNCTION public.queue_reorder_item(uuid, uuid, numeric, text)
++  FROM PUBLIC, anon, authenticated, service_role;
++GRANT EXECUTE ON FUNCTION public.queue_reorder_item(uuid, uuid, numeric, text) TO authenticated;
++
++CREATE FUNCTION public.amend_reorder_item(
++  p_business_id uuid,
++  p_reorder_id uuid,
++  p_expected_status text,
++  p_suggested_quantity numeric,
++  p_note text
++)
++RETURNS jsonb
++LANGUAGE plpgsql
++VOLATILE
++SECURITY DEFINER
++SET search_path = ''
++SET lock_timeout = '5s'
++AS $$
++DECLARE
++  v_uid uuid;
++  v_clean_note text;
++  v_reorder public.reorder_queue_items%ROWTYPE;
++BEGIN
++  v_uid := auth.uid();
++  IF v_uid IS NULL OR NOT public.is_retailer() THEN
++    RAISE EXCEPTION 'Authenticated retailer account required.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  IF p_business_id IS NULL THEN
++    RAISE EXCEPTION 'p_business_id is required.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  IF p_reorder_id IS NULL THEN
++    RAISE EXCEPTION 'p_reorder_id is required.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  IF p_expected_status IS NULL OR p_expected_status NOT IN ('queued', 'ordered') THEN
++    RAISE EXCEPTION 'p_expected_status must be queued or ordered.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  IF p_suggested_quantity IS NOT NULL
++    AND NOT (p_suggested_quantity > 0 AND p_suggested_quantity <= 999999999.999) THEN
++    RAISE EXCEPTION 'p_suggested_quantity must be a finite positive number within bounds.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  IF p_suggested_quantity <> pg_catalog.round(p_suggested_quantity, 3) THEN
++    RAISE EXCEPTION 'p_suggested_quantity supports at most 3 decimal places.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  v_clean_note := NULLIF(pg_catalog.btrim(COALESCE(p_note, '')), '');
++  IF v_clean_note IS NOT NULL AND pg_catalog.char_length(v_clean_note) > 300 THEN
++    RAISE EXCEPTION 'Reorder note must be 300 characters or fewer.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE;
++  IF NOT FOUND THEN
++    RAISE EXCEPTION 'Authenticated retailer account required.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  PERFORM 1
++  FROM public.businesses AS b
++  WHERE b.id = p_business_id
++    AND b.owner_user_id = v_uid
++    AND b.is_active = true
++  FOR SHARE OF b;
++
++  IF NOT FOUND THEN
++    RAISE EXCEPTION 'Reorder item not found or access denied.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  SELECT r.*
++  INTO v_reorder
++  FROM public.reorder_queue_items AS r
++  WHERE r.id = p_reorder_id
++    AND r.business_id = p_business_id
++  FOR UPDATE OF r;
++
++  IF NOT FOUND THEN
++    RAISE EXCEPTION 'Reorder item not found or access denied.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  -- Changed by someone else in the meantime: nothing is saved, and NULL tells
++  -- the caller to show the current state.
++  IF v_reorder.status <> p_expected_status THEN
++    RETURN NULL;
++  END IF;
++
++  UPDATE public.reorder_queue_items
++  SET suggested_quantity = p_suggested_quantity,
++      note = v_clean_note
++  WHERE id = v_reorder.id
++  RETURNING * INTO v_reorder;
++
++  RETURN pg_catalog.to_jsonb(v_reorder);
++END;
++$$;
++
++ALTER FUNCTION public.amend_reorder_item(uuid, uuid, text, numeric, text) OWNER TO postgres;
++REVOKE ALL ON FUNCTION public.amend_reorder_item(uuid, uuid, text, numeric, text)
++  FROM PUBLIC, anon, authenticated, service_role;
++GRANT EXECUTE ON FUNCTION public.amend_reorder_item(uuid, uuid, text, numeric, text) TO authenticated;
++
++CREATE FUNCTION public.transition_reorder_item(
++  p_business_id uuid,
++  p_reorder_id uuid,
++  p_expected_status text,
++  p_next_status text
++)
++RETURNS jsonb
++LANGUAGE plpgsql
++VOLATILE
++SECURITY DEFINER
++SET search_path = ''
++SET lock_timeout = '5s'
++AS $$
++DECLARE
++  v_uid uuid;
++  v_reorder public.reorder_queue_items%ROWTYPE;
++BEGIN
++  v_uid := auth.uid();
++  IF v_uid IS NULL OR NOT public.is_retailer() THEN
++    RAISE EXCEPTION 'Authenticated retailer account required.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  IF p_business_id IS NULL THEN
++    RAISE EXCEPTION 'p_business_id is required.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  IF p_reorder_id IS NULL THEN
++    RAISE EXCEPTION 'p_reorder_id is required.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  IF p_expected_status IS NULL OR p_expected_status NOT IN ('queued', 'ordered') THEN
++    RAISE EXCEPTION 'p_expected_status must be queued or ordered.'
++      USING ERRCODE = '22023';
++  END IF;
++
++  -- This function runs as postgres, so the trigger alone would accept 'received'.
++  IF p_next_status = 'received' THEN
++    RAISE EXCEPTION 'Reorder items can only be marked received through receive_reorder_item.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  IF p_next_status IS NULL
++    OR NOT ((p_expected_status = 'queued' AND p_next_status IN ('ordered', 'cancelled'))
++         OR (p_expected_status = 'ordered' AND p_next_status = 'cancelled')) THEN
++    RAISE EXCEPTION 'Invalid reorder status transition from % to %.', p_expected_status, COALESCE(p_next_status, '<NULL>')
++      USING ERRCODE = '22023';
++  END IF;
++
++  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE;
++  IF NOT FOUND THEN
++    RAISE EXCEPTION 'Authenticated retailer account required.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  PERFORM 1
++  FROM public.businesses AS b
++  WHERE b.id = p_business_id
++    AND b.owner_user_id = v_uid
++    AND b.is_active = true
++  FOR SHARE OF b;
++
++  IF NOT FOUND THEN
++    RAISE EXCEPTION 'Reorder item not found or access denied.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  SELECT r.*
++  INTO v_reorder
++  FROM public.reorder_queue_items AS r
++  WHERE r.id = p_reorder_id
++    AND r.business_id = p_business_id
++  FOR UPDATE OF r;
++
++  IF NOT FOUND THEN
++    RAISE EXCEPTION 'Reorder item not found or access denied.'
++      USING ERRCODE = '42501';
++  END IF;
++
++  -- Changed by someone else in the meantime: nothing is saved, and NULL tells
++  -- the caller to show the current state.
++  IF v_reorder.status <> p_expected_status THEN
++    RETURN NULL;
++  END IF;
++
++  UPDATE public.reorder_queue_items
++  SET status = p_next_status
++  WHERE id = v_reorder.id
++  RETURNING * INTO v_reorder;
++
++  RETURN pg_catalog.to_jsonb(v_reorder);
++END;
++$$;
++
++ALTER FUNCTION public.transition_reorder_item(uuid, uuid, text, text) OWNER TO postgres;
++REVOKE ALL ON FUNCTION public.transition_reorder_item(uuid, uuid, text, text)
++  FROM PUBLIC, anon, authenticated, service_role;
++GRANT EXECUTE ON FUNCTION public.transition_reorder_item(uuid, uuid, text, text) TO authenticated;
++
++-- Direct writes end here. The application keeps reading its own rows through RLS;
++-- the INSERT and UPDATE policies of 002 stay, but no application role can use them.
++REVOKE ALL ON TABLE public.reorder_queue_items FROM PUBLIC, anon, authenticated, service_role;
++REVOKE INSERT (business_id, product_id, suggested_quantity, note),
++  UPDATE (status, suggested_quantity, note)
++  ON public.reorder_queue_items FROM authenticated;
++GRANT SELECT ON TABLE public.reorder_queue_items TO authenticated, service_role;
++
+ -- Fail closed if deployment-specific role inheritance or default privileges
+ -- defeat the intended application boundary. This is not a defence against
+ -- arbitrary postgres-owned code.
+@@ -956,6 +1294,7 @@
+ DECLARE
+   v_role text;
+   v_table text;
++  v_function text;
+ BEGIN
+   FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
+     IF pg_catalog.has_column_privilege(v_role, 'public.products', 'unit_cost', 'INSERT, UPDATE')
+@@ -963,6 +1302,8 @@
+        OR pg_catalog.has_column_privilege(v_role, 'public.products', 'cost_updated_at', 'INSERT, UPDATE')
+        OR pg_catalog.has_table_privilege(v_role, 'public.products', 'TRIGGER')
+        OR pg_catalog.has_table_privilege(v_role, 'public.inventory_movements', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
++       OR pg_catalog.has_table_privilege(v_role, 'public.reorder_queue_items', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
++       OR pg_catalog.has_any_column_privilege(v_role, 'public.reorder_queue_items', 'INSERT, UPDATE')
+        OR pg_catalog.has_table_privilege(v_role, 'public.product_cost_changes', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
+        OR pg_catalog.has_table_privilege(v_role, 'public.inventory_import_batches', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
+        OR pg_catalog.has_function_privilege(v_role, 'public.import_inventory_batch(uuid,jsonb,text,boolean)', 'EXECUTE')
+@@ -977,6 +1318,14 @@
+        OR pg_catalog.has_any_column_privilege('service_role', v_table, 'INSERT, UPDATE, REFERENCES') THEN
+       RAISE EXCEPTION '014: unexpected effective service_role write privileges on %.', v_table
+         USING ERRCODE = '42501';
++    END IF;
++  END LOOP;
++  FOREACH v_function IN ARRAY ARRAY['public.queue_reorder_item(uuid,uuid,numeric,text)',
++    'public.amend_reorder_item(uuid,uuid,text,numeric,text)', 'public.transition_reorder_item(uuid,uuid,text,text)'] LOOP
++    IF pg_catalog.has_function_privilege('anon', v_function, 'EXECUTE')
++       OR pg_catalog.has_function_privilege('service_role', v_function, 'EXECUTE')
++       OR NOT pg_catalog.has_function_privilege('authenticated', v_function, 'EXECUTE') THEN
++      RAISE EXCEPTION '014: unexpected execution privileges on %.', v_function USING ERRCODE = '42501';
+     END IF;
+   END LOOP;
+   IF pg_catalog.has_function_privilege('service_role', 'public.update_product_unit_cost(uuid,uuid,numeric,text)', 'EXECUTE')
+diff -ruN a/supabase/tests/stage3a/README.md b/supabase/tests/stage3a/README.md
+--- a/supabase/tests/stage3a/README.md	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/README.md	2026-12-21 18:15:52
+@@ -4,7 +4,7 @@
+ 
+ | Command (from this folder) | Connects? | What it does |
+ |---|---|---|
+-| `./run_tests.sh check-3a` | No | Checks only 013–014 and the isolated regression tests |
++| `./run_tests.sh check-3a` | No | Checks only 013–014, the attestation and the Stage 9 regression tests |
+ | `./run_tests.sh check` | No | Checks the combined 013–015 pins and SQL safety rules |
+ | `./run_tests.sh selftest` | No | Tests the runner itself with a stand-in for `psql` |
+ | `./run_tests.sh guard-check` | No | Checks the connection settings |
+@@ -26,11 +26,10 @@
+ partially installed schema or an installed 015, never reads/copies migration 015,
+ and excludes G01–G05. The alternate T00, D01 and S04 in `only3a/` retain the
+ applicable assertions without receipt tables. The original combined variants are
+-unchanged. A08, E03 and F11 from Stage 9 are also included in the isolated profile.
+-The shared state guard detects 015 by catalog metadata only, not by querying its
+-receipt data. An installed 013–014 state does not prove the installed definitions
+-match the local drafts: prefer a separately authorized baseline without 013/014
+-when testing migration bodies. M01 can only run on that baseline.
++unchanged. All Stage 9 sales tests except its wrapper probe T00 also run here, on
++top of 013 and 014. The shared state guard detects 015 by catalog metadata only.
++It looks at names; T01 (below) compares the definitions behind them. Prefer a
++separately authorized baseline without 013/014 when testing migration bodies. M01 can only run on that baseline.
+ 
+ 
+ `run` loads the missing migrations inside each test's own transaction, so it works
+@@ -38,12 +37,36 @@
+ Once 013 is installed, M01 (numbering of old movements) is reported as SKIP, because
+ it needs a database without 013. Any other mixture makes the runner refuse to start.
+ A full run also checks that no migration can be applied twice, that 014 refuses to
+-run without 013, and that 015 refuses to run without 014.
++run without 013, and that 015 refuses to run without 014. For 014 two more refusals
++are tested, each in a rolled-back transaction: a cost that changed while only 013 was
++installed (R06), and a second run after costs changed normally (R07).
+ 
++### T01: are the installed definitions the approved ones?
++
++Only `run-3a` does this, right after T00, and stops when it fails. The pinned script
++`support/attestation.py` reads the pinned migrations 013 and 014 and writes the test.
++In the rolled-back transaction the test builds a reference copy in the schema `rt_ref`
++and compares it with what is installed: function source, arguments, settings, owner
++and privileges; triggers and whether they are switched on; columns, constraints,
++indexes, policies, row level security; table, column and sequence privileges. Every
++difference is listed. It also checks that the nine trusted functions take their locks
++in the approved order and use the 5-second limit.
++
++- The script stops when a migration contains a statement that it does not know, so a
++  later change of 013 or 014 cannot be skipped silently.
++- Not compared: functions that only 002 to 012 define, and extra constraints, indexes,
++  columns or policies on the older tables. T00 and A01 check their effective access.
++- `run` (combined) does not do this, because 015 replaces some of these definitions.
++  A comparison for 015 belongs to the review of 015.
++- The comparison itself is SQL and has not been run on PostgreSQL.
++
+ | Tests | What they cover |
+ |---|---|
+ | T00, A01, D01, S04 | Installed objects, access, account deletion, append-only history |
++| T01 | Installed definitions equal migrations 013 and 014 (`run-3a` only) |
+ | M01, S01-S03, S05, C01-C05 | Stage 3A: movements, import, cost history |
++| L01-L03 | Queue, amend, order and cancel reorders; access; failed changes save nothing |
++| P01 | Cost history is one chain; imported stock and costs name their import |
+ | G01, G02 | Full, partial and repeated receipts; over-receipt; retries; cost snapshots |
+ | G03 | Shops cannot see or use each other's receipts; nobody edits a receipt |
+ | G04, G05 | A failed receipt saves nothing; a receipt and its movement always match |
+@@ -74,7 +97,9 @@
+ that the waiting receiver has not locked the product (`FOR UPDATE NOWAIT` in a
+ third session); hold the product and verify that a separate reorder-lock attempt
+ waits for the receiver. They also cover legacy duplicate receiving, cancellation,
+-sale and import conflicts and conflicting import request keys. These are proposed
++sale and import conflicts and conflicting import request keys. Both profiles cover
++amending and cancelling against receiving, two queue requests for one product, and
++queueing against archiving the product. These are proposed
+ real concurrency tests, **not executed against PostgreSQL**. The offline mock
+ validates orchestration, not PostgreSQL row locks or transaction rollback.
+ 
+@@ -84,7 +109,7 @@
+ 
+ ## Changing a pinned file
+ 
+-After a reviewed change to 013, 014, 015, `support/state.sql`, C02, C04, C05 or G05, update its pin in
++After a reviewed change to 002, 013, 014, 015, `support/state.sql`, `support/attestation.py`, C02, C04, C05 or G05, update its pin in
+ `run_tests.sh`.
+ 
+ ## Tests in other folders that need 013
+@@ -113,21 +138,20 @@
+ - Five-second `lock_timeout` applies to each lock wait, not an entire transaction;
+   it does not prevent deadlocks or establish automatic retry guarantees.
+ 
+-## Reorder lifecycle follow-up (approval required)
++## Reorder functions
+ 
+-`queueProductReorder`, `updateReorderQueueDetails` and `transitionReorderQueueStatus`
+-in `src/services/reorderService.ts` still use direct INSERT/UPDATE. Their callers
+-in `src/hooks/useBusinessInventory.ts` preserve optimistic expected-status checks.
+-Migration 002 grants insert of business/product/quantity/note and update of
+-status/quantity/note; 013's `protect_reorder_queue_columns` checks validity but
+-cannot acquire earlier parent locks safely from a row UPDATE trigger after the
+-reorder has been locked. Queue insertion also checks product activity without a
+-row lock. No frontend contract, permission or trigger change was made for this
+-finding. Recommended follow-up, subject to explicit approval: create authorised
+-queue-create, details-amend and status-transition RPCs with profile/business
+-locks first, reorder lock where present, then product lock/revalidation if
+-required. Preserve expected-status conflict semantics, note/quantity rules,
+-return shape, RLS and account-deletion anonymisation. Migrate the three service
+-calls and only then restrict direct mutation grants; validate races with archive,
+-receiving, cancellation, amendment and account deletion. Product metadata
+-multi-row DML lock ordering also remains an approval/validation item.
++`src/services/reorderService.ts` changes reorders only through `queue_reorder_item`,
++`amend_reorder_item` and `transition_reorder_item` (014). Direct INSERT and UPDATE on
++`reorder_queue_items` are revoked from every application role.
++
++- Locks: profile, business, then the reorder. Queueing has no reorder yet and locks the
++  product instead, so that it cannot be archived meanwhile. Amending and changing the
++  status do not lock the product, so a reorder of an archived product can be cancelled.
++- When the reorder no longer has the expected status, amend and transition return NULL
++  and save nothing. The app shows this as a conflict, as before.
++- `received` is refused here; only the receiving functions may set it.
++- **Order of release:** an app version from before this change writes directly and gets
++  "permission denied" once 014 is installed. A new app version needs 014 (and, for
++  receiving, 015). Release the database and the app together.
++
++Archiving several products with one UPDATE still locks them in no fixed order.
+diff -ruN a/supabase/tests/stage3a/only3a/D01_account_deletion.sql b/supabase/tests/stage3a/only3a/D01_account_deletion.sql
+--- a/supabase/tests/stage3a/only3a/D01_account_deletion.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/only3a/D01_account_deletion.sql	2026-12-21 18:09:06
+@@ -25,11 +25,11 @@
+ DECLARE
+   v_id uuid;
+ BEGIN
+-  INSERT INTO public.reorder_queue_items (business_id, product_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301');
+-  INSERT INTO public.reorder_queue_items (business_id, product_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302') RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'cancelled' WHERE id = v_id;
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 5) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', NULL, NULL);
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', NULL, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'cancelled');
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 5, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   PERFORM public.receive_reorder_item(v_id, 2, 'Legacy delivery');
+ END
+ $t$;
+diff -ruN a/supabase/tests/stage3a/only3a/T00_installed_objects.sql b/supabase/tests/stage3a/only3a/T00_installed_objects.sql
+--- a/supabase/tests/stage3a/only3a/T00_installed_objects.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/only3a/T00_installed_objects.sql	2026-12-21 18:09:06
+@@ -16,6 +16,9 @@
+     'public.receive_reorder_item(uuid,numeric,text)',
+     'public.adjust_inventory_stock_v2(uuid,uuid,numeric,text,text)',
+     'public.import_inventory_batch_v2(uuid,uuid,jsonb,text,boolean)',
++    'public.queue_reorder_item(uuid,uuid,numeric,text)',
++    'public.amend_reorder_item(uuid,uuid,text,numeric,text)',
++    'public.transition_reorder_item(uuid,uuid,text,text)',
+     'public.update_product_unit_cost(uuid,uuid,numeric,text)'
+   ];
+   c_triggers constant text[] := ARRAY[
+@@ -66,6 +69,8 @@
+     ASSERT NOT has_column_privilege(v_role, 'public.products', 'unit_cost', 'UPDATE, INSERT'), v_role || ': direct cost';
+     ASSERT NOT has_column_privilege(v_role, 'public.products', 'cost_revision', 'UPDATE, INSERT'), v_role || ': direct revision';
+     ASSERT NOT has_column_privilege(v_role, 'public.products', 'cost_updated_at', 'UPDATE, INSERT'), v_role || ': direct timestamp';
++    ASSERT NOT has_table_privilege(v_role, 'public.reorder_queue_items', 'INSERT, UPDATE, DELETE, TRIGGER, TRUNCATE')
++      AND NOT has_any_column_privilege(v_role, 'public.reorder_queue_items', 'INSERT, UPDATE'), v_role || ': direct reorder';
+     ASSERT NOT has_table_privilege(v_role, 'public.products', 'TRIGGER'), v_role || ': product trigger grant';
+     ASSERT NOT has_table_privilege(v_role, 'public.inventory_movements', 'INSERT, UPDATE, DELETE, TRIGGER, TRUNCATE'), v_role || ': direct movement';
+     ASSERT NOT has_any_column_privilege(v_role, 'public.inventory_movements', 'INSERT, UPDATE, REFERENCES'), v_role || ': direct movement column access';
+diff -ruN a/supabase/tests/stage3a/pinned_tests/G05_receipt_links.sql b/supabase/tests/stage3a/pinned_tests/G05_receipt_links.sql
+--- a/supabase/tests/stage3a/pinned_tests/G05_receipt_links.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/pinned_tests/G05_receipt_links.sql	2026-12-21 18:09:06
+@@ -144,15 +144,15 @@
+   v_after text;
+ BEGIN
+   -- 2. What the real functions write passes.
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 5) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 5, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   PERFORM public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a01', v_id, 2, NULL);
+   PERFORM public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a02', v_id, 3, NULL);
+   PERFORM public.record_stock_receipt('9a1e5000-0000-4000-8000-000000000a03', '9a1e5000-0000-4000-8000-000000000305', 1, NULL);
+   SET CONSTRAINTS public.stock_receipts_movement_fk IMMEDIATE;
+   SET CONSTRAINTS public.stock_receipts_movement_fk DEFERRED;
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 5) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 5, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   PERFORM set_config('rtest.reorder', v_id::text, true);
+ END
+ $t$;
+diff -ruN a/supabase/tests/stage3a/run_tests.sh b/supabase/tests/stage3a/run_tests.sh
+--- a/supabase/tests/stage3a/run_tests.sh	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/run_tests.sh	2026-12-21 18:13:10
+@@ -2,7 +2,7 @@
+ # =============================================================================
+ # Stage 3A and 3B database tests for migrations 013 to 015 (ri-stage9-test ONLY).
+ #
+-#   ./run_tests.sh check-3a       LOCAL ONLY: 013–014-only pins and tests
++#   ./run_tests.sh check-3a       LOCAL ONLY: 013–014-only pins, tests and attestation
+ #   ./run_tests.sh run-3a [PATTERN] CONNECTS to TEST project; 013–014 ONLY, rolled back
+ #   ./run_tests.sh check          LOCAL ONLY: combined 013–015 pins and static checks
+ #   ./run_tests.sh selftest       LOCAL ONLY: runner self-tests; never connects
+@@ -20,6 +20,8 @@
+ # when 013 is installed, because they need a database without it.
+ # After every test, and on exit, separate read-only sessions check that no test
+ # row remains and that the installed state is unchanged.
++# run-3a also compares the installed definitions with 013 and 014 (T01, written by
++# support/attestation.py from the pinned files) and runs the Stage 9 sales tests.
+ # Everything runs from a read-only snapshot whose pins are verified first.
+ # =============================================================================
+ set -u
+@@ -30,6 +32,7 @@
+ REPO_SUPABASE="$(cd "$HERE/../.." && pwd -P)"
+ STAGE9="$TESTS_ROOT/stage9"
+ IDENTITY_FILE="$STAGE9/expected_server_identity.txt"
++MIGRATION_002="$REPO_SUPABASE/migrations/002_stage7b_business_inventory.sql"
+ MIGRATION_013="$REPO_SUPABASE/migrations/013_stage3a_inventory_hardening.sql"
+ MIGRATION_014="$REPO_SUPABASE/migrations/014_stage3a_import_batches_cost_rpcs.sql"
+ MIGRATION_015="$REPO_SUPABASE/migrations/015_stage3b_stock_receipts.sql"
+@@ -51,13 +54,15 @@
+ PIN_CHECKER_TESTS="c9f3ee20414dfbcd28242d29cd0bef38d6e5abe2ac21ab1269298275bdd6a52e"
+ PIN_REDACT="29e5d1db69e2cabcdfe39dc4fb7410b75e0051ae5324df3b30a1696cae7e203f"
+ # Stage 3A and 3B files. The migration pins do not authorize database execution.
+-PIN_STATE="4f286a9c072e2cd54a2f110ce753b7e502862007600d97d668436f94adeceeac"
++PIN_STATE="1f4ee2acbfa6eb73f8e582ad9f4a228c5ec00ef776f522ab5941009c492e0364"
++PIN_ATTESTATION="21dffe7104cc2d764d6c50ee9ee3e27ff32c28b74d90e2abd4e3470230713e3d"
+ PIN_C02="269acb9d61bf4ba4136ed07d91f374f2cc2ae38bdd7f093395e29ef082f8d9ab"
+ PIN_C04="9c35c8aa2517562ec9a91dd8a0b985b80955760c59cfe0068e63c96f198eae3d"
+ PIN_C05="b2e1d077b2927fe129babd2a1b4842a85e9ca4c011d5a15393668941bda23bca"
+-PIN_G05="cd714d55df9fb09ebe51b9ff5fbba6484f5545066422aac7f687e9da302f12c4"
++PIN_G05="6a93cf65b5f8e480c25bfce232507f2ac74b874a7ff1de76dc7e1d1a5f824264"
++PIN_MIGRATION_002="eb62f163f57c2115d4a5d0714e61373d69398735d60b28ba72b909543be2620b"
+ PIN_MIGRATION_013="9ff5c96391294187e805b4f08b31950ee78e3b37ade7c4926d8f577b93c51c09"
+-PIN_MIGRATION_014="b0fec61dc89a54dc90641a46289f9bbd9a86618ec9d93a85ed19d48ed2ab164b"
++PIN_MIGRATION_014="4be5a7a0487eec7c3825659c30d98a1e2e0eb0bbdf0322c9839fc333ee4de58f"
+ PIN_MIGRATION_015="159a3744a107657e20b7da4990cc53692bb6ea84e9e004a4b910a6beadbf9674"
+ 
+ TEST_NAME_RE='^[A-Z][0-9][0-9]_[A-Za-z0-9_]+\.sql$'
+@@ -105,6 +110,8 @@
+ $STAGE9/test_check_sql_safety.py|test_check_sql_safety.py|$PIN_CHECKER_TESTS
+ $TESTS_ROOT/stage10/lib/redact.py|redact.py|$PIN_REDACT
+ $HERE/support/state.sql|state.sql|$PIN_STATE
++$HERE/support/attestation.py|attestation.py|$PIN_ATTESTATION
++$MIGRATION_002|migration_002.sql|$PIN_MIGRATION_002
+ $HERE/pinned_tests/C02_cost_history_bypass.sql|tests/C02_cost_history_bypass.sql|$PIN_C02
+ $HERE/tests/C04_cost_history_mismatch.sql|tests/C04_cost_history_mismatch.sql|$PIN_C04
+ $HERE/pinned_tests/C05_future_revision.sql|tests/C05_future_revision.sql|$PIN_C05
+@@ -181,10 +188,11 @@
+   done < <(for f in "$HERE"/tests/$pattern.sql "$HERE"/pinned_tests/$pattern.sql; do basename "$f"; done | LC_ALL=C sort)
+   shopt -u nullglob
+   if [ "$PROFILE" = "3a" ]; then
+-    # These Stage 9 regression tests depend on 013/014, but not 015.
+-    for name in A08_200_lines E03_price_snapshots F11_append_only_triggers; do
+-      if [[ "$name" == $pattern ]]; then TEST_FILES+=("$STAGE9/tests/$name.sql"); fi
+-    done
++    # All Stage 9 sales tests, on top of 013 and 014. T00 there only probes the wrapper.
++    [ ! -L "$STAGE9/tests" ] && [ -d "$STAGE9/tests" ] || die "missing or symlinked stage9/tests directory"
++    while IFS= read -r name; do
++      if [[ "$name" == $pattern && "$name" != "T00_mechanism_probe" ]]; then TEST_FILES+=("$STAGE9/tests/$name.sql"); fi
++    done < <(for f in "$STAGE9"/tests/*.sql; do basename "$f" .sql; done | LC_ALL=C sort)
+     if [ "${#TEST_FILES[@]}" -eq 1 ] && [[ T00_installed_objects != $pattern ]]; then
+       die "no Stage 3A-only tests match '$pattern' (receipt tests require the combined profile)"
+     fi
+@@ -212,6 +220,12 @@
+   "$PY" -I -B "$c/check_sql_safety.py" "${list[@]}" || die "static safety check rejected at least one file"
+ }
+ 
++# attestation DIR FILE  -> writes the T01 SQL built from the migrations in DIR (names as in the snapshot)
++attestation() {
++  "$PY" -I -B "$1/attestation.py" "$1/migration_013.sql" "$1/migration_014.sql" "$1/migration_002.sql" > "$2" \
++    || die "the schema attestation cannot be written from the migrations"
++}
++
+ # Every PG* value (and PSQL) is checked for the live ref, in any letter case.
+ no_live_ref_anywhere() {
+   local v lc
+@@ -307,7 +321,7 @@
+     cp "$src" "$SNAP/$name" || die "cannot copy $name"
+     verify_pin "$SNAP/$name" "$pin"
+   done < <(trusted_files)
+-  cp "$STAGE9/lib/fixtures.sql" "$HERE/support/before_013.sql" "$SNAP/" || die "cannot copy fixtures"
++  cp "$STAGE9/lib/fixtures.sql" "$HERE/support/before_013.sql" "$HERE/support/change_cost.sql" "$SNAP/" || die "cannot copy fixtures"
+   for f in "$@"; do
+     name="$(basename "$f")"
+     [ -e "$SNAP/tests/$name" ] || cp "$f" "$SNAP/tests/$name" || die "cannot copy $name"
+@@ -318,6 +332,7 @@
+     grep -v -x -e 'BEGIN;' -e 'COMMIT;' "$SNAP/migration_$n.sql" > "$SNAP/migration_${n}_body.sql" \
+       || die "cannot prepare migration $n"
+   done
++  if [ "$PROFILE" = "3a" ]; then attestation "$SNAP" "$SNAP/tests/T01_attestation.sql"; fi
+   chmod -R a-w "$SNAP"
+ }
+ 
+@@ -424,7 +439,11 @@
+   check|check-3a)
+     verify_trusted
+     expand_tests "*"
+-    static_check "$STAGE9" "$STAGE9/lib/fixtures.sql" "$HERE/support/before_013.sql" "${TEST_FILES[@]}"
++    static_check "$STAGE9" "$STAGE9/lib/fixtures.sql" "$HERE/support/before_013.sql" "$HERE/support/change_cost.sql" "${TEST_FILES[@]}"
++    if [ "$PROFILE" = "3a" ]; then
++      "$PY" -I -B "$HERE/support/attestation.py" "$MIGRATION_013" "$MIGRATION_014" "$MIGRATION_002" >/dev/null \
++        || die "the schema attestation cannot be written from the migrations"
++    fi
+     echo "Local check passed: pins match and ${#TEST_FILES[@]} test files are accepted. No database was contacted."
+     ;;
+ 
+@@ -449,7 +468,7 @@
+     snapshot "${TEST_FILES[@]}"
+     SNAP_TESTS=()
+     for f in "${TEST_FILES[@]}"; do SNAP_TESTS+=("$SNAP/tests/$(basename "$f")"); done
+-    static_check "$SNAP" "$SNAP/fixtures.sql" "$SNAP/before_013.sql" "${SNAP_TESTS[@]}"
++    static_check "$SNAP" "$SNAP/fixtures.sql" "$SNAP/before_013.sql" "$SNAP/change_cost.sql" "${SNAP_TESTS[@]}"
+ 
+     START_STATE="$(read_state "$LOGDIR/start.state.log")" || die "cannot read the database state; see $LOGDIR/start.state.log"
+     [ "$START_STATE" = "partial" ] && die "013 to 015 are only partly installed; refusing to test"
+@@ -462,17 +481,30 @@
+     RT_ARMED=1
+ 
+     total=0; passed=0; skipped=0
+-    for f in "${SNAP_TESTS[@]}"; do run_one "$f"; require_pass; done
++    for f in "${SNAP_TESTS[@]}"; do
++      run_one "$f"; require_pass
++      # Right after T00: later results mean little if the definitions are different.
++      if [ "$PROFILE" = "3a" ] && [ "$f" = "${SNAP_TESTS[0]}" ]; then
++        run_one "$SNAP/tests/T01_attestation.sql"; require_pass
++      fi
++    done
+     if [ "$pattern" = "*" ]; then
+       B013="$SNAP/migration_013_body.sql"; B014="$SNAP/migration_014_body.sql"; B015="$SNAP/migration_015_body.sql"
++      EXISTS_014='014: one or more Phase 3A objects already exist; refusing to re-apply.'
+       EXISTS_015='015: one or more Stage 3B objects already exist; refusing to re-apply.'
+       if [ "$START_STATE" = "absent" ]; then
+         run_refusal R01_013_twice '013: one or more Phase 3A columns already exist; refusing to re-apply.' "$B013" "$B013"
+         require_pass
+-        run_refusal R02_014_twice '014: one or more Phase 3A objects already exist; refusing to re-apply.' "$B013" "$B014" "$B014"
++        run_refusal R02_014_twice "$EXISTS_014" "$B013" "$B014" "$B014"
+         require_pass
+         run_refusal R03_014_without_013 '014: migration 013 must be applied first.' "$B014"
+         require_pass
++        run_refusal R06_014_after_cost_change '014: costs changed since 013 without the audit schema; reconcile before proceeding.' \
++          "$SNAP/fixtures.sql" "$B013" "$SNAP/change_cost.sql" "$B014"
++        require_pass
++        run_refusal R07_014_twice_after_cost_change "$EXISTS_014" \
++          "$SNAP/fixtures.sql" "$B013" "$B014" "$SNAP/change_cost.sql" "$B014"
++        require_pass
+         if [ "$PROFILE" = "combined" ]; then
+           run_refusal R04_015_twice "$EXISTS_015" "$B013" "$B014" "$B015" "$B015"
+           require_pass
+@@ -482,7 +514,9 @@
+       else
+         run_refusal R01_013_twice '013: one or more Phase 3A columns already exist; refusing to re-apply.' "$B013"
+         require_pass
+-        run_refusal R02_014_twice '014: one or more Phase 3A objects already exist; refusing to re-apply.' "$B014"
++        run_refusal R02_014_twice "$EXISTS_014" "$B014"
++        require_pass
++        run_refusal R07_014_twice_after_cost_change "$EXISTS_014" "$SNAP/fixtures.sql" "$SNAP/change_cost.sql" "$B014"
+         require_pass
+         if [ "$PROFILE" = "combined" ]; then
+           if [ "$START_STATE" = "installed" ]; then
+diff -ruN a/supabase/tests/stage3a/selftest/runner_selftests.sh b/supabase/tests/stage3a/selftest/runner_selftests.sh
+--- a/supabase/tests/stage3a/selftest/runner_selftests.sh	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/selftest/runner_selftests.sh	2026-12-21 18:13:10
+@@ -45,6 +45,10 @@
+ if [ -z "\$t" ]; then
+   [ "\$bad" = "norefusal" ] && exit 0
+   case "\$state \$names" in
++    *"migration_013_body change_cost migration_014_body"*)
++      echo "ERROR:  P0001: 014: costs changed since 013 without the audit schema; reconcile before proceeding.";;
++    *"migration_014_body change_cost migration_014_body"*)
++      echo "ERROR:  P0001: 014: one or more Phase 3A objects already exist; refusing to re-apply.";;
+     *"migration_015_body migration_015_body"*|"installed "*migration_015_body*)
+       echo "ERROR:  P0001: 015: one or more Stage 3B objects already exist; refusing to re-apply.";;
+     *migration_015_body*) echo "ERROR:  P0001: 015: migrations 013 and 014 must be applied first.";;
+@@ -69,7 +73,7 @@
+   mkdir -p "$WORK/proj/supabase/tests/stage10/lib" "$M"
+   cp -R "$SUPABASE/tests/stage9" "$SUPABASE/tests/stage3a" "$WORK/proj/supabase/tests/"
+   cp "$SUPABASE/tests/stage10/lib/redact.py" "$WORK/proj/supabase/tests/stage10/lib/"
+-  cp "$SUPABASE"/migrations/013_*.sql "$SUPABASE"/migrations/014_*.sql "$SUPABASE"/migrations/015_*.sql "$M/"
++  cp "$SUPABASE"/migrations/002_*.sql "$SUPABASE"/migrations/013_*.sql "$SUPABASE"/migrations/014_*.sql "$SUPABASE"/migrations/015_*.sql "$M/"
+ }
+ 
+ # expect NAME EXIT_CODE PATTERN MODE [VAR=VALUE ...] -- ARGS...
+@@ -95,6 +99,8 @@
+   else FAILED=$((FAILED + 1)); echo "FAIL  $1"; diff <(echo "$2") "$WORK/sessions" | head -n 12 | sed 's/^/      | /'; fi
+ }
+ CLEAN=$'\nresidue_check\nstate'
++COST_REFUSALS=$'\n'"preamble fixtures migration_013_body change_cost migration_014_body epilogue$CLEAN"
++COST_REFUSALS="$COST_REFUSALS"$'\n'"preamble fixtures migration_013_body migration_014_body change_cost migration_014_body epilogue$CLEAN"
+ 
+ sandbox
+ expect A01_check 0 'Local check passed' absent -- check
+@@ -107,12 +113,12 @@
+ expect A08_bad_pattern 2 'may contain only' absent -- run '../x'
+ sessions A09_nothing_connected_so_far ''
+ 
+-for f in "$M/013_stage3a_inventory_hardening.sql" "$M/014_stage3a_import_batches_cost_rpcs.sql" \
++for f in "$M/002_stage7b_business_inventory.sql" "$H/support/attestation.py" "$M/013_stage3a_inventory_hardening.sql" "$M/014_stage3a_import_batches_cost_rpcs.sql" \
+          "$M/015_stage3b_stock_receipts.sql" "$H/pinned_tests/G05_receipt_links.sql" \
+          "$H/pinned_tests/C02_cost_history_bypass.sql" "$H/tests/C04_cost_history_mismatch.sql" \
+          "$H/pinned_tests/C05_future_revision.sql" "$H/support/state.sql"; do
+   sandbox; printf -- '-- changed\n' >> "$f"
+-  expect "B01_changed_$(basename "$f" .sql)" 2 'does not match its pinned SHA-256' absent -- run
++  expect "B01_changed_$(basename "${f%.*}")" 2 'does not match its pinned SHA-256' absent -- run
+ done
+ sandbox; printf 'SELECT 1;\n' > "$H/pinned_tests/Z01_extra.sql"
+ expect B02_unpinned_test 2 'has no pin' absent -- run
+@@ -122,17 +128,17 @@
+ 
+ T="preamble fixtures migration_013_body migration_014_body migration_015_body"
+ sandbox
+-expect C01_absent 0 '24 passed, 0 skipped, of 24' absent -- run
++expect C01_absent 0 '30 passed, 0 skipped, of 30' absent -- run
+ want="state"
+ for t in T00_installed_objects A01_access_and_rls C01_cost_history C02_cost_history_bypass C03_update_unit_cost C04_cost_history_mismatch C05_future_revision \
+          D01_account_deletion G01_reorder_receipts G02_stock_receipt G03_receipt_access G04_receipt_failures G05_receipt_links \
+-         M01_movement_backfill S01_movement_guard S02_adjust_stock_v2 S03_import_v2 S04_append_only S05_reorder_received; do
++         L01_reorder_lifecycle L02_reorder_access L03_reorder_rollback M01_movement_backfill P01_import_provenance S01_movement_guard S02_adjust_stock_v2 S03_import_v2 S04_append_only S05_reorder_received; do
+   case "$t" in M*) want="$want"$'\n'"preamble fixtures before_013 migration_013_body migration_014_body migration_015_body $t epilogue$CLEAN";;
+     *) want="$want"$'\n'"$T $t epilogue$CLEAN";; esac
+ done
+ want="$want"$'\n'"preamble migration_013_body migration_013_body epilogue$CLEAN"
+ want="$want"$'\n'"preamble migration_013_body migration_014_body migration_014_body epilogue$CLEAN"
+-want="$want"$'\n'"preamble migration_014_body epilogue$CLEAN"
++want="$want"$'\n'"preamble migration_014_body epilogue$CLEAN"$COST_REFUSALS
+ want="$want"$'\n'"preamble migration_013_body migration_014_body migration_015_body migration_015_body epilogue$CLEAN"
+ want="$want"$'\n'"preamble migration_013_body migration_015_body epilogue$CLEAN$CLEAN"
+ sessions C02_absent_sessions "$want"
+@@ -145,10 +151,10 @@
+   FAILED=$((FAILED + 1)); echo "FAIL  C03_bodies_without_commit_and_final_rollback"
+ fi
+ 
+-sandbox; expect D01_installed 0 '21 passed, 1 skipped, of 22' installed -- run
++sandbox; expect D01_installed 0 '26 passed, 1 skipped, of 27' installed -- run
+ sandbox; expect D02_installed_loads_nothing 0 '2 passed' installed -- run 'S01*'
+ sessions D03_installed_sessions "state"$'\n'"preamble fixtures T00_installed_objects epilogue$CLEAN"$'\n'"preamble fixtures S01_movement_guard epilogue$CLEAN$CLEAN"
+-sandbox; expect D09_only_013_and_014 0 '21 passed, 1 skipped, of 22' only3a -- run
++sandbox; expect D09_only_013_and_014 0 '26 passed, 1 skipped, of 27' only3a -- run
+ sandbox; expect D10_only_013_and_014_loads_015 0 '2 passed' only3a -- run 'S01*'
+ sessions D11_only_013_and_014_sessions "state"$'\n'"preamble fixtures migration_015_body T00_installed_objects epilogue$CLEAN"$'\n'"preamble fixtures migration_015_body S01_movement_guard epilogue$CLEAN$CLEAN"
+ sandbox; expect D04_partial 2 'only partly installed' partial -- run
+@@ -157,28 +163,49 @@
+ sandbox; expect D07_left_installed_stops 4 'A guard fired' absent:leak -- run
+ sandbox; expect D08_missing_refusal 1 'FAIL   R01_013_twice' absent:norefusal -- run
+ 
++# All Stage 9 tests except its wrapper probe run in the 013–014-only profile.
++STAGE9_TESTS="$(cd "$SUPABASE/tests/stage9/tests" && ls *.sql | sed 's/[.]sql$//' | LC_ALL=C sort | grep -v '^T00_' | tr '\n' ' ')"
++
+ # 013–014-only profile must work with the 015 migration file entirely absent.
+ sandbox; rm "$M/015_stage3b_stock_receipts.sql"
+-expect E01_3a_check_without_015 0 '17 test files are accepted' absent -- check-3a
++expect E01_3a_check_without_015 0 '55 test files are accepted' absent -- check-3a
+ expect E02_3a_no_receipt_tests 2 'no Stage 3A-only tests match' absent -- run-3a 'G*'
+ sessions E03_no_connections ''
+-expect E04_3a_absent 0 '20 passed, 0 skipped, of 20' absent -- run-3a
++expect E04_3a_absent 0 '61 passed, 0 skipped, of 61' absent -- run-3a
+ want="state"
+-for t in T00_installed_objects A01_access_and_rls C01_cost_history C02_cost_history_bypass C03_update_unit_cost C04_cost_history_mismatch C05_future_revision \
+-         D01_account_deletion M01_movement_backfill S01_movement_guard S02_adjust_stock_v2 S03_import_v2 S04_append_only S05_reorder_received \
+-         A08_200_lines E03_price_snapshots F11_append_only_triggers; do
+-  case "$t" in M*) want="$want"$'\n'"preamble fixtures before_013 migration_013_body migration_014_body $t epilogue$CLEAN";;
++for t in T00_installed_objects T01_attestation A01_access_and_rls C01_cost_history C02_cost_history_bypass C03_update_unit_cost C04_cost_history_mismatch C05_future_revision \
++         D01_account_deletion L01_reorder_lifecycle L02_reorder_access L03_reorder_rollback M01_movement_backfill P01_import_provenance \
++         S01_movement_guard S02_adjust_stock_v2 S03_import_v2 S04_append_only S05_reorder_received $STAGE9_TESTS; do
++  case "$t" in M01*) want="$want"$'\n'"preamble fixtures before_013 migration_013_body migration_014_body $t epilogue$CLEAN";;
+     *) want="$want"$'\n'"preamble fixtures migration_013_body migration_014_body $t epilogue$CLEAN";; esac
+ done
+ want="$want"$'\n'"preamble migration_013_body migration_013_body epilogue$CLEAN"
+ want="$want"$'\n'"preamble migration_013_body migration_014_body migration_014_body epilogue$CLEAN"
+-want="$want"$'\n'"preamble migration_014_body epilogue$CLEAN$CLEAN"
++want="$want"$'\n'"preamble migration_014_body epilogue$CLEAN"$COST_REFUSALS"$CLEAN"
+ sessions E05_3a_absent_sessions "$want"
+-sandbox; expect E06_3a_only_installed 0 '18 passed, 1 skipped, of 19' only3a -- run-3a
+-sandbox; expect E07_3a_loads_no_015 0 '2 passed' only3a -- run-3a 'S05*'
+-sessions E08_3a_only_sessions "state"$'\n'"preamble fixtures T00_installed_objects epilogue$CLEAN"$'\n'"preamble fixtures S05_reorder_received epilogue$CLEAN$CLEAN"
++sandbox; expect E06_3a_only_installed 0 '58 passed, 1 skipped, of 59' only3a -- run-3a
++sandbox; expect E07_3a_loads_no_015 0 '3 passed' only3a -- run-3a 'S05*'
++sessions E08_3a_only_sessions "state"$'\n'"preamble fixtures T00_installed_objects epilogue$CLEAN"$'\n'"preamble fixtures T01_attestation epilogue$CLEAN"$'\n'"preamble fixtures S05_reorder_received epilogue$CLEAN$CLEAN"
+ sandbox; expect E09_3a_refuses_stage3b 2 'refuses an installed migration 015' installed -- run-3a
+ sessions E10_3a_refusal_readonly 'state'
++
++sandbox; expect E11_wrong_definitions_stop_the_run 1 'FAIL   T01_attestation' only3a:T01_attestation -- run-3a
++sessions E12_nothing_after_failed_attestation "state"$'\n'"preamble fixtures T00_installed_objects epilogue$CLEAN"$'\n'"preamble fixtures T01_attestation epilogue$CLEAN$CLEAN"
++
++# attest NAME EXIT_CODE PATTERN SED_SCRIPT  -> the generator on a changed copy of 014
++attest() {
++  local out rc
++  sed "$4" "$SUPABASE/migrations/014_stage3a_import_batches_cost_rpcs.sql" > "$WORK/014.sql"
++  out="$("$PY" -I -B "$ROOT/support/attestation.py" "$SUPABASE/migrations/013_stage3a_inventory_hardening.sql" "$WORK/014.sql" \
++    "$SUPABASE/migrations/002_stage7b_business_inventory.sql" 2>&1)"; rc=$?
++  if [ "$rc" -eq "$2" ] && printf '%s' "$out" | grep -q -- "$3"; then PASSED=$((PASSED + 1)); echo "PASS  $1"
++  else FAILED=$((FAILED + 1)); echo "FAIL  $1 (exit $rc)"; fi
++}
++attest F01_attestation_is_written 0 'CREATE FUNCTION rt_ref.transition_reorder_item(' ''
++attest F02_changed_body_reaches_the_reference 0 'v_marker_of_this_test' 's/p_next_status$/p_next_status -- v_marker_of_this_test/'
++attest F03_missing_lock_is_refused 1 'amend_reorder_item: lock step missing' 's/^  FOR UPDATE OF r;/  ;/'
++attest F04_unknown_statement_is_refused 1 'statement not recognised' 's/^COMMIT;$/DROP TABLE public.x; COMMIT;/'
++attest F05_missing_function_is_refused 1 'REFUSED' 's/FUNCTION public.queue_reorder_item/FUNCTION public.other_item/'
+ 
+ for f in "$ROOT/run_tests.sh" "$ROOT/selftest/runner_selftests.sh"; do
+   /bin/bash -n "$f" || FAILED=$((FAILED + 1))
+diff -ruN a/supabase/tests/stage3a/support/attestation.py b/supabase/tests/stage3a/support/attestation.py
+--- a/supabase/tests/stage3a/support/attestation.py	1970-01-01 05:30:00
++++ b/supabase/tests/stage3a/support/attestation.py	2026-12-21 18:08:45
+@@ -0,0 +1,422 @@
++#!/usr/bin/env python3
++"""
++Writes the Stage 3A schema attestation (T01) from migrations 013 and 014. PINNED.
++
++    python3 -I attestation.py 013.sql 014.sql [002.sql] > T01_attestation.sql
++
++This script only reads files and prints SQL. It never connects.
++
++The printed SQL runs inside the runner's rolled-back test transaction. It builds a
++reference copy of every Stage 3A object from the text of the two migration files in
++a scratch schema (rt_ref), then compares the installed objects with that copy as
++PostgreSQL itself describes them:
++  functions    source text, arguments, result, language, settings, security, owner
++               and privileges; no other function of the same name
++  triggers     full definition, enabled state; no missing or extra trigger
++  tables       columns, defaults, identity, constraints, indexes, policies, row
++               level security, owner, table and column privileges
++  locks        every trusted function takes its row locks in the approved order
++It fails closed: a statement that is not recognised here stops the generation.
++Functions and tables that 013 and 014 do not define are not compared.
++"""
++
++import re
++import sys
++
++REF = "rt_ref"
++# Tables that existed before 013. Only what 013 and 014 add to them is compared.
++EXISTING = ("products", "inventory_movements", "reorder_queue_items", "businesses")
++# Tables whose privileges 013 and 014 set completely.
++CREATED = ("inventory_import_batches", "product_cost_changes")
++
++# Triggers of these tables that come from 002. A third file argument (002) makes
++# this script check that the text is still the same there.
++OLD_TRIGGERS = {
++    "trg_protect_product_stock_columns": """CREATE TRIGGER trg_protect_product_stock_columns
++  BEFORE INSERT OR UPDATE ON public.products
++  FOR EACH ROW
++  EXECUTE FUNCTION public.protect_product_stock_columns()""",
++    "trg_prevent_movement_mutation": """CREATE TRIGGER trg_prevent_movement_mutation
++  BEFORE UPDATE OR DELETE ON public.inventory_movements
++  FOR EACH ROW
++  EXECUTE FUNCTION public.prevent_movement_mutation()""",
++    "trg_protect_reorder_queue_columns": """CREATE TRIGGER trg_protect_reorder_queue_columns
++  BEFORE INSERT OR UPDATE ON public.reorder_queue_items
++  FOR EACH ROW
++  EXECUTE FUNCTION public.protect_reorder_queue_columns()""",
++}
++
++PROFILE = "FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE"
++# Text that must appear in this order in each function, comments left out.
++LOCK_ORDER = {
++    "adjust_inventory_stock": (PROFILE, "FOR SHARE OF b", "FOR UPDATE OF p",
++                               "UPDATE public.products", "INSERT INTO public.inventory_movements"),
++    "import_inventory_batch": (PROFILE, "FROM public.businesses AS b", "FOR UPDATE;",
++                               "FROM public.products AS p", "FOR UPDATE;",
++                               "INSERT INTO public.inventory_movements"),
++    "receive_reorder_item": (PROFILE, "FOR SHARE OF b", "FOR UPDATE OF r",
++                             "IF v_reorder.status <> 'ordered'", "FOR UPDATE OF p",
++                             "public.adjust_inventory_stock(", "UPDATE public.reorder_queue_items"),
++    "adjust_inventory_stock_v2": (PROFILE, "FOR SHARE OF b", "FROM public.products AS p", "FOR UPDATE;",
++                                  "FROM public.inventory_movements AS m", "UPDATE public.products"),
++    "import_inventory_batch_v2": (PROFILE, "FROM public.businesses AS b", "FOR UPDATE;",
++                                  "FROM public.inventory_import_batches AS ib",
++                                  "public.import_inventory_batch("),
++    "update_product_unit_cost": (PROFILE, "FOR SHARE OF b", "FROM public.products AS p", "FOR UPDATE;",
++                                 "FROM public.product_cost_changes AS c", "UPDATE public.products"),
++    "queue_reorder_item": (PROFILE, "FOR SHARE OF b", "FOR UPDATE OF p",
++                           "INSERT INTO public.reorder_queue_items"),
++    "amend_reorder_item": (PROFILE, "FOR SHARE OF b", "FOR UPDATE OF r",
++                           "IF v_reorder.status <> p_expected_status", "UPDATE public.reorder_queue_items"),
++    "transition_reorder_item": (PROFILE, "FOR SHARE OF b", "FOR UPDATE OF r",
++                                "IF v_reorder.status <> p_expected_status", "UPDATE public.reorder_queue_items"),
++}
++
++
++class Refused(Exception):
++    pass
++
++
++def split_statements(src):
++    """Splits at ';' outside comments, strings and dollar quotes. Comments between statements go."""
++    out, i, n = [], 0, len(src)
++    buf = []
++    while i < n:
++        c = src[i]
++        if src.startswith("--", i):
++            j = src.find("\n", i)
++            i = n if j < 0 else j
++            continue
++        if src.startswith("/*", i):
++            raise Refused("block comments are not supported")
++        if c in "'\"":
++            j = i + 1
++            while True:
++                j = src.find(c, j)
++                if j < 0:
++                    raise Refused("unterminated quote")
++                if src.startswith(c, j + 1):
++                    j += 2
++                    continue
++                break
++            buf.append(src[i:j + 1])
++            i = j + 1
++            continue
++        m = re.match(r"\$([A-Za-z_][A-Za-z0-9_]*)?\$", src[i:i + 70]) if c == "$" else None
++        if m:
++            j = src.find(m.group(0), i + len(m.group(0)))
++            if j < 0:
++                raise Refused("unterminated dollar quote")
++            j += len(m.group(0))
++            buf.append(src[i:j])
++            i = j
++            continue
++        if c == ";":
++            out.append("".join(buf).strip())
++            buf = []
++        else:
++            buf.append(c)
++        i += 1
++    if "".join(buf).strip():
++        raise Refused("text after the last statement")
++    return [s for s in out if s]
++
++
++def without_comments(body):
++    return re.sub(r"--[^\n]*", "", body)
++
++
++def check_lock_order(name, body):
++    text, pos = without_comments(body), 0
++    for step in LOCK_ORDER[name]:
++        found = text.find(step, pos)
++        if found < 0:
++            raise Refused("%s: lock step missing or out of order: %s" % (name, step))
++        pos = found + len(step)
++
++
++def squash(text):
++    return " ".join(text.split())
++
++
++def quoted(text):
++    return "'" + text.replace("'", "''") + "'"
++
++
++def reference(sources):
++    """Returns (statements that build the reference, function names, added columns)."""
++    build, functions, bodies, added = [], [], {}, []
++
++    def move(statement, keyword):
++        """Points the first `keyword public.x` of a statement at the reference schema."""
++        new, count = re.subn(r"(\b%s\s+)public\." % keyword, r"\g<1>%s." % REF, statement, count=1)
++        if count != 1:
++            raise Refused("no target in: " + squash(statement)[:90])
++        return new
++
++    for statement in [s for src in sources for s in split_statements(src)]:
++        head = squash(statement)
++        m = re.match(r"CREATE (?:OR REPLACE )?FUNCTION public\.(\w+)\(", head)
++        if m:
++            name = m.group(1)
++            body = re.search(r"\bAS \$\$(.*)\$\$\Z", statement, re.S)
++            if not body or name in functions:
++                raise Refused("unexpected function form: " + name)
++            functions.append(name)
++            bodies[name] = body.group(1)
++            build.append(move(statement, "FUNCTION"))
++        elif re.match(r"CREATE TABLE public\.(%s) \(" % "|".join(CREATED), head):
++            build.append(move(statement, "TABLE"))
++        elif re.match(r"CREATE (UNIQUE )?INDEX \w+ ON public\.", head) \
++                or re.match(r"CREATE (CONSTRAINT )?TRIGGER \w+ ", head) \
++                or re.match(r"CREATE POLICY \w+ ON public\.", head):
++            build.append(move(statement, "ON"))
++        elif re.match(r"ALTER TABLE public\.\w+ (DISABLE|ENABLE) TRIGGER trg_prevent_movement_mutation$", head):
++            pass    # switched off for the backfill and on again; the state is compared
++        elif re.match(r"ALTER TABLE public\.\w+ (ADD (COLUMN|CONSTRAINT)|ALTER COLUMN|OWNER TO postgres"
++                      r"|ENABLE ROW LEVEL SECURITY)\b", head):
++            table = re.match(r"ALTER TABLE public\.(\w+)", head).group(1)
++            added += [(table, c) for c in re.findall(r"\bADD COLUMN (\w+)", head)]
++            build.append(move(statement, "TABLE"))
++        elif re.match(r"ALTER FUNCTION public\.\w+\([^)]*\) OWNER TO postgres$", head):
++            build.append(move(statement, "FUNCTION"))
++        elif re.match(r"(GRANT|REVOKE) ", head):
++            # Several objects may be listed; keep those that have a reference copy.
++            m = re.match(r"((?:GRANT|REVOKE) .*?) ON (TABLE |FUNCTION |SEQUENCE )?(public\..*) ((?:TO|FROM) [\w, ]+)$", head)
++            if not m:
++                raise Refused("unexpected privilege statement: " + head[:90])
++            kind = m.group(2) or ""
++            for target in re.findall(r"public\.(\w+(?:\([^)]*\))?)", m.group(3)):
++                if kind == "FUNCTION " and target.split("(")[0] not in functions:
++                    continue    # a function of 002: T00 checks its effective privileges
++                build.append("%s ON %s%s.%s %s" % (m.group(1), kind, REF, target, m.group(4)))
++        elif head in ("BEGIN", "COMMIT") or re.match(
++                r"SET LOCAL lock_timeout = '10s'$|DO \$(pre|post)\$|LOCK TABLE public\.inventory_movements "
++                r"|UPDATE public\.inventory_movements AS m SET movement_seq = |SELECT pg_catalog\.setval\(", head):
++            pass    # wrapper, preconditions and the one-time backfill: nothing that stays
++        else:
++            raise Refused("statement not recognised: " + head[:90])
++
++    for name in LOCK_ORDER:
++        if name not in bodies:
++            raise Refused("function missing from the migrations: " + name)
++        check_lock_order(name, bodies[name])
++    return build, functions, added
++
++
++COMPARE = r"""DO $attest$
++DECLARE
++  v_problems text[];
++  v_problem text;
++BEGIN
++  WITH want_functions AS (
++    SELECT p.oid, p.proname, pg_catalog.pg_get_function_identity_arguments(p.oid) AS args
++    FROM pg_catalog.pg_proc AS p WHERE p.pronamespace = 'rt_ref'::regnamespace
++      AND p.proname NOT IN ('acl_text', 'function_facts')    -- helpers of this file
++  ), have_functions AS (
++    SELECT p.oid, p.proname, pg_catalog.pg_get_function_identity_arguments(p.oid) AS args
++    FROM pg_catalog.pg_proc AS p
++    WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN (SELECT w.proname FROM want_functions AS w)
++  ), relations AS (
++    SELECT c.oid, c.relname, c.relnamespace = 'rt_ref'::regnamespace AS wanted
++    FROM pg_catalog.pg_class AS c
++    WHERE c.relkind = 'r' AND c.relnamespace IN ('rt_ref'::regnamespace, 'public'::regnamespace)
++      AND c.relname = ANY (ARRAY[@TABLES@])
++  ), facts AS (
++    -- Functions
++    SELECT true AS wanted, 'function ' || w.proname || '(' || w.args || ')' AS object, f.aspect, f.value
++    FROM want_functions AS w CROSS JOIN LATERAL rt_ref.function_facts(w.oid) AS f
++    UNION ALL
++    SELECT false, 'function ' || h.proname || '(' || h.args || ')', f.aspect, f.value
++    FROM have_functions AS h CROSS JOIN LATERAL rt_ref.function_facts(h.oid) AS f
++    -- Triggers
++    UNION ALL
++    SELECT r.wanted, 'trigger ' || r.relname || '.' || t.tgname, 'definition',
++      pg_catalog.concat_ws(' ', t.tgenabled::text, pg_catalog.replace(pg_catalog.pg_get_triggerdef(t.oid), ' ON rt_ref.', ' ON public.'))
++    FROM relations AS r JOIN pg_catalog.pg_trigger AS t ON t.tgrelid = r.oid AND NOT t.tgisinternal
++    -- Columns: all of the new tables, only the added ones of the older tables
++    UNION ALL
++    SELECT r.wanted, 'column ' || r.relname || '.' || a.attname, 'definition',
++      pg_catalog.concat_ws(' ', pg_catalog.format_type(a.atttypid, a.atttypmod), a.attnotnull, 'identity=' || a.attidentity::text,
++        'generated=' || a.attgenerated::text, pg_catalog.pg_get_expr(d.adbin, d.adrelid))
++    FROM relations AS r
++    JOIN pg_catalog.pg_attribute AS a ON a.attrelid = r.oid AND a.attnum > 0 AND NOT a.attisdropped
++    LEFT JOIN pg_catalog.pg_attrdef AS d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
++    WHERE r.relname = ANY (ARRAY[@CREATED@]) OR r.relname || '.' || a.attname = ANY (ARRAY[@ADDED@])
++    -- Constraints and indexes
++    UNION ALL
++    SELECT r.wanted, 'constraint ' || r.relname || '.' || c.conname, 'definition',
++      pg_catalog.concat_ws(' ', c.convalidated, pg_catalog.pg_get_constraintdef(c.oid))
++    FROM relations AS r JOIN pg_catalog.pg_constraint AS c ON c.conrelid = r.oid AND c.contype IN ('c', 'f', 'p', 'u', 'x')
++    UNION ALL
++    SELECT r.wanted, 'index ' || r.relname || '.' || i.relname, 'definition',
++      pg_catalog.concat_ws(' ', x.indisvalid, x.indisready, x.indisunique,
++        pg_catalog.replace(pg_catalog.pg_get_indexdef(i.oid), ' ON rt_ref.', ' ON public.'))
++    FROM relations AS r JOIN pg_catalog.pg_index AS x ON x.indrelid = r.oid JOIN pg_catalog.pg_class AS i ON i.oid = x.indexrelid
++    -- Owner, row level security, policies and privileges
++    UNION ALL
++    SELECT r.wanted, 'table ' || r.relname, 'owner and row level security',
++      pg_catalog.concat_ws(' ', pg_catalog.pg_get_userbyid(c.relowner), c.relrowsecurity, c.relforcerowsecurity)
++    FROM relations AS r JOIN pg_catalog.pg_class AS c ON c.oid = r.oid WHERE r.relname = ANY (ARRAY[@CREATED@])
++    UNION ALL
++    SELECT r.wanted, 'policy ' || r.relname || '.' || p.polname, 'definition',
++      pg_catalog.concat_ws(' ', p.polcmd, p.polpermissive, p.polroles::regrole[]::text,
++        pg_catalog.pg_get_expr(p.polqual, p.polrelid), pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid))
++    FROM relations AS r JOIN pg_catalog.pg_policy AS p ON p.polrelid = r.oid WHERE r.relname = ANY (ARRAY[@CREATED@])
++    UNION ALL
++    SELECT r.wanted, 'table ' || r.relname, 'privileges', rt_ref.acl_text(COALESCE(c.relacl, pg_catalog.acldefault('r', c.relowner)))
++    FROM relations AS r JOIN pg_catalog.pg_class AS c ON c.oid = r.oid
++    UNION ALL
++    SELECT r.wanted, 'column ' || r.relname || '.' || a.attname, 'privileges', rt_ref.acl_text(a.attacl)
++    FROM relations AS r JOIN pg_catalog.pg_attribute AS a ON a.attrelid = r.oid AND a.attnum > 0 AND NOT a.attisdropped
++    WHERE rt_ref.acl_text(a.attacl) <> ''
++    UNION ALL
++    SELECT s.relnamespace = 'rt_ref'::regnamespace, 'sequence ' || s.relname, 'privileges',
++      rt_ref.acl_text(COALESCE(s.relacl, pg_catalog.acldefault('s', s.relowner)))
++    FROM pg_catalog.pg_class AS s
++    WHERE s.relkind = 'S' AND s.relname = 'inventory_movements_movement_seq_seq'
++      AND s.relnamespace IN ('rt_ref'::regnamespace, 'public'::regnamespace)
++  ), compared AS (
++    SELECT COALESCE(w.object, h.object) AS object, COALESCE(w.aspect, h.aspect) AS aspect,
++      w.value AS want, h.value AS have, w.object IS NOT NULL AS wanted, h.object IS NOT NULL AS found
++    FROM (SELECT * FROM facts WHERE wanted) AS w
++    FULL JOIN (SELECT * FROM facts WHERE NOT wanted) AS h ON h.object = w.object AND h.aspect = w.aspect
++  )
++  SELECT pg_catalog.array_agg(
++    CASE WHEN NOT c.found THEN 'MISSING ' WHEN NOT c.wanted THEN 'UNEXPECTED ' ELSE 'DIFFERENT ' END
++      || c.object || ' (' || c.aspect || ')' ORDER BY c.object, c.aspect)
++  INTO v_problems
++  FROM compared AS c
++  WHERE NOT (c.wanted AND c.found AND c.want IS NOT DISTINCT FROM c.have)
++    -- Constraints and indexes that the older tables had before 013 have no reference.
++    AND NOT (NOT c.wanted AND c.object ~ '^(constraint|index) (@OLDER@)\.');
++
++  FOREACH v_problem IN ARRAY COALESCE(v_problems, '{}') LOOP
++    RAISE NOTICE 'ATTEST %', v_problem;
++  END LOOP;
++  IF v_problems IS NOT NULL THEN
++    RAISE EXCEPTION 'ATTEST the installed schema differs from migrations 013 and 014 in % place(s)',
++      pg_catalog.cardinality(v_problems) USING ERRCODE = 'P0004';
++  END IF;
++END
++$attest$;
++
++-- The installed functions take their locks in the approved order and give up after 5 seconds.
++DO $locks$
++DECLARE
++  v_row record;
++  v_text text;
++  v_step text;
++  v_at integer;
++BEGIN
++  FOR v_row IN SELECT * FROM (VALUES
++@LOCKS@
++  ) AS v(name, steps) LOOP
++    SELECT pg_catalog.regexp_replace(p.prosrc, '--[^\n]*', '', 'g') INTO STRICT v_text
++    FROM pg_catalog.pg_proc AS p
++    WHERE p.pronamespace = 'public'::regnamespace AND p.proname = v_row.name AND 'lock_timeout=5s' = ANY (p.proconfig);
++    FOREACH v_step IN ARRAY v_row.steps LOOP
++      v_at := pg_catalog.strpos(v_text, v_step);
++      IF v_at = 0 THEN
++        RAISE EXCEPTION 'ATTEST %: lock step missing or out of order: %', v_row.name, v_step USING ERRCODE = 'P0004';
++      END IF;
++      v_text := pg_catalog.substr(v_text, v_at + pg_catalog.length(v_step));
++    END LOOP;
++  END LOOP;
++END
++$locks$;
++
++DO $done$
++BEGIN
++  RAISE NOTICE 'PASS FILE T01_attestation';
++END
++$done$;
++"""
++
++HELPERS = r"""-- Privileges of everybody except the owner, in a fixed order.
++CREATE FUNCTION rt_ref.acl_text(p_acl aclitem[]) RETURNS text LANGUAGE sql STABLE SET search_path = '' AS $help$
++  SELECT COALESCE(pg_catalog.string_agg(pg_catalog.concat_ws(':',
++    CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(x.grantee) END, x.privilege_type, x.is_grantable), ' '
++    ORDER BY x.grantee, x.privilege_type, x.is_grantable), '')
++  FROM pg_catalog.aclexplode(p_acl) AS x WHERE x.grantee <> x.grantor
++$help$;
++
++CREATE FUNCTION rt_ref.function_facts(p_function oid) RETURNS TABLE (aspect text, value text)
++LANGUAGE sql STABLE SET search_path = '' AS $help$
++  SELECT f.aspect, f.value
++  FROM pg_catalog.pg_proc AS p
++  JOIN pg_catalog.pg_language AS l ON l.oid = p.prolang
++  CROSS JOIN LATERAL (VALUES
++    ('source', p.prosrc),
++    ('arguments', pg_catalog.pg_get_function_arguments(p.oid)),
++    ('result', pg_catalog.pg_get_function_result(p.oid)),
++    ('settings', (SELECT pg_catalog.string_agg(c.setting, ' ' ORDER BY c.setting) FROM pg_catalog.unnest(p.proconfig) AS c(setting))),
++    ('kind', pg_catalog.concat_ws(' ', l.lanname, p.prokind, p.provolatile, p.proparallel,
++      'definer=' || p.prosecdef::text, 'strict=' || p.proisstrict::text, 'leakproof=' || p.proleakproof::text)),
++    ('owner', pg_catalog.pg_get_userbyid(p.proowner)::text),
++    ('privileges', rt_ref.acl_text(COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))))
++  ) AS f(aspect, value)
++  WHERE p.oid = p_function
++$help$;
++"""
++
++GATE = """DO $gate$
++BEGIN
++  IF current_setting('rtest.harness_txid', true) IS DISTINCT FROM txid_current()::text
++     OR now() >= statement_timestamp() OR current_user <> 'postgres' THEN
++    RAISE EXCEPTION 'run this file through run_tests.sh' USING ERRCODE = 'P0004';
++  END IF;
++END
++$gate$;
++"""
++
++
++def generate(sources, source_002=None):
++    build, functions, added = reference(sources)
++    if source_002 is not None:
++        known = {squash(s) for s in split_statements(source_002) if s.startswith("CREATE TRIGGER")}
++        for name, text in OLD_TRIGGERS.items():
++            if squash(text) not in known:
++                raise Refused("trigger differs from migration 002: " + name)
++    names = lambda items: ", ".join(quoted(i) for i in items)
++    parts = ["-- T01_attestation | written by support/attestation.py from migrations 013 and 014. Do not edit.\n",
++             GATE, "CREATE SCHEMA %s;\n" % REF]
++    for table in EXISTING:
++        parts.append("CREATE TABLE %s.%s (LIKE public.%s);\n" % (REF, table, table))
++    # 013 adds these columns again below, from its own text.
++    parts += ["ALTER TABLE %s.%s DROP COLUMN %s;\n" % (REF, t, c) for t, c in added]
++    # 002 lets the application read the stock history; 013 leaves that grant alone.
++    parts.append("GRANT SELECT ON TABLE %s.inventory_movements TO authenticated;\n" % REF)
++    parts += [s + ";\n" for s in build]
++    parts += [re.sub(r"ON public\.", "ON %s." % REF, t, count=1) + ";\n" for t in OLD_TRIGGERS.values()]
++    parts.append(HELPERS)
++    compare = COMPARE
++    for key, value in {
++        # businesses is only a target for the shared REVOKE and GRANT lists of 013.
++        "@TABLES@": names([t for t in EXISTING if t != "businesses"] + list(CREATED)),
++        "@CREATED@": names(CREATED),
++        "@ADDED@": names("%s.%s" % pair for pair in added),
++        "@OLDER@": "|".join(EXISTING),
++        "@LOCKS@": ",\n".join("    (%s, ARRAY[%s])" % (quoted(n), names(steps)) for n, steps in LOCK_ORDER.items()),
++    }.items():
++        compare = compare.replace(key, value)
++    parts.append(compare)
++    return "\n".join(parts)
++
++
++def main(argv):
++    if len(argv) not in (3, 4):
++        print("usage: attestation.py 013.sql 014.sql [002.sql]", file=sys.stderr)
++        return 2
++    try:
++        texts = [open(path, encoding="utf-8").read() for path in argv[1:]]
++        sql = generate(texts[:2], texts[2] if len(texts) == 3 else None)
++    except (OSError, UnicodeDecodeError, Refused) as e:
++        print("REFUSED: %s" % e, file=sys.stderr)
++        return 1
++    sys.stdout.write(sql)
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv))
+diff -ruN a/supabase/tests/stage3a/support/change_cost.sql b/supabase/tests/stage3a/support/change_cost.sql
+--- a/supabase/tests/stage3a/support/change_cost.sql	1970-01-01 05:30:00
++++ b/supabase/tests/stage3a/support/change_cost.sql	2026-12-21 18:08:45
+@@ -0,0 +1,17 @@
++-- support/change_cost.sql | changes one cost, to test how 014 refuses (R06 and R07).
++-- With only 013 installed there is no cost function yet, so the cost changes without
++-- history: 014 must refuse that. With 014 it uses the normal function.
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000101","role":"authenticated"}';
++DO $t$
++BEGIN
++  IF to_regprocedure('public.update_product_unit_cost(uuid,uuid,numeric,text)') IS NULL THEN
++    UPDATE public.products SET unit_cost = 41 WHERE id = '9a1e5000-0000-4000-8000-000000000301';
++  ELSE
++    PERFORM public.update_product_unit_cost('9a1e5000-0000-4000-8000-000000000301', '9a1e5000-0000-4000-8000-000000000a01', 41, 'Refusal test');
++  END IF;
++  IF (SELECT p.unit_cost = 41 AND p.cost_revision = 2 FROM public.products AS p WHERE p.id = '9a1e5000-0000-4000-8000-000000000301') IS NOT TRUE THEN
++    RAISE EXCEPTION 'the cost was not changed' USING ERRCODE = 'P0004';
++  END IF;
++END
++$t$;
++SET LOCAL request.jwt.claims = '';
+diff -ruN a/supabase/tests/stage3a/support/state.sql b/supabase/tests/stage3a/support/state.sql
+--- a/supabase/tests/stage3a/support/state.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/support/state.sql	2026-12-21 18:08:45
+@@ -1,6 +1,7 @@
+ -- support/state.sql - PINNED, READ-ONLY. Run in its own session before the first test,
+ -- after every test and on exit. Checks the server identity, then reports whether
+--- migrations 013 to 015 are absent, installed, only3a (013 and 014 without 015) or partial.
++-- the object NAMES of migrations 013 to 015 are absent, installed, only3a (013 and 014 without 015) or partial.
++-- The definitions behind the names are compared by T01 (attestation.py).
+ SET SESSION default_transaction_read_only = on;
+ SELECT pg_catalog.set_config('rtguard.expected_sysid', :'rt_expected_sysid', false) AS rt_expected_sysid_loaded;
+ 
+@@ -20,6 +21,9 @@
+   IF EXISTS (SELECT 1 FROM pg_catalog.pg_constraint AS c WHERE c.conname IN ('rt_s3a_refuse_cost', 'rt_s3b_refuse_received')) THEN
+     RAISE EXCEPTION 'RTGRD state: a test constraint was left behind' USING ERRCODE = 'RTGRD';
+   END IF;
++  IF pg_catalog.to_regnamespace('rt_ref') IS NOT NULL THEN
++    RAISE EXCEPTION 'RTGRD state: the reference schema of the attestation was left behind' USING ERRCODE = 'RTGRD';
++  END IF;
+ 
+   SELECT
+     (SELECT pg_catalog.count(*) FROM pg_catalog.pg_attribute AS a
+@@ -34,7 +38,8 @@
+         WHERE p.pronamespace = 'public'::regnamespace
+           AND p.proname IN ('track_product_cost_revision', 'guard_inventory_movement_insert', 'write_product_cost_change',
+                             'check_product_cost_transition', 'check_import_movement_batch', 'check_cost_change_revision_reached',
+-                            'adjust_inventory_stock_v2', 'import_inventory_batch_v2', 'update_product_unit_cost'))
++                            'adjust_inventory_stock_v2', 'import_inventory_batch_v2', 'update_product_unit_cost',
++                            'queue_reorder_item', 'amend_reorder_item', 'transition_reorder_item'))
+   INTO v_found;
+ 
+   SELECT
+@@ -51,8 +56,8 @@
+ 
+   RAISE NOTICE 'S3A_STATE=%', CASE
+     WHEN v_found = 0 AND v_found_015 = 0 THEN 'absent'
+-    WHEN v_found = 17 AND v_found_015 = 0 THEN 'only3a'
+-    WHEN v_found = 17 AND v_found_015 = 7 THEN 'installed'
++    WHEN v_found = 20 AND v_found_015 = 0 THEN 'only3a'
++    WHEN v_found = 20 AND v_found_015 = 7 THEN 'installed'
+     ELSE 'partial'
+   END;
+ END
+diff -ruN a/supabase/tests/stage3a/tests/D01_account_deletion.sql b/supabase/tests/stage3a/tests/D01_account_deletion.sql
+--- a/supabase/tests/stage3a/tests/D01_account_deletion.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/tests/D01_account_deletion.sql	2026-12-21 18:09:06
+@@ -24,11 +24,11 @@
+ DECLARE
+   v_id uuid;
+ BEGIN
+-  INSERT INTO public.reorder_queue_items (business_id, product_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301');
+-  INSERT INTO public.reorder_queue_items (business_id, product_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302') RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'cancelled' WHERE id = v_id;
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 5) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', NULL, NULL);
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', NULL, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'cancelled');
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 5, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   PERFORM public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a04', v_id, 2, 'First part');
+ END
+ $t$;
+diff -ruN a/supabase/tests/stage3a/tests/G01_reorder_receipts.sql b/supabase/tests/stage3a/tests/G01_reorder_receipts.sql
+--- a/supabase/tests/stage3a/tests/G01_reorder_receipts.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/tests/G01_reorder_receipts.sql	2026-12-21 18:09:06
+@@ -22,8 +22,8 @@
+   v_msg text;
+   v_hint text;
+ BEGIN
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 10) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 10, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+ 
+   -- Three deliveries for one order of 10. The cost changes in between.
+   r1 := public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a01', v_id, 4, '  First box ');
+@@ -95,8 +95,8 @@
+     GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
+     ASSERT v_state = '22023' AND v_msg LIKE 'This idempotency key was already used%' AND v_hint = 'idempotency_key_conflict', 'same key, stock without a reorder: got ' || v_state || ' ' || v_msg;
+   END;
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 5) RETURNING id INTO v_other;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_other;
++  v_other := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 5, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_other, 'queued', 'ordered');
+   BEGIN
+     PERFORM public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a01', v_other, 4, 'First box');
+     ASSERT false, 'same key, other reorder: was not refused';
+@@ -123,15 +123,15 @@
+   v_hint text;
+ BEGIN
+   -- A reorder without a quantity: its first receipt completes it.
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', NULL) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', NULL, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   r := public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a07', v_id, 7, NULL);
+   ASSERT r->>'status' = 'received' AND r->'ordered_quantity' = 'null'::jsonb AND (r->>'received_quantity')::numeric = 7
+     AND (r->>'remaining_quantity')::numeric = 0, 'no quantity: ' || r::text;
+ 
+   -- What a request must contain, and which reorders can be received.
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000305', 6) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000305', 6, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   BEGIN
+     PERFORM public.receive_reorder_item_v2(NULL, v_id, 1, NULL);
+     ASSERT false, 'no key: was not refused';
+@@ -195,7 +195,7 @@
+     GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
+     ASSERT v_state = '22023' AND v_msg LIKE 'Receiving note must be%', 'long note: got ' || v_state || ' ' || v_msg;
+   END;
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 3) RETURNING id INTO v_other;
++  v_other := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 3, NULL)->>'id')::uuid;
+   BEGIN
+     PERFORM public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a08', v_other, 1, NULL);
+     ASSERT false, 'not ordered yet: was not refused';
+@@ -209,14 +209,14 @@
+   r := public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a08', v_id, 2, NULL);
+   ASSERT r->>'status' = 'ordered', 'part: ' || r::text;
+   BEGIN
+-    UPDATE public.reorder_queue_items SET suggested_quantity = 8 WHERE id = v_id;
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 8, NULL);
+     ASSERT false, 'higher quantity: was not refused';
+   EXCEPTION WHEN others THEN
+     GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
+     ASSERT v_state = '22023' AND v_msg LIKE 'The quantity cannot be changed after stock has been received.%', 'higher quantity: got ' || v_state || ' ' || v_msg;
+   END;
+   BEGIN
+-    UPDATE public.reorder_queue_items SET suggested_quantity = NULL WHERE id = v_id;
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', NULL, NULL);
+     ASSERT false, 'no quantity any more: was not refused';
+   EXCEPTION WHEN others THEN
+     GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
+@@ -230,15 +230,14 @@
+     ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'owner sets received_quantity: got ' || v_state || ' ' || v_msg;
+   END;
+   BEGIN
+-    UPDATE public.reorder_queue_items SET status = 'received' WHERE id = v_id;
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'received');
+     ASSERT false, 'owner sets received: was not refused';
+   EXCEPTION WHEN others THEN
+     GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
+     ASSERT v_state = '42501' AND v_msg LIKE 'Reorder items can only be marked received through receive_reorder_item.', 'owner sets received: got ' || v_state || ' ' || v_msg;
+   END;
+-  UPDATE public.reorder_queue_items SET suggested_quantity = 6, note = 'Rest delayed' WHERE id = v_id;
+-  ASSERT FOUND, 'the note can still change';
+-  UPDATE public.reorder_queue_items SET status = 'cancelled' WHERE id = v_id;
++  ASSERT public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 6, 'Rest delayed')->>'note' = 'Rest delayed', 'the note can still change';
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'cancelled');
+   ASSERT (SELECT q.status = 'cancelled' AND q.received_quantity = 2 FROM public.reorder_queue_items AS q WHERE q.id = v_id), 'what arrived stays recorded';
+   BEGIN
+     PERFORM public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a09', v_id, 1, NULL);
+@@ -261,8 +260,8 @@
+   v_hint text;
+ BEGIN
+   -- The old function follows the same rules and leaves a receipt too.
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 4) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 4, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   r := public.receive_reorder_item(v_id, 1, 'Old app');
+   ASSERT r->>'status' = 'ordered' AND r->>'reorder_id' = v_id::text AND (SELECT count(*) = 6 FROM jsonb_object_keys(r)), 'old function: ' || r::text;
+   BEGIN
+@@ -274,8 +273,8 @@
+   END;
+   r := public.receive_reorder_item(v_id, 3, NULL);
+   ASSERT r->>'status' = 'received' AND (SELECT count(*) = 2 FROM public.stock_receipts AS s WHERE s.reorder_id = v_id), 'old function, rest: ' || r::text;
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 4) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 4, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   PERFORM set_config('rtest.reorder', v_id::text, true);
+ END
+ $t$;
+diff -ruN a/supabase/tests/stage3a/tests/G03_receipt_access.sql b/supabase/tests/stage3a/tests/G03_receipt_access.sql
+--- a/supabase/tests/stage3a/tests/G03_receipt_access.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/tests/G03_receipt_access.sql	2026-12-21 18:09:06
+@@ -19,8 +19,8 @@
+   v_msg text;
+   v_hint text;
+ BEGIN
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 5) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 5, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   PERFORM set_config('rtest.reorder', v_id::text, true);
+   PERFORM public.receive_reorder_item_v2('9a1e5000-0000-4000-8000-000000000a01', v_id, 2, NULL);
+   ASSERT (SELECT count(*) = 1 FROM public.stock_receipts), 'the owner sees the receipt';
+diff -ruN a/supabase/tests/stage3a/tests/G04_receipt_failures.sql b/supabase/tests/stage3a/tests/G04_receipt_failures.sql
+--- a/supabase/tests/stage3a/tests/G04_receipt_failures.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/tests/G04_receipt_failures.sql	2026-12-21 18:09:06
+@@ -16,11 +16,11 @@
+ DECLARE
+   v_id uuid;
+ BEGIN
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 5) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 5, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   PERFORM set_config('rtest.reorder', v_id::text, true);
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 5) RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 5, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   PERFORM set_config('rtest.reorder2', v_id::text, true);
+ END
+ $t$;
+diff -ruN a/supabase/tests/stage3a/tests/L01_reorder_lifecycle.sql b/supabase/tests/stage3a/tests/L01_reorder_lifecycle.sql
+--- a/supabase/tests/stage3a/tests/L01_reorder_lifecycle.sql	1970-01-01 05:30:00
++++ b/supabase/tests/stage3a/tests/L01_reorder_lifecycle.sql	2026-12-21 18:10:29
+@@ -0,0 +1,259 @@
++-- L01_reorder_lifecycle | queue, amend, order and cancel a reorder; results, conflicts and limits
++DO $t$
++BEGIN
++  IF current_setting('plpgsql.check_asserts') IS DISTINCT FROM 'on' THEN
++    RAISE EXCEPTION 'plpgsql.check_asserts is off, so ASSERT would check nothing' USING ERRCODE = 'P0004';
++  END IF;
++  ASSERT current_setting('rtest.harness_txid', true) = txid_current()::text
++    AND now() < statement_timestamp() AND current_user = 'postgres', 'run this file through run_tests.sh';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000101","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++DECLARE
++  v_id uuid;
++  v_other uuid;
++  r jsonb;
++  v_state text;
++  v_msg text;
++BEGIN
++  -- Queue: returns the saved row, trimmed, with the caller as author.
++  r := public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 4.5, '  Two bags ');
++  v_id := (r->>'id')::uuid;
++  ASSERT r = (SELECT to_jsonb(q) FROM public.reorder_queue_items AS q WHERE q.id = v_id), 'the function returns the saved row: ' || r::text;
++  ASSERT r->>'status' = 'queued' AND (r->>'suggested_quantity')::numeric = 4.5 AND r->>'note' = 'Two bags'
++    AND r->>'business_id' = '9a1e5000-0000-4000-8000-000000000201' AND r->>'product_id' = '9a1e5000-0000-4000-8000-000000000301' AND r->>'queued_by' = '9a1e5000-0000-4000-8000-000000000101', 'queued: ' || r::text;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 1, NULL);
++    ASSERT false, 'second queued reorder of the product: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23505' AND v_msg LIKE '%idx_reorder_active_per_product%', 'second queued reorder of the product: got ' || v_state || ' ' || v_msg;
++  END;
++
++  -- Amend: replaces both fields; nothing is saved when the status is not the expected one.
++  r := public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 6, 'Three bags');
++  ASSERT (r->>'suggested_quantity')::numeric = 6 AND r->>'note' = 'Three bags' AND r->>'status' = 'queued' AND r = (SELECT to_jsonb(q) FROM public.reorder_queue_items AS q WHERE q.id = v_id), 'amended: ' || r::text;
++  r := public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', NULL, '   ');
++  ASSERT r->'suggested_quantity' = 'null'::jsonb AND r->'note' = 'null'::jsonb, 'both can be cleared: ' || r::text;
++  ASSERT public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 9, 'Late') IS NULL, 'amending with an old status reports a conflict';
++  ASSERT r = (SELECT to_jsonb(q) FROM public.reorder_queue_items AS q WHERE q.id = v_id), 'a conflict saves nothing';
++
++  -- Order it. After that the same product can be queued again.
++  r := public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
++  ASSERT r->>'status' = 'ordered' AND r = (SELECT to_jsonb(q) FROM public.reorder_queue_items AS q WHERE q.id = v_id), 'ordered: ' || r::text;
++  ASSERT public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered') IS NULL AND public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'cancelled') IS NULL,
++    'a repeated or late change reports a conflict';
++  ASSERT public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 7, 'Confirmed')->>'note' = 'Confirmed', 'an ordered reorder can still be amended';
++  v_other := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 2, NULL)->>'id')::uuid;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'queued');
++    ASSERT false, 'ordered to queued: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'Invalid reorder status transition from ordered to queued.', 'ordered to queued: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'ordered');
++    ASSERT false, 'ordered to ordered: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'Invalid reorder status transition from ordered to ordered.', 'ordered to ordered: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', NULL);
++    ASSERT false, 'no next status: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'Invalid reorder status transition from ordered to <NULL>.', 'no next status: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'received');
++    ASSERT false, 'received without stock: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Reorder items can only be marked received through receive_reorder_item.', 'received without stock: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'received', 'cancelled');
++    ASSERT false, 'expected status received: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_expected_status must be%', 'expected status received: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, NULL, 1, NULL);
++    ASSERT false, 'amend without expected status: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_expected_status must be%', 'amend without expected status: got ' || v_state || ' ' || v_msg;
++  END;
++
++  -- A reorder of an archived product can be cancelled, but no new one can be queued.
++  UPDATE public.products SET is_active = false WHERE id = '9a1e5000-0000-4000-8000-000000000301';
++  ASSERT public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'cancelled')->>'status' = 'cancelled', 'cancelled although the product is archived';
++  ASSERT public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 1, NULL) IS NULL AND public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'cancelled') IS NULL, 'a cancelled reorder never changes again';
++  ASSERT public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_other, 'queued', 'cancelled')->>'status' = 'cancelled', 'a queued reorder can be cancelled directly';
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 1, NULL);
++    ASSERT false, 'archived product: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23503' AND v_msg LIKE 'Cannot queue reorder for an inactive or missing product.', 'archived product: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000304', 1, NULL);
++    ASSERT false, 'inactive product: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23503' AND v_msg LIKE 'Cannot queue reorder for an inactive or missing product.', 'inactive product: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000399', 1, NULL);
++    ASSERT false, 'unknown product: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23503' AND v_msg LIKE 'Cannot queue reorder for an inactive or missing product.', 'unknown product: got ' || v_state || ' ' || v_msg;
++  END;
++
++  -- What a request must contain.
++  BEGIN
++    PERFORM public.queue_reorder_item(NULL, '9a1e5000-0000-4000-8000-000000000302', 1, NULL);
++    ASSERT false, 'queue without shop: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_business_id is required.', 'queue without shop: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', NULL, 1, NULL);
++    ASSERT false, 'queue without product: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_product_id is required.', 'queue without product: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item(NULL, v_id, 'queued', 1, NULL);
++    ASSERT false, 'amend without shop: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_business_id is required.', 'amend without shop: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', NULL, 'queued', 1, NULL);
++    ASSERT false, 'amend without reorder: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_reorder_id is required.', 'amend without reorder: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item(NULL, v_id, 'queued', 'ordered');
++    ASSERT false, 'transition without shop: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_business_id is required.', 'transition without shop: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', NULL, 'queued', 'ordered');
++    ASSERT false, 'transition without reorder: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_reorder_id is required.', 'transition without reorder: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 0, NULL);
++    ASSERT false, 'queue zero: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity must be%', 'queue zero: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 0, NULL);
++    ASSERT false, 'amend zero: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity must be%', 'amend zero: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', -1, NULL);
++    ASSERT false, 'queue negative: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity must be%', 'queue negative: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', -1, NULL);
++    ASSERT false, 'amend negative: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity must be%', 'amend negative: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 'NaN'::numeric, NULL);
++    ASSERT false, 'queue NaN: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity must be%', 'queue NaN: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'NaN'::numeric, NULL);
++    ASSERT false, 'amend NaN: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity must be%', 'amend NaN: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 1000000000, NULL);
++    ASSERT false, 'queue too large: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity must be%', 'queue too large: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 1000000000, NULL);
++    ASSERT false, 'amend too large: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity must be%', 'amend too large: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 1.2345, NULL);
++    ASSERT false, 'queue 4 decimals: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity supports at most 3%', 'queue 4 decimals: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 1.2345, NULL);
++    ASSERT false, 'amend 4 decimals: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'p_suggested_quantity supports at most 3%', 'amend 4 decimals: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 1, repeat('x', 301));
++    ASSERT false, 'queue long note: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'Reorder note must be%', 'queue long note: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 1, repeat('x', 301));
++    ASSERT false, 'amend long note: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'Reorder note must be%', 'amend long note: got ' || v_state || ' ' || v_msg;
++  END;
++  ASSERT char_length(public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 1, repeat('x', 300))->>'note') = 300, 'the longest note is accepted';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++BEGIN
++  RAISE NOTICE 'PASS FILE L01_reorder_lifecycle';
++END
++$t$;
+diff -ruN a/supabase/tests/stage3a/tests/L02_reorder_access.sql b/supabase/tests/stage3a/tests/L02_reorder_access.sql
+--- a/supabase/tests/stage3a/tests/L02_reorder_access.sql	1970-01-01 05:30:00
++++ b/supabase/tests/stage3a/tests/L02_reorder_access.sql	2026-12-21 18:10:29
+@@ -0,0 +1,469 @@
++-- L02_reorder_access | only the owner changes reorders, only through the functions, never directly
++DO $t$
++BEGIN
++  IF current_setting('plpgsql.check_asserts') IS DISTINCT FROM 'on' THEN
++    RAISE EXCEPTION 'plpgsql.check_asserts is off, so ASSERT would check nothing' USING ERRCODE = 'P0004';
++  END IF;
++  ASSERT current_setting('rtest.harness_txid', true) = txid_current()::text
++    AND now() < statement_timestamp() AND current_user = 'postgres', 'run this file through run_tests.sh';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000101","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++BEGIN
++  PERFORM set_config('rtest.reorder', public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 5, 'Keep')->>'id', true);
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++BEGIN
++  PERFORM set_config('rtest.before', (SELECT to_jsonb(q)::text FROM public.reorder_queue_items AS q WHERE q.id = current_setting('rtest.reorder')::uuid), true);
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000101","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++BEGIN
++  BEGIN
++    INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity, note) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 1, NULL);
++    ASSERT false, 'owner direct INSERT: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'owner direct INSERT: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET status = 'cancelled';
++    ASSERT false, 'owner direct UPDATE status: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'owner direct UPDATE status: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET suggested_quantity = 99;
++    ASSERT false, 'owner direct UPDATE quantity: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'owner direct UPDATE quantity: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET note = 'Direct';
++    ASSERT false, 'owner direct UPDATE note: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'owner direct UPDATE note: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    DELETE FROM public.reorder_queue_items;
++    ASSERT false, 'owner direct DELETE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'owner direct DELETE: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    TRUNCATE public.reorder_queue_items;
++    ASSERT false, 'owner direct TRUNCATE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'owner direct TRUNCATE: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000203', '9a1e5000-0000-4000-8000-000000000301', 1, NULL);
++    ASSERT false, 'archived shop queues: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Business not found or access denied.', 'archived shop queues: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000203', current_setting('rtest.reorder')::uuid, 'queued', 1, NULL);
++    ASSERT false, 'archived shop amends: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Reorder item not found or access denied.', 'archived shop amends: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000b01', 'queued', 'cancelled');
++    ASSERT false, 'unknown reorder: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Reorder item not found or access denied.', 'unknown reorder: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000102","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++BEGIN
++  ASSERT NOT EXISTS (SELECT 1 FROM public.reorder_queue_items), 'another owner sees no reorder';
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 1, NULL);
++    ASSERT false, 'other owner queues in this shop: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Business not found or access denied.', 'other owner queues in this shop: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000202', '9a1e5000-0000-4000-8000-000000000301', 1, NULL);
++    ASSERT false, 'other owner queues this product: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23503' AND v_msg LIKE 'Cannot queue reorder for an inactive or missing product.', 'other owner queues this product: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 1, NULL);
++    ASSERT false, 'other owner amends: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Reorder item not found or access denied.', 'other owner amends: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000202', current_setting('rtest.reorder')::uuid, 'queued', 1, NULL);
++    ASSERT false, 'other owner amends through their shop: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Reorder item not found or access denied.', 'other owner amends through their shop: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 'cancelled');
++    ASSERT false, 'other owner cancels: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Reorder item not found or access denied.', 'other owner cancels: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000202', current_setting('rtest.reorder')::uuid, 'queued', 'cancelled');
++    ASSERT false, 'other owner cancels through their shop: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Reorder item not found or access denied.', 'other owner cancels through their shop: got ' || v_state || ' ' || v_msg;
++  END;
++  ASSERT public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000202', '9a1e5000-0000-4000-8000-000000000306', 1, NULL)->>'business_id' = '9a1e5000-0000-4000-8000-000000000202', 'their own shop works';
++  BEGIN
++    INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity, note) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 1, NULL);
++    ASSERT false, 'other owner direct INSERT: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'other owner direct INSERT: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET status = 'cancelled';
++    ASSERT false, 'other owner direct UPDATE status: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'other owner direct UPDATE status: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET suggested_quantity = 99;
++    ASSERT false, 'other owner direct UPDATE quantity: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'other owner direct UPDATE quantity: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET note = 'Direct';
++    ASSERT false, 'other owner direct UPDATE note: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'other owner direct UPDATE note: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    DELETE FROM public.reorder_queue_items;
++    ASSERT false, 'other owner direct DELETE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'other owner direct DELETE: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    TRUNCATE public.reorder_queue_items;
++    ASSERT false, 'other owner direct TRUNCATE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'other owner direct TRUNCATE: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000103","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++BEGIN
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 1, NULL);
++    ASSERT false, 'investor queues: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Authenticated retailer account required.', 'investor queues: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 1, NULL);
++    ASSERT false, 'investor amends: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Authenticated retailer account required.', 'investor amends: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 'cancelled');
++    ASSERT false, 'investor transitions: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Authenticated retailer account required.', 'investor transitions: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity, note) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 1, NULL);
++    ASSERT false, 'investor direct INSERT: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'investor direct INSERT: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET status = 'cancelled';
++    ASSERT false, 'investor direct UPDATE status: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'investor direct UPDATE status: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET suggested_quantity = 99;
++    ASSERT false, 'investor direct UPDATE quantity: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'investor direct UPDATE quantity: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET note = 'Direct';
++    ASSERT false, 'investor direct UPDATE note: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'investor direct UPDATE note: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    DELETE FROM public.reorder_queue_items;
++    ASSERT false, 'investor direct DELETE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'investor direct DELETE: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    TRUNCATE public.reorder_queue_items;
++    ASSERT false, 'investor direct TRUNCATE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'investor direct TRUNCATE: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000199","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++BEGIN
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 1, NULL);
++    ASSERT false, 'no profile queues: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Authenticated retailer account required.', 'no profile queues: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 1, NULL);
++    ASSERT false, 'no profile amends: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Authenticated retailer account required.', 'no profile amends: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 'cancelled');
++    ASSERT false, 'no profile transitions: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'Authenticated retailer account required.', 'no profile transitions: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++SET LOCAL ROLE anon;
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++BEGIN
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 1, NULL);
++    ASSERT false, 'anon queues: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied for function queue_reorder_item', 'anon queues: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 1, NULL);
++    ASSERT false, 'anon amends: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied for function amend_reorder_item', 'anon amends: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 'cancelled');
++    ASSERT false, 'anon transitions: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied for function transition_reorder_item', 'anon transitions: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity, note) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 1, NULL);
++    ASSERT false, 'anon direct INSERT: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'anon direct INSERT: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET status = 'cancelled';
++    ASSERT false, 'anon direct UPDATE status: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'anon direct UPDATE status: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET suggested_quantity = 99;
++    ASSERT false, 'anon direct UPDATE quantity: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'anon direct UPDATE quantity: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET note = 'Direct';
++    ASSERT false, 'anon direct UPDATE note: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'anon direct UPDATE note: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    DELETE FROM public.reorder_queue_items;
++    ASSERT false, 'anon direct DELETE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'anon direct DELETE: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    TRUNCATE public.reorder_queue_items;
++    ASSERT false, 'anon direct TRUNCATE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'anon direct TRUNCATE: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++SET LOCAL ROLE service_role;
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++BEGIN
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 1, NULL);
++    ASSERT false, 'service_role queues: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied for function queue_reorder_item', 'service_role queues: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 1, NULL);
++    ASSERT false, 'service_role amends: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied for function amend_reorder_item', 'service_role amends: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', current_setting('rtest.reorder')::uuid, 'queued', 'cancelled');
++    ASSERT false, 'service_role transitions: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied for function transition_reorder_item', 'service_role transitions: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity, note) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000303', 1, NULL);
++    ASSERT false, 'service_role direct INSERT: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'service_role direct INSERT: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET status = 'cancelled';
++    ASSERT false, 'service_role direct UPDATE status: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'service_role direct UPDATE status: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET suggested_quantity = 99;
++    ASSERT false, 'service_role direct UPDATE quantity: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'service_role direct UPDATE quantity: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    UPDATE public.reorder_queue_items SET note = 'Direct';
++    ASSERT false, 'service_role direct UPDATE note: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'service_role direct UPDATE note: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    DELETE FROM public.reorder_queue_items;
++    ASSERT false, 'service_role direct DELETE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'service_role direct DELETE: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    TRUNCATE public.reorder_queue_items;
++    ASSERT false, 'service_role direct TRUNCATE: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied%', 'service_role direct TRUNCATE: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++BEGIN
++  ASSERT current_setting('rtest.before') = (SELECT to_jsonb(q)::text FROM public.reorder_queue_items AS q WHERE q.id = current_setting('rtest.reorder')::uuid), 'a refused change was saved';
++  ASSERT (SELECT count(*) = 1 FROM public.reorder_queue_items AS q WHERE q.business_id = '9a1e5000-0000-4000-8000-000000000201'), 'no reorder was added';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++BEGIN
++  RAISE NOTICE 'PASS FILE L02_reorder_access';
++END
++$t$;
+diff -ruN a/supabase/tests/stage3a/tests/L03_reorder_rollback.sql b/supabase/tests/stage3a/tests/L03_reorder_rollback.sql
+--- a/supabase/tests/stage3a/tests/L03_reorder_rollback.sql	1970-01-01 05:30:00
++++ b/supabase/tests/stage3a/tests/L03_reorder_rollback.sql	2026-12-21 18:10:29
+@@ -0,0 +1,133 @@
++-- L03_reorder_rollback | failed and undone reorder changes leave nothing behind
++DO $t$
++BEGIN
++  IF current_setting('plpgsql.check_asserts') IS DISTINCT FROM 'on' THEN
++    RAISE EXCEPTION 'plpgsql.check_asserts is off, so ASSERT would check nothing' USING ERRCODE = 'P0004';
++  END IF;
++  ASSERT current_setting('rtest.harness_txid', true) = txid_current()::text
++    AND now() < statement_timestamp() AND current_user = 'postgres', 'run this file through run_tests.sh';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000101","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++DECLARE
++  v_id uuid;
++  v_before text;
++  v_state text;
++  v_msg text;
++BEGIN
++  v_before := md5(jsonb_build_object(
++    'reorders', (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM public.reorder_queue_items AS q),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m),
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c)
++  )::text);
++  -- The whole life of a reorder in one transaction part that is undone at its end.
++  BEGIN
++    v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 4, NULL)->>'id')::uuid;
++    PERFORM public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 5, 'Changed');
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
++    PERFORM public.receive_reorder_item(v_id, 5, NULL);
++    ASSERT (SELECT p.current_stock = 15 FROM public.products AS p WHERE p.id = '9a1e5000-0000-4000-8000-000000000301'), 'received before the undo';
++    RAISE EXCEPTION 'undo' USING ERRCODE = 'RTUND';
++  EXCEPTION WHEN SQLSTATE 'RTUND' THEN NULL;
++  END;
++  ASSERT v_before = md5(jsonb_build_object(
++    'reorders', (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM public.reorder_queue_items AS q),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m),
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c)
++  )::text), 'an undone life leaves something behind';
++
++  -- A duplicate also undoes what came before it in the same part.
++  BEGIN
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 4, NULL);
++    PERFORM public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 4, NULL);
++    ASSERT false, 'duplicate: was not refused';
++  EXCEPTION WHEN unique_violation THEN NULL;
++  END;
++  ASSERT v_before = md5(jsonb_build_object(
++    'reorders', (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM public.reorder_queue_items AS q),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m),
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c)
++  )::text), 'a refused duplicate leaves something behind';
++
++  -- A receipt that fails after the locks were taken saves nothing and closes nothing.
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 999999999, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
++  v_before := md5(jsonb_build_object(
++    'reorders', (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM public.reorder_queue_items AS q),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m),
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c)
++  )::text);
++  BEGIN
++    PERFORM public.receive_reorder_item(v_id, 999999999, NULL);
++    ASSERT false, 'too much stock: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'Resulting stock must be between%', 'too much stock: got ' || v_state || ' ' || v_msg;
++  END;
++  ASSERT v_before = md5(jsonb_build_object(
++    'reorders', (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM public.reorder_queue_items AS q),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m),
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c)
++  )::text), 'a failed receipt leaves something behind';
++
++  -- Afterwards everything works: amend, then receive; then nothing changes any more.
++  ASSERT (public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 3, 'Corrected')->>'suggested_quantity')::numeric = 3, 'amended after the failure';
++  ASSERT public.receive_reorder_item(v_id, 3, NULL)->>'status' = 'received', 'received after the failure';
++  ASSERT (SELECT p.current_stock = 13 FROM public.products AS p WHERE p.id = '9a1e5000-0000-4000-8000-000000000301')
++    AND (SELECT count(*) = 1 FROM public.inventory_movements AS m WHERE m.product_id = '9a1e5000-0000-4000-8000-000000000301' AND m.movement_type = 'restock'), 'one receipt';
++  v_before := md5(jsonb_build_object(
++    'reorders', (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM public.reorder_queue_items AS q),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m),
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c)
++  )::text);
++  ASSERT public.amend_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 9, NULL) IS NULL AND public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'cancelled') IS NULL, 'a received reorder reports a conflict';
++  ASSERT v_before = md5(jsonb_build_object(
++    'reorders', (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM public.reorder_queue_items AS q),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m),
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c)
++  )::text), 'a conflict saves nothing';
++
++  -- Cancelled first: the receipt is refused and adds no stock.
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', 2, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'cancelled');
++  v_before := md5(jsonb_build_object(
++    'reorders', (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM public.reorder_queue_items AS q),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m),
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c)
++  )::text);
++  BEGIN
++    PERFORM public.receive_reorder_item(v_id, 2, NULL);
++    ASSERT false, 'receipt after cancelling: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '22023' AND v_msg LIKE 'Only ordered reorder items can be received (current status: cancelled).', 'receipt after cancelling: got ' || v_state || ' ' || v_msg;
++  END;
++  ASSERT v_before = md5(jsonb_build_object(
++    'reorders', (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM public.reorder_queue_items AS q),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m),
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c)
++  )::text), 'a refused receipt saves nothing';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++BEGIN
++  RAISE NOTICE 'PASS FILE L03_reorder_rollback';
++END
++$t$;
+diff -ruN a/supabase/tests/stage3a/tests/P01_import_provenance.sql b/supabase/tests/stage3a/tests/P01_import_provenance.sql
+--- a/supabase/tests/stage3a/tests/P01_import_provenance.sql	1970-01-01 05:30:00
++++ b/supabase/tests/stage3a/tests/P01_import_provenance.sql	2026-12-21 18:10:29
+@@ -0,0 +1,128 @@
++-- P01_import_provenance | cost history is one chain, and imported stock and costs name their import
++DO $t$
++BEGIN
++  IF current_setting('plpgsql.check_asserts') IS DISTINCT FROM 'on' THEN
++    RAISE EXCEPTION 'plpgsql.check_asserts is off, so ASSERT would check nothing' USING ERRCODE = 'P0004';
++  END IF;
++  ASSERT current_setting('rtest.harness_txid', true) = txid_current()::text
++    AND now() < statement_timestamp() AND current_user = 'postgres', 'run this file through run_tests.sh';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000101","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++DECLARE
++  v_first uuid;
++  v_same uuid;
++  v_last uuid;
++  v_state text;
++  v_msg text;
++BEGIN
++  -- Four cost changes from two sources, plus one import and one sale without any.
++  PERFORM public.update_product_unit_cost('9a1e5000-0000-4000-8000-000000000301', '9a1e5000-0000-4000-8000-000000000a01', 42, 'Supplier raised price');
++  v_first := (public.import_inventory_batch_v2('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000a02', '[{"sku":"TEST-RICE","productName":"Test","category":"Test Grocery","unitLabel":"kg","unitCost":"45","sellingPrice":"55","currentStock":"12"},{"sku":"TEST-SOAP","productName":"Test","category":"Test Grocery","unitLabel":"kg","unitCost":"18.50","sellingPrice":"55","currentStock":"9"}]'::jsonb, 'overwrite', false)->>'batch_id')::uuid;
++  v_same := (public.import_inventory_batch_v2('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000a03', '[{"sku":"TEST-RICE","productName":"Test","category":"Test Grocery","unitLabel":"kg","unitCost":"45","sellingPrice":"55","currentStock":"14"}]'::jsonb, 'overwrite', false)->>'batch_id')::uuid;
++  PERFORM public.record_sale('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000a04', 'cash', '[{"product_id":"9a1e5000-0000-4000-8000-000000000301","quantity":"2"}]'::jsonb);
++  v_last := (public.import_inventory_batch_v2('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000a05', '[{"sku":"TEST-RICE","productName":"Test","category":"Test Grocery","unitLabel":"kg","unitCost":"47","sellingPrice":"55","currentStock":"12"}]'::jsonb, 'overwrite', false)->>'batch_id')::uuid;
++  PERFORM public.update_product_unit_cost('9a1e5000-0000-4000-8000-000000000301', '9a1e5000-0000-4000-8000-000000000a06', 40, 'Back to old price');
++
++  ASSERT (SELECT string_agg(c.cost_revision_before || '-' || c.cost_revision_after || ' ' || c.unit_cost_before || '-' || c.unit_cost_after
++              || ' ' || c.change_source, ', ' ORDER BY c.cost_revision_after)
++          FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301')
++    = '1-2 40.00-42.00 update_product_unit_cost, 2-3 42.00-45.00 inventory_import, 3-4 45.00-47.00 inventory_import, 4-5 47.00-40.00 update_product_unit_cost',
++    'the cost history must be one unbroken chain';
++  ASSERT (SELECT p.unit_cost = 40 AND p.cost_revision = 5 FROM public.products AS p WHERE p.id = '9a1e5000-0000-4000-8000-000000000301'), 'the product shows the end of the chain';
++  ASSERT (SELECT count(*) = 4 FROM public.product_cost_changes), 'an unchanged cost adds no history';
++
++  -- Imported costs name their import; typed costs name their reason instead.
++  ASSERT (SELECT array_agg(c.source_reference_id ORDER BY c.cost_revision_after) = ARRAY[v_first, v_last]
++            AND bool_and(c.reason IS NULL AND c.idempotency_key IS NULL AND c.created_by = '9a1e5000-0000-4000-8000-000000000101')
++          FROM public.product_cost_changes AS c WHERE c.change_source = 'inventory_import'), 'imported cost changes';
++  ASSERT (SELECT string_agg(c.reason, ', ' ORDER BY c.cost_revision_after) = 'Supplier raised price, Back to old price' AND bool_and(c.source_reference_id IS NULL)
++          FROM public.product_cost_changes AS c WHERE c.change_source = 'update_product_unit_cost'), 'typed cost changes';
++
++  -- Every import movement names its own import and carries the imported cost.
++  ASSERT (SELECT string_agg(m.quantity_delta || ' at ' || m.unit_cost_snapshot, ', ' ORDER BY m.movement_seq)
++            = '2.000 at 45.00, 2.000 at 45.00'
++            AND array_agg(m.reference_id ORDER BY m.movement_seq) = ARRAY[v_first, v_same] AND bool_and(m.reference_type = 'inventory_import_batch')
++          FROM public.inventory_movements AS m WHERE m.product_id = '9a1e5000-0000-4000-8000-000000000301' AND m.movement_type = 'import_overwrite'), 'import movements of rice';
++  ASSERT (SELECT m.reference_id = v_first AND m.quantity_delta = 4 AND m.unit_cost_snapshot = 18.50
++          FROM public.inventory_movements AS m WHERE m.product_id = '9a1e5000-0000-4000-8000-000000000302' AND m.movement_type = 'import_overwrite'), 'import movement of soap';
++  ASSERT NOT EXISTS (
++    SELECT 1 FROM public.inventory_movements AS m
++    LEFT JOIN public.inventory_import_batches AS b ON b.id = m.reference_id AND b.business_id = m.business_id
++    WHERE m.reference_type = 'inventory_import_batch' AND m.reference_id IN (v_first, v_same, v_last) AND b.id IS NULL
++  ), 'an import movement without its import';
++
++  -- The sale keeps the cost of its own moment, in the line and in the movement.
++  ASSERT (SELECT si.unit_cost = 45 AND m.unit_cost_snapshot = 45 AND m.reference_type = 'sale' AND m.quantity_delta = -2
++          FROM public.sale_items AS si JOIN public.inventory_movements AS m ON m.reference_id = si.sale_id AND m.product_id = si.product_id
++          WHERE si.product_id = '9a1e5000-0000-4000-8000-000000000301'), 'the sale keeps its cost';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000102","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++BEGIN
++  PERFORM set_config('rtest.batch', public.import_inventory_batch_v2('9a1e5000-0000-4000-8000-000000000202', '9a1e5000-0000-4000-8000-000000000a07', '[{"sku":"TEST-B-ITEM","productName":"Test","category":"Test Grocery","unitLabel":"kg","unitCost":"6","sellingPrice":"55","currentStock":"10"}]'::jsonb, 'overwrite', false)->>'batch_id', true);
++  ASSERT (SELECT count(*) = 1 AND bool_and(c.source_reference_id = current_setting('rtest.batch')::uuid) FROM public.product_cost_changes AS c), 'another owner reads only their own cost history';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++BEGIN
++  -- Even postgres cannot attach stock to an import that did not cause it.
++  BEGIN
++    INSERT INTO public.inventory_movements (business_id, product_id, movement_type, quantity_delta, stock_before, stock_after, unit_cost_snapshot, reference_type, reference_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 'import_overwrite', 1, 12, 13, 40, 'inventory_import_batch', current_setting('rtest.batch')::uuid);
++    ASSERT false, 'import of another shop: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23514' AND v_msg LIKE 'Import movement requires a matching persisted batch.', 'import of another shop: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    INSERT INTO public.inventory_movements (business_id, product_id, movement_type, quantity_delta, stock_before, stock_after, unit_cost_snapshot, reference_type, reference_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 'import_overwrite', 1, 12, 13, 40, 'inventory_import_batch', '9a1e5000-0000-4000-8000-000000000b01');
++    ASSERT false, 'unknown import: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23514' AND v_msg LIKE 'Import movement requires a matching persisted batch.', 'unknown import: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    INSERT INTO public.inventory_movements (business_id, product_id, movement_type, quantity_delta, stock_before, stock_after, unit_cost_snapshot, reference_type, reference_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 'import_overwrite', 1, 12, 13, 40, NULL, NULL);
++    ASSERT false, 'import without reference: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23514' AND v_msg LIKE 'Import movement requires its batch reference.', 'import without reference: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    INSERT INTO public.inventory_movements (business_id, product_id, movement_type, quantity_delta, stock_before, stock_after, unit_cost_snapshot, reference_type, reference_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 'restock', 1, 12, 13, 40, 'inventory_import_batch', current_setting('rtest.batch')::uuid);
++    ASSERT false, 'restock that names an import: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23514' AND v_msg LIKE 'Movement source does not match the movement type.', 'restock that names an import: got ' || v_state || ' ' || v_msg;
++  END;
++  BEGIN
++    INSERT INTO public.inventory_movements (business_id, product_id, movement_type, quantity_delta, stock_before, stock_after, unit_cost_snapshot, reference_type, reference_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 'restock', 1, 12, 13, 40, NULL, current_setting('rtest.batch')::uuid);
++    ASSERT false, 'reference without a type: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
++    ASSERT v_state = '23514' AND v_msg LIKE 'New movement reference must identify its source type.', 'reference without a type: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++BEGIN
++  RAISE NOTICE 'PASS FILE P01_import_provenance';
++END
++$t$;
+diff -ruN a/supabase/tests/stage3a/tests/S05_reorder_received.sql b/supabase/tests/stage3a/tests/S05_reorder_received.sql
+--- a/supabase/tests/stage3a/tests/S05_reorder_received.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/tests/S05_reorder_received.sql	2026-12-21 18:09:06
+@@ -19,11 +19,11 @@
+   v_msg text;
+   v_hint text;
+ BEGIN
+-  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 4) RETURNING id INTO v_id;
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 4, NULL)->>'id')::uuid;
+   PERFORM set_config('rtest.reorder', v_id::text, true);
+-  UPDATE public.reorder_queue_items SET status = 'ordered' WHERE id = v_id;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'ordered');
+   BEGIN
+-    UPDATE public.reorder_queue_items SET status = 'received' WHERE id = v_id;
++    PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'ordered', 'received');
+     ASSERT false, 'owner sets received: was not refused';
+   EXCEPTION WHEN others THEN
+     GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
+@@ -74,9 +74,9 @@
+     ASSERT v_state = '22023' AND v_msg LIKE 'Only ordered reorder items%', 'received twice: got ' || v_state || ' ' || v_msg;
+   END;
+ 
+-  INSERT INTO public.reorder_queue_items (business_id, product_id) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302') RETURNING id INTO v_id;
+-  UPDATE public.reorder_queue_items SET status = 'cancelled' WHERE id = v_id;
+-  ASSERT FOUND, 'cancelling still works';
++  v_id := (public.queue_reorder_item('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000302', NULL, NULL)->>'id')::uuid;
++  PERFORM public.transition_reorder_item('9a1e5000-0000-4000-8000-000000000201', v_id, 'queued', 'cancelled');
++  ASSERT (SELECT q.status = 'cancelled' FROM public.reorder_queue_items AS q WHERE q.id = v_id), 'cancelling still works';
+ END
+ $t$;
+ 
+diff -ruN a/supabase/tests/stage3a/tests/T00_installed_objects.sql b/supabase/tests/stage3a/tests/T00_installed_objects.sql
+--- a/supabase/tests/stage3a/tests/T00_installed_objects.sql	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/tests/T00_installed_objects.sql	2026-12-21 18:09:06
+@@ -16,6 +16,9 @@
+     'public.receive_reorder_item(uuid,numeric,text)',
+     'public.adjust_inventory_stock_v2(uuid,uuid,numeric,text,text)',
+     'public.import_inventory_batch_v2(uuid,uuid,jsonb,text,boolean)',
++    'public.queue_reorder_item(uuid,uuid,numeric,text)',
++    'public.amend_reorder_item(uuid,uuid,text,numeric,text)',
++    'public.transition_reorder_item(uuid,uuid,text,text)',
+     'public.update_product_unit_cost(uuid,uuid,numeric,text)',
+     'public.record_stock_receipt(uuid,uuid,numeric,text)',
+     'public.receive_reorder_item_v2(uuid,uuid,numeric,text)'
+@@ -68,6 +71,8 @@
+     ASSERT NOT has_column_privilege(v_role, 'public.products', 'unit_cost', 'UPDATE, INSERT'), v_role || ': direct cost';
+     ASSERT NOT has_column_privilege(v_role, 'public.products', 'cost_revision', 'UPDATE, INSERT'), v_role || ': direct revision';
+     ASSERT NOT has_column_privilege(v_role, 'public.products', 'cost_updated_at', 'UPDATE, INSERT'), v_role || ': direct timestamp';
++    ASSERT NOT has_table_privilege(v_role, 'public.reorder_queue_items', 'INSERT, UPDATE, DELETE, TRIGGER, TRUNCATE')
++      AND NOT has_any_column_privilege(v_role, 'public.reorder_queue_items', 'INSERT, UPDATE'), v_role || ': direct reorder';
+     ASSERT NOT has_table_privilege(v_role, 'public.products', 'TRIGGER'), v_role || ': product trigger grant';
+     ASSERT NOT has_table_privilege(v_role, 'public.inventory_movements', 'INSERT, UPDATE, DELETE, TRIGGER, TRUNCATE'), v_role || ': direct movement';
+     ASSERT NOT EXISTS (SELECT 1 FROM pg_proc AS p WHERE p.pronamespace = 'public'::regnamespace
+diff -ruN a/supabase/tests/stage3a/two_session/cases.ts b/supabase/tests/stage3a/two_session/cases.ts
+--- a/supabase/tests/stage3a/two_session/cases.ts	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/two_session/cases.ts	2026-12-21 18:12:12
+@@ -5,9 +5,9 @@
+ 
+ export type Mode =
+   | 'hold' // the first call finishes but stays uncommitted while the second one waits
+-  | 'gate' // a third session holds the product, so both calls are waiting half-way
++  | 'gate' // a third session holds the product (or the reorder), so both calls are waiting half-way
+   | 'reorder-gate' // hold the reorder and verify the waiting receipt has not locked its product
+-  | 'timeout' // the product stays locked, so the first call must give up after 5 seconds
++  | 'timeout' // the product (or the reorder) stays locked, so the first call must give up after 5 seconds
+ 
+ export interface Call {
+   readonly as: 'owner' | 'postgres'
+@@ -15,11 +15,15 @@
+   /** SQLSTATE the call must fail with; undefined means that it must succeed. */
+   readonly fails?: string
+   readonly hint?: string
++  /** A line that a successful call must print. */
++  readonly prints?: string
+ }
+ 
+ export interface TwoSessionCase {
+   readonly name: string
+   readonly mode: Mode
++  /** What the third session holds in 'gate' and 'timeout'; the product when absent. */
++  readonly gate?: 'reorder'
+   readonly first: Call
+   readonly second?: Call
+   /** SQL conditions that must all be true at the end. */
+@@ -66,7 +70,10 @@
+   ].join('\n')
+ }
+ 
+-/** Rice: cost 40, stock 10. Soap: cost 18.50, stock 5. One reorder is ready to be received. */
++/**
++ * Rice: cost 40, stock 10. Soap: cost 18.50, stock 5. One reorder is ready to be received.
++ * postgres writes that reorder directly: it needs a known id, which queue_reorder_item cannot take.
++ */
+ export function setupSql(ids: Ids): string {
+   return `BEGIN;
+ INSERT INTO auth.users (id, instance_id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+@@ -103,6 +110,9 @@
+   AND to_regprocedure('public.import_inventory_batch_v2(uuid,uuid,jsonb,text,boolean)') IS NOT NULL
+   AND to_regprocedure('public.guard_inventory_movement_insert()') IS NOT NULL
+   AND to_regprocedure('public.receive_reorder_item(uuid,numeric,text)') IS NOT NULL
++  AND to_regprocedure('public.queue_reorder_item(uuid,uuid,numeric,text)') IS NOT NULL
++  AND to_regprocedure('public.amend_reorder_item(uuid,uuid,text,numeric,text)') IS NOT NULL
++  AND to_regprocedure('public.transition_reorder_item(uuid,uuid,text,text)') IS NOT NULL
+   AND to_regclass('public.inventory_import_batches') IS NOT NULL
+   AND to_regclass('public.product_cost_changes') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute AS a
+@@ -192,6 +202,12 @@
+   `SELECT public.receive_reorder_item_v2('${i[key]}', '${i.reorder}', ${quantity}, 'Two sessions');`
+ const receiptOf = (quantity: number, key: 'key' | 'otherKey' = 'key'): Sql => (i) =>
+   `SELECT public.record_stock_receipt('${i[key]}', '${i.rice}', ${quantity}, 'Two sessions');`
++const queueRice: Sql = (i) =>
++  `SELECT public.queue_reorder_item('${i.business}', '${i.rice}', 4, 'Two sessions');`
++const amendTo = (quantity: number): Sql => (i) =>
++  `SELECT public.amend_reorder_item('${i.business}', '${i.reorder}', 'ordered', ${quantity}, 'Two sessions');`
++const cancel: Sql = (i) =>
++  `SELECT public.transition_reorder_item('${i.business}', '${i.reorder}', 'ordered', 'cancelled');`
+ 
+ /** Every function that must take its locks in the same order as an account deletion. */
+ export const LOCKING_FUNCTIONS: Readonly<Record<string, Sql>> = {
+@@ -200,9 +216,15 @@
+   adjust_inventory_stock_v2: adjustV2('rice', 3),
+   import_inventory_batch_v2: importV2(41, 13),
+   update_product_unit_cost: costV2('rice', 41),
++  queue_reorder_item: queueRice,
++  amend_reorder_item: amendTo(5),
++  transition_reorder_item: cancel,
+   receive_reorder_item_v2: receive(3),
+   record_stock_receipt: receiptOf(3),
+ }
++const KEEP_STOCK = ['update_product_unit_cost', 'queue_reorder_item', 'amend_reorder_item', 'transition_reorder_item']
++/** These change only the reorder and never wait for its product. */
++const LOCK_ONLY_REORDER = ['amend_reorder_item', 'transition_reorder_item']
+ 
+ export function buildCases(runTag: string, profile: Profile = 'combined'): ReadonlyArray<{ readonly ids: Ids; readonly test: TwoSessionCase }> {
+   const list: Array<{ ids: Ids; test: TwoSessionCase }> = []
+@@ -227,7 +249,7 @@
+       AND NOT EXISTS (SELECT 1 FROM public.product_cost_changes AS c WHERE c.business_id = '${i.business}' AND c.created_by IS NOT NULL)
+       AND NOT EXISTS (SELECT 1 FROM public.inventory_import_batches AS b WHERE b.business_id = '${i.business}' AND b.created_by IS NOT NULL)
+       ${profile === 'combined' ? `AND NOT EXISTS (SELECT 1 FROM public.stock_receipts AS s WHERE s.business_id = '${i.business}' AND s.created_by IS NOT NULL)` : ''}
+-      AND (SELECT q.queued_by IS NULL FROM public.reorder_queue_items AS q WHERE q.id = '${i.reorder}')`
++      AND (SELECT bool_and(q.queued_by IS NULL) FROM public.reorder_queue_items AS q WHERE q.business_id = '${i.business}')`
+ 
+   // --- A cost edit and an import at the same time
+   add((i) => ({
+@@ -240,7 +262,9 @@
+   }))
+ 
+   // --- The same request sent twice: the second one must be a replay
+-  const replay = (sql: string): Call => owner(sql.replace(/^SELECT (.*);$/s, "SELECT 'replayed=' || (($1)->>'replayed');"))
++  const replay = (sql: string): Call => ({
++    ...owner(sql.replace(/^SELECT (.*);$/s, "SELECT 'replayed=' || (($1)->>'replayed');")), prints: 'replayed=true',
++  })
+   add((i) => ({
+     name: 'same stock adjustment twice', mode: 'hold', first: owner(adjustV2('rice', 3)(i)), second: replay(adjustV2('rice', 3)(i)),
+     expect: [stock(i, 'rice', 13), movements(i, 3)],
+@@ -278,6 +302,58 @@
+     expect: [stock(i, 'rice', 11), movements(i, 4)],
+   }))
+ 
++  // --- Queueing, amending and cancelling at the same time as something else
++  const conflict = (sql: string): Call => ({
++    ...owner(sql.replace(/^SELECT (.*);$/s, "SELECT 'conflict=' || (($1) IS NULL)::text;")), prints: 'conflict=true',
++  })
++  const deliver = (quantity: number): Sql => profile === 'combined'
++    ? receive(quantity)
++    : (i) => `SELECT public.receive_reorder_item('${i.reorder}', ${quantity}, NULL);`
++  const archive: Sql = (i) => `UPDATE public.products SET is_active = false WHERE id = '${i.rice}';`
++  const active = (i: Ids, value: boolean) =>
++    `(SELECT p.is_active = ${value} FROM public.products AS p WHERE p.id = '${i.rice}')`
++  const queued = (i: Ids, count: number) =>
++    `(SELECT count(*) = ${count} FROM public.reorder_queue_items AS q WHERE q.business_id = '${i.business}' AND q.status = 'queued')`
++  const saved = (i: Ids, status: string, quantity: number, note: string | null) =>
++    `(SELECT q.status = '${status}' AND q.suggested_quantity = ${quantity} AND q.note IS NOT DISTINCT FROM ${note === null ? 'NULL' : `'${note}'`}
++      FROM public.reorder_queue_items AS q WHERE q.id = '${i.reorder}')`
++  add((i) => ({
++    name: 'same product queued twice', mode: 'hold', first: owner(queueRice(i)), second: owner(queueRice(i), '23505'),
++    expect: [queued(i, 1), saved(i, 'ordered', 3, null)],
++  }))
++  add((i) => ({
++    name: 'queueing first, archiving the product second', mode: 'hold', first: owner(queueRice(i)), second: owner(archive(i)),
++    expect: [queued(i, 1), active(i, false)],
++  }))
++  add((i) => ({
++    name: 'archiving the product first, queueing second', mode: 'hold', first: owner(archive(i)), second: owner(queueRice(i), '23503'),
++    expect: [queued(i, 0), active(i, false)],
++  }))
++  add((i) => ({
++    name: 'amending first, receipt second', mode: 'hold', first: owner(amendTo(5)(i)), second: owner(deliver(5)(i)),
++    expect: [saved(i, 'received', 5, 'Two sessions'), stock(i, 'rice', 15), movements(i, 3)],
++  }))
++  add((i) => ({
++    name: 'receipt first, amending second', mode: 'hold', first: owner(deliver(3)(i)), second: conflict(amendTo(5)(i)),
++    expect: [saved(i, 'received', 3, null), stock(i, 'rice', 13), movements(i, 3)],
++  }))
++  add((i) => ({
++    name: 'complete receipt first, cancelling second', mode: 'hold', first: owner(deliver(3)(i)), second: conflict(cancel(i)),
++    expect: [saved(i, 'received', 3, null), stock(i, 'rice', 13), movements(i, 3)],
++  }))
++  add((i) => ({
++    name: 'cancelling twice', mode: 'hold', first: owner(cancel(i)), second: conflict(cancel(i)),
++    expect: [saved(i, 'cancelled', 3, null), stock(i, 'rice', 10), movements(i, 2)],
++  }))
++  add((i) => ({
++    name: 'amending first, cancelling second', mode: 'hold', first: owner(amendTo(5)(i)), second: owner(cancel(i)),
++    expect: [saved(i, 'cancelled', 5, 'Two sessions'), stock(i, 'rice', 10), movements(i, 2)],
++  }))
++  add((i) => ({
++    name: 'cancelling first, amending second', mode: 'hold', first: owner(cancel(i)), second: conflict(amendTo(5)(i)),
++    expect: [saved(i, 'cancelled', 3, null), stock(i, 'rice', 10), movements(i, 2)],
++  }))
++
+   // --- Two deliveries of one reorder of 3 at the same time (015 only)
+   if (profile === 'combined') {
+     add((i) => ({
+@@ -298,12 +374,12 @@
+     }))
+     add((i) => ({
+       name: 'receipt first, cancelling the reorder second', mode: 'hold', first: owner(receive(2)(i)),
+-      second: owner(`UPDATE public.reorder_queue_items SET status = 'cancelled' WHERE id = '${i.reorder}';`),
++      second: owner(cancel(i)),
+       expect: [stock(i, 'rice', 12), movements(i, 3), reorder(i, 'cancelled', 2)],
+     }))
+     add((i) => ({
+       name: 'cancelling the reorder first, receipt second', mode: 'hold',
+-      first: owner(`UPDATE public.reorder_queue_items SET status = 'cancelled' WHERE id = '${i.reorder}';`), second: owner(receive(2)(i), '22023'),
++      first: owner(cancel(i)), second: owner(receive(2)(i), '22023'),
+       expect: [stock(i, 'rice', 10), movements(i, 2), reorder(i, 'cancelled', 0)],
+     }))
+     add((i) => ({
+@@ -319,7 +395,6 @@
+     const legacyReceive = LOCKING_FUNCTIONS.receive_reorder_item
+     const legacyStatus = (i: Ids, status: string) =>
+       `(SELECT q.status = '${status}' FROM public.reorder_queue_items AS q WHERE q.id = '${i.reorder}')`
+-    const cancel = (i: Ids) => `UPDATE public.reorder_queue_items SET status = 'cancelled' WHERE id = '${i.reorder}';`
+     add((i) => ({
+       name: 'legacy receipt waits on reorder without owning product', mode: 'reorder-gate',
+       first: owner(legacyReceive(i)), expect: [stock(i, 'rice', 13), movements(i, 3), legacyStatus(i, 'received')],
+@@ -357,14 +432,15 @@
+ 
+   // --- Account deletion against every function, in both orders
+   for (const [name, sql] of lockingFunctions) {
+-    const changesStock = name !== 'update_product_unit_cost'
++    const changesStock = !KEEP_STOCK.includes(name)
++    const gate = LOCK_ONLY_REORDER.includes(name) ? 'reorder' as const : undefined
+     add((i) => ({
+       name: `account deletion first, ${name} second`, mode: 'hold',
+       first: { as: 'postgres', sql: deleteAccountSql(i) }, second: owner(sql(i), '42501'),
+       expect: [noUserLeft(i), stock(i, 'rice', 10), movements(i, 2), history(i, 'rice', '')],
+     }))
+     add((i) => ({
+-      name: `${name} first, account deletion second`, mode: 'gate',
++      name: `${name} first, account deletion second`, mode: 'gate', gate,
+       first: owner(sql(i)), second: { as: 'postgres', sql: deleteAccountSql(i) },
+       expect: [noUserLeft(i), stock(i, 'rice', changesStock ? 13 : 10), movements(i, changesStock ? 3 : 2)],
+     }))
+@@ -374,7 +450,8 @@
+   for (const [name, sql] of lockingFunctions) {
+     add((i) => ({
+       name: `${name} gives up after 5 seconds`, mode: 'timeout', first: owner(sql(i), '55P03'),
+-      expect: [stock(i, 'rice', 10), movements(i, 2), history(i, 'rice', '')],
++      gate: LOCK_ONLY_REORDER.includes(name) ? 'reorder' : undefined,
++      expect: [stock(i, 'rice', 10), movements(i, 2), history(i, 'rice', ''), saved(i, 'ordered', 3, null), queued(i, 0)],
+     }))
+   }
+   return list
+diff -ruN a/supabase/tests/stage3a/two_session/run.ts b/supabase/tests/stage3a/two_session/run.ts
+--- a/supabase/tests/stage3a/two_session/run.ts	2026-12-21 18:03:02
++++ b/supabase/tests/stage3a/two_session/run.ts	2026-12-21 18:12:12
+@@ -42,8 +42,8 @@
+ function checkOutcome(which: string, call: Call, result: PsqlExecutionResult): void {
+   if (result.ok) {
+     if (call.fails !== undefined) throw new Error(`${which} call succeeded, but should have failed with ${call.fails}.`)
+-    if (call.sql.includes("'replayed='") && !result.lines.includes('replayed=true')) {
+-      throw new Error(`${which} call was not a replay: ${result.lines.join(' ')}`)
++    if (call.prints !== undefined && !result.lines.includes(call.prints)) {
++      throw new Error(`${which} call did not print ${call.prints}: ${result.lines.join(' ')}`)
+     }
+     return
+   }
+@@ -132,7 +132,7 @@
+     } else {
+       const gate = await connect('gate')
+       const second = test.second ? await connect('second') : undefined
+-      await write(gate, lockRiceSql(ids))
++      await write(gate, test.gate === 'reorder' ? lockReorderSql(ids) : lockRiceSql(ids))
+       const running = send(first, test.first, 'COMMIT;')
+       await untilBlocked(observer, first, gate)
+       if (second && test.second) {
+diff -ruN a/tests/unit/reorderLifecycle.test.ts b/tests/unit/reorderLifecycle.test.ts
+--- a/tests/unit/reorderLifecycle.test.ts	1970-01-01 05:30:00
++++ b/tests/unit/reorderLifecycle.test.ts	2026-12-21 18:13:10
+@@ -0,0 +1,169 @@
++// Unit tests for queueing, amending, ordering and cancelling a reorder in
++// src/services/reorderService.ts.
++//   node --test tests/unit/
++//
++// The load hook replaces src/lib/supabase.ts with a stand-in, so these tests run
++// the real service functions and can never reach a real database. The stand-in has
++// no tables: a direct table write would throw.
++
++import assert from 'node:assert/strict'
++import { readdirSync, readFileSync } from 'node:fs'
++import { registerHooks } from 'node:module'
++import { beforeEach, describe, it } from 'node:test'
++
++interface Reply {
++  readonly data: unknown
++  readonly error: unknown
++}
++
++let calls: { readonly name: string; readonly args: Record<string, unknown> }[] = []
++let reply: Reply | Error
++
++;(globalThis as Record<string, unknown>).reorderLifecycleClient = {
++  rpc: async (name: string, args: Record<string, unknown>) => {
++    calls.push({ name, args })
++    if (reply instanceof Error) throw reply
++    return reply
++  },
++}
++registerHooks({
++  load(url, context, nextLoad) {
++    if (!url.endsWith('/src/lib/supabase.ts')) return nextLoad(url, context)
++    return {
++      format: 'module',
++      shortCircuit: true,
++      source: 'export const supabase = globalThis.reorderLifecycleClient',
++    }
++  },
++})
++
++const { queueProductReorder, transitionReorderQueueStatus, updateReorderQueueDetails } =
++  await import('../../src/services/reorderService.ts')
++
++const BUSINESS = 'b0b0b0b0-0000-4000-8000-000000000001'
++const PRODUCT = 'aaaaaaaa-0000-4000-8000-000000000001'
++const REORDER = 'dddddddd-0000-4000-8000-000000000001'
++
++/** What the functions of migration 014 return: the row without received_quantity (015). */
++const ROW = {
++  id: REORDER,
++  business_id: BUSINESS,
++  product_id: PRODUCT,
++  suggested_quantity: 4.5,
++  status: 'queued',
++  note: 'Two bags',
++  queued_by: null,
++  created_at: '2026-01-01T00:00:00Z',
++  updated_at: '2026-01-01T00:00:00Z',
++}
++const ok = (data: unknown): Reply => ({ data, error: null })
++const refuse = (code: string, message = 'refused'): Reply => ({ data: null, error: { code, message } })
++
++const queue = () =>
++  queueProductReorder({ businessId: BUSINESS, productId: PRODUCT, suggestedQuantity: 4.5, note: 'Two bags' })
++const amend = () =>
++  updateReorderQueueDetails({
++    businessId: BUSINESS, reorderId: REORDER, expectedStatus: 'ordered', suggestedQuantity: null, note: null,
++  })
++const cancel = () =>
++  transitionReorderQueueStatus({
++    businessId: BUSINESS, reorderId: REORDER, expectedStatus: 'queued', nextStatus: 'cancelled',
++  })
++
++beforeEach(() => {
++  calls = []
++  reply = new Error('no reply prepared')
++})
++
++describe('Reorder lifecycle requests', () => {
++  it('call one function each, with exactly these arguments', async () => {
++    reply = ok(ROW)
++    for (const save of [queue, amend, cancel]) {
++      const { item, error } = await save()
++      assert.equal(error, null)
++      assert.equal(item?.id, REORDER)
++      assert.equal(item?.suggestedQuantity, 4.5)
++      assert.equal(item?.note, 'Two bags')
++    }
++    assert.deepEqual(calls, [
++      {
++        name: 'queue_reorder_item',
++        args: { p_business_id: BUSINESS, p_product_id: PRODUCT, p_suggested_quantity: 4.5, p_note: 'Two bags' },
++      },
++      {
++        name: 'amend_reorder_item',
++        args: {
++          p_business_id: BUSINESS, p_reorder_id: REORDER, p_expected_status: 'ordered', p_suggested_quantity: null, p_note: null,
++        },
++      },
++      {
++        name: 'transition_reorder_item',
++        args: { p_business_id: BUSINESS, p_reorder_id: REORDER, p_expected_status: 'queued', p_next_status: 'cancelled' },
++      },
++    ])
++  })
++
++  it('send only argument names that migration 014 declares', async () => {
++    const sql = readFileSync(
++      new URL('../../supabase/migrations/014_stage3a_import_batches_cost_rpcs.sql', import.meta.url), 'utf8')
++    reply = ok(ROW)
++    for (const save of [queue, amend, cancel]) await save()
++    for (const { name, args } of calls) {
++      const declared = sql.split(`CREATE FUNCTION public.${name}(`)[1].split(')\nRETURNS')[0]
++      assert.deepEqual(Object.keys(args), declared.match(/\bp_\w+/g), name)
++    }
++  })
++
++  it('report a product that is already queued as a duplicate', async () => {
++    reply = refuse('23505')
++    assert.deepEqual(await queue(), {
++      item: null, error: 'This product already has an active queued reorder entry.', isDuplicateQueued: true,
++    })
++    reply = refuse('23503')
++    assert.deepEqual(await queue(), {
++      item: null, error: 'Only active products in your store can be queued for reorder.', isDuplicateQueued: false,
++    })
++  })
++
++  it('report a changed status as a conflict, not as an error of the request', async () => {
++    reply = ok(null)
++    for (const [save, message] of [[amend, /updated or finalized in another session/], [cancel, /no longer in its previous status/]] as const) {
++      const result = await save()
++      assert.equal(result.item, null)
++      assert.equal(result.isConflict, true)
++      assert.match(result.error ?? '', message)
++    }
++  })
++
++  it('never report success without a saved row', async () => {
++    reply = ok(null)
++    const result = await queue()
++    assert.equal(result.item, null)
++    assert.ok(result.error)
++  })
++
++  it('show refusals and lost connections as errors', async () => {
++    for (const save of [amend, cancel]) {
++      reply = refuse('42501', 'Reorder item not found or access denied.')
++      assert.deepEqual(await save(), { item: null, error: 'Reorder item not found or access denied.' })
++    }
++    for (const save of [queue, amend, cancel]) {
++      reply = refuse('55P03')
++      assert.match((await save()).error ?? '', /being saved right now/)
++      reply = new Error('TypeError: Failed to fetch')
++      assert.match((await save()).error ?? '', /Network error/)
++    }
++  })
++})
++
++describe('Application source', () => {
++  it('never writes reorder_queue_items directly', () => {
++    const src = new URL('../../src/', import.meta.url)
++    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f))
++    assert.ok(files.length > 100)
++    for (const file of files) {
++      const text = readFileSync(new URL(file, src), 'utf8')
++      assert.doesNotMatch(text, /from\(\s*['"]reorder_queue_items['"]\s*\)\s*\.(insert|update|upsert|delete)\b/, file)
++    }
++  })
++})
+diff -ruN a/tests/unit/stage3aTwoSession.test.ts b/tests/unit/stage3aTwoSession.test.ts
+--- a/tests/unit/stage3aTwoSession.test.ts	2026-12-21 18:03:02
++++ b/tests/unit/stage3aTwoSession.test.ts	2026-12-21 18:12:12
+@@ -12,7 +12,7 @@
+ const find = (name: string) => cases.find((c) => c.test.name === name)!
+ 
+ /** A small stand-in for the database: calls that meet a lock wait until it is released. */
+-function standIn(options: { blocked?: boolean; finalCheck?: string; installed?: string; probeLocked?: boolean; unused?: string[]; setup?: string | null } = {}) {
++function standIn(options: { blocked?: boolean; finalCheck?: string; installed?: string; probeLocked?: boolean; silent?: boolean; unused?: string[]; setup?: string | null } = {}) {
+   const log: string[] = []
+   const writes: string[] = []
+   const unused = [...(options.unused ?? [])]
+@@ -46,7 +46,8 @@
+         if (step !== 'sql') release()
+         if (label === 'probe') return options.probeLocked ? { ok: false, sqlstate: '55P03', hint: null, message: 'locked', exitCode: 3 } : { ok: true, lines: ['product-free'] }
+         if (label === 'second') await released
+-        if (label === 'second' && sql.includes("'replayed='")) return { ok: true, lines: ['replayed=true'] }
++        const asks = /SELECT '(replayed|conflict)='/.exec(sql)
++        if (label === 'second' && asks && !options.silent) return { ok: true, lines: [`${asks[1]}=true`] }
+         return { ok: true, lines: [] }
+       },
+       async close() { log.push(`${label}: close`) },
+@@ -59,7 +60,7 @@
+   it('cover every locking function in both orders and with a lock timeout', () => {
+     const names = cases.map((c) => c.test.name)
+     assert.equal(new Set(names).size, names.length)
+-    assert.equal(cases.length, 17 + 3 * Object.keys(LOCKING_FUNCTIONS).length)
++    assert.equal(cases.length, 26 + 3 * Object.keys(LOCKING_FUNCTIONS).length)
+     for (const fn of Object.keys(LOCKING_FUNCTIONS)) {
+       assert.ok(names.includes(`account deletion first, ${fn} second`))
+       assert.ok(names.includes(`${fn} first, account deletion second`))
+@@ -87,6 +88,14 @@
+     const sql = JSON.stringify(cases)
+     assert.doesNotMatch(sql, /DISABLE TRIGGER|session_replication_role|TRUNCATE|DELETE FROM public/i)
+   })
++
++  it('change reorders only through the functions', () => {
++    for (const profile of ['3a', 'combined'] as const) {
++      const sql = JSON.stringify(buildCases(TAG, profile))
++      assert.doesNotMatch(sql, /(INSERT INTO|UPDATE) public\.reorder_queue_items/)
++      for (const fn of ['queue', 'amend', 'transition']) assert.ok(sql.includes(`public.${fn}_reorder_item(`), fn)
++    }
++  })
+ })
+ 
+ describe('Stage 3A two-session runner', () => {
+@@ -126,6 +135,23 @@
+     const db = standIn()
+     await assert.rejects(runCase(db.open, ids, test), /should have failed with 22023/)
+     assert.deepEqual(db.log.slice(-2), ['cleanup: sql', 'cleanup: close'])
++  })
++
++  it('fails when a late change does not report a conflict', async () => {
++    const { ids, test } = find('receipt first, amending second')
++    await runCase(standIn().open, ids, test)
++    await assert.rejects(runCase(standIn({ silent: true }).open, ids, test), /did not print conflict=true/)
++  })
++
++  it('holds the reorder, not the product, for functions that lock only the reorder', async () => {
++    for (const fn of Object.keys(LOCKING_FUNCTIONS)) {
++      const { ids, test } = find(`${fn} first, account deletion second`)
++      const db = standIn()
++      await runCase(db.open, ids, test)
++      const held = db.writes.find((sql) => sql.includes("SELECT 'locked'"))!
++      const table = fn === 'amend_reorder_item' || fn === 'transition_reorder_item' ? 'reorder_queue_items' : 'products'
++      assert.ok(held.includes(`FROM public.${table} `), fn)
++    }
+   })
+ 
+   it('fails when a final check is false', async () => {

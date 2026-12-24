@@ -10,15 +10,20 @@ import { getButtonClasses } from './components/ui/buttonStyles.ts'
 import { AuthProvider } from './context/AuthContext.tsx'
 import { BusinessProvider } from './context/BusinessContext.tsx'
 import { DemoMarketplaceProvider } from './context/DemoMarketplaceContext.tsx'
+import { MarketLocationProvider } from './context/MarketLocationContext.tsx'
 import { AiCopilotPage } from './pages/AiCopilotPage.tsx'
 import { AuthCallbackPage } from './pages/AuthCallbackPage.tsx'
 import { AuthPage } from './pages/AuthPage.tsx'
 import { BlindPitchMarketplacePage } from './pages/BlindPitchMarketplacePage.tsx'
 import { BusinessSetupPage } from './pages/BusinessSetupPage.tsx'
+import { BuyersPage } from './pages/BuyersPage.tsx'
+import { CompetitorsPage } from './pages/CompetitorsPage.tsx'
 import { GovernmentSchemesPage } from './pages/GovernmentSchemesPage.tsx'
+import { InsightsPage } from './pages/InsightsPage.tsx'
 import { InventoryManagementPage } from './pages/InventoryManagementPage.tsx'
 import { LandingPage } from './pages/LandingPage.tsx'
 import { MySubmittedInterestsPage } from './pages/MySubmittedInterestsPage.tsx'
+import { OperatingExpensesPage } from './pages/OperatingExpensesPage.tsx'
 import { OwnerApprovalsPage } from './pages/OwnerApprovalsPage.tsx'
 import { PosCheckoutPage } from './pages/PosCheckoutPage.tsx'
 import { ProductionPage } from './pages/ProductionPage.tsx'
@@ -55,7 +60,9 @@ function NotFoundPlaceholder() {
 function BusinessScopeLayout() {
   return (
     <BusinessProvider>
-      <Outlet />
+      <MarketLocationProvider>
+        <Outlet />
+      </MarketLocationProvider>
     </BusinessProvider>
   )
 }
@@ -175,6 +182,38 @@ export function App() {
                   element={
                     <RetailerAppShell pageTitle="Staff Reports">
                       <StaffReportsPage />
+                    </RetailerAppShell>
+                  }
+                />
+                <Route
+                  path="/operating-expenses"
+                  element={
+                    <RetailerAppShell pageTitle="Operating Expenses">
+                      <OperatingExpensesPage />
+                    </RetailerAppShell>
+                  }
+                />
+                <Route
+                  path="/market/buyers"
+                  element={
+                    <RetailerAppShell pageTitle="Market Intelligence">
+                      <BuyersPage />
+                    </RetailerAppShell>
+                  }
+                />
+                <Route
+                  path="/market/competitors"
+                  element={
+                    <RetailerAppShell pageTitle="Market Intelligence">
+                      <CompetitorsPage />
+                    </RetailerAppShell>
+                  }
+                />
+                <Route
+                  path="/market/insights"
+                  element={
+                    <RetailerAppShell pageTitle="Market Intelligence">
+                      <InsightsPage />
                     </RetailerAppShell>
                   }
                 />

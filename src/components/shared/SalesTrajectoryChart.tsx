@@ -62,12 +62,12 @@ function SalesChartTooltip({ active, label, payload, unit }: CustomTooltipProps)
             <span className="flex items-center gap-gutter-xs text-on-surface-variant">
               <span
                 className={`w-2.5 h-1 rounded-full ${
-                  isForecast ? 'bg-electric-blue' : 'bg-accent'
+                  isForecast ? 'bg-accent' : 'bg-primary'
                 }`}
               />
               {isForecast ? 'AI Forecast' : 'Actual Revenue'}
             </span>
-            <span className={isForecast ? 'text-electric-blue' : 'text-accent'}>
+            <span className={isForecast ? 'text-accent' : 'text-primary'}>
               {formatTooltipCurrency(numericValue, unit)}
             </span>
           </div>
@@ -99,21 +99,21 @@ export function SalesTrajectoryChart({
           >
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#35D5E8" stopOpacity={0.25} />
-                <stop offset="100%" stopColor="#35D5E8" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.25} />
+                <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0} />
               </linearGradient>
             </defs>
 
             <CartesianGrid
-              stroke="#2A3040"
+              stroke="var(--color-outline-variant)"
               strokeDasharray="4 4"
               vertical={false}
             />
 
             <XAxis
               dataKey="label"
-              tick={{ fill: '#A4ABBE', fontSize: 11, fontFamily: 'Inter, sans-serif' }}
-              axisLine={{ stroke: '#2A3040' }}
+              tick={{ fill: 'var(--color-on-surface-variant)', fontSize: 11, fontFamily: 'var(--font-body)' }}
+              axisLine={{ stroke: 'var(--color-outline-variant)' }}
               tickLine={false}
               dy={6}
             />
@@ -122,14 +122,14 @@ export function SalesTrajectoryChart({
               domain={[series.yDomain[0], series.yDomain[1]]}
               ticks={[...series.yTicks]}
               tickFormatter={(value: number) => formatAxisCurrency(value, series.unit)}
-              tick={{ fill: '#A4ABBE', fontSize: 11, fontFamily: 'Inter, sans-serif' }}
+              tick={{ fill: 'var(--color-on-surface-variant)', fontSize: 11, fontFamily: 'var(--font-body)' }}
               axisLine={false}
               tickLine={false}
               width={48}
             />
 
             <Tooltip
-              cursor={{ stroke: '#585E6F', strokeDasharray: '4 4' }}
+              cursor={{ stroke: 'var(--color-outline)', strokeDasharray: '4 4' }}
               content={(tooltipProps) => (
                 <SalesChartTooltip
                   active={tooltipProps.active}
@@ -144,11 +144,11 @@ export function SalesTrajectoryChart({
               type="monotone"
               dataKey="actual"
               name="Actual Revenue"
-              stroke="#35D5E8"
+              stroke="var(--color-primary)"
               strokeWidth={3}
               fill={`url(#${gradientId})`}
-              dot={{ r: 3.5, fill: '#35D5E8', strokeWidth: 0 }}
-              activeDot={{ r: 5, fill: '#35D5E8', stroke: '#0B1220', strokeWidth: 2 }}
+              dot={{ r: 3.5, fill: 'var(--color-primary)', strokeWidth: 0 }}
+              activeDot={{ r: 5, fill: 'var(--color-primary)', stroke: 'var(--color-surface-container)', strokeWidth: 2 }}
               isAnimationActive={false}
             />
 
@@ -156,11 +156,11 @@ export function SalesTrajectoryChart({
               type="monotone"
               dataKey="forecast"
               name="AI Forecast"
-              stroke="#3978F6"
+              stroke="var(--color-accent)"
               strokeWidth={2}
               strokeDasharray="6 4"
-              dot={{ r: 3, fill: '#3978F6', strokeWidth: 0 }}
-              activeDot={{ r: 5, fill: '#3978F6', stroke: '#0B1220', strokeWidth: 2 }}
+              dot={{ r: 3, fill: 'var(--color-accent)', strokeWidth: 0 }}
+              activeDot={{ r: 5, fill: 'var(--color-accent)', stroke: 'var(--color-surface-container)', strokeWidth: 2 }}
               connectNulls={false}
               isAnimationActive={false}
             />
@@ -170,13 +170,13 @@ export function SalesTrajectoryChart({
 
       <div className="flex flex-wrap items-center gap-gutter-lg pt-gutter-sm border-t border-outline-variant mt-gutter-sm">
         <div className="flex items-center gap-gutter-xs">
-          <span className="w-3 h-1 rounded-full bg-accent" aria-hidden="true" />
+          <span className="w-3 h-1 rounded-full bg-primary" aria-hidden="true" />
           <span className="font-label text-label-sm text-on-surface-variant">
             Actual Revenue
           </span>
         </div>
         <div className="flex items-center gap-gutter-xs">
-          <span className="w-3 h-1 rounded-full bg-electric-blue" aria-hidden="true" />
+          <span className="w-3 h-1 rounded-full bg-accent" aria-hidden="true" />
           <span className="font-label text-label-sm text-on-surface-variant">
             AI Forecast
           </span>

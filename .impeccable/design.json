@@ -1,0 +1,973 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T11:13:04Z",
+  "title": "Design System: Retailer Intelligence",
+  "extensions": {
+    "colorMeta": {
+      "board": {
+        "role": "primary",
+        "displayName": "Board Enamel",
+        "canonical": "#0E3B32",
+        "tonalRamp": [
+          "#1C312D",
+          "#295B51",
+          "#338F7C",
+          "#37C8AB",
+          "#67D5BF",
+          "#9DDCCF",
+          "#CEE9E3",
+          "#EFF6F4"
+        ]
+      },
+      "board-deep": {
+        "role": "primary",
+        "displayName": "Board Deep",
+        "canonical": "#092B25",
+        "tonalRamp": [
+          "#1B322E",
+          "#285D53",
+          "#309180",
+          "#33CCB1",
+          "#64D8C4",
+          "#9CDED2",
+          "#CDE9E4",
+          "#EEF6F5"
+        ]
+      },
+      "board-soft": {
+        "role": "primary",
+        "displayName": "Board Soft",
+        "canonical": "#174E43",
+        "tonalRamp": [
+          "#1D302C",
+          "#2C584F",
+          "#398979",
+          "#40BFA6",
+          "#6DCFBB",
+          "#A1D8CD",
+          "#CFE7E2",
+          "#EFF5F4"
+        ]
+      },
+      "board-line": {
+        "role": "neutral",
+        "displayName": "Board Line",
+        "canonical": "#4C6E64",
+        "tonalRamp": [
+          "#232928",
+          "#3B4A45",
+          "#536E66",
+          "#6A9588",
+          "#8EAEA5",
+          "#B3C6C1",
+          "#D7DFDD",
+          "#F1F3F3"
+        ]
+      },
+      "chalk": {
+        "role": "neutral",
+        "displayName": "Chalk",
+        "canonical": "#F4F0E4",
+        "tonalRamp": [
+          "#2D2A1F",
+          "#534B31",
+          "#807042",
+          "#B1984E",
+          "#C4B179",
+          "#D2C7A7",
+          "#E4E0D2",
+          "#F5F3F0"
+        ]
+      },
+      "chalk-dim": {
+        "role": "neutral",
+        "displayName": "Chalk Dim",
+        "canonical": "#C5CEC2",
+        "tonalRamp": [
+          "#252824",
+          "#40473E",
+          "#5D6959",
+          "#798C73",
+          "#99A894",
+          "#BAC2B7",
+          "#DADED9",
+          "#F2F3F2"
+        ]
+      },
+      "marigold": {
+        "role": "accent",
+        "displayName": "Marigold",
+        "canonical": "#F0C23A",
+        "tonalRamp": [
+          "#352E17",
+          "#655320",
+          "#A08021",
+          "#E4B11B",
+          "#EBC451",
+          "#E8D291",
+          "#EEE5C9",
+          "#F7F5ED"
+        ]
+      },
+      "marigold-deep": {
+        "role": "accent",
+        "displayName": "Marigold Deep",
+        "canonical": "#D9A521",
+        "tonalRamp": [
+          "#332C1A",
+          "#604F25",
+          "#97792A",
+          "#D6A529",
+          "#E0BB5C",
+          "#E2CD97",
+          "#EBE2CB",
+          "#F6F4EE"
+        ]
+      },
+      "vermilion": {
+        "role": "secondary",
+        "displayName": "Vermilion",
+        "canonical": "#C43A22",
+        "tonalRamp": [
+          "#321E1A",
+          "#5F2E26",
+          "#953C2D",
+          "#D2452D",
+          "#DD725F",
+          "#E0A499",
+          "#EBD1CC",
+          "#F6EFEE"
+        ]
+      },
+      "vermilion-light": {
+        "role": "secondary",
+        "displayName": "Vermilion Light",
+        "canonical": "#FF9B82",
+        "tonalRamp": [
+          "#371C15",
+          "#6B2A1A",
+          "#AB3417",
+          "#F5390A",
+          "#F76945",
+          "#EF9E8A",
+          "#F1CEC6",
+          "#F8EFED"
+        ]
+      },
+      "leaf-light": {
+        "role": "success",
+        "displayName": "Leaf Light",
+        "canonical": "#9FE3BE",
+        "tonalRamp": [
+          "#1D3025",
+          "#2C5840",
+          "#388A5D",
+          "#3FC07A",
+          "#6DCF9A",
+          "#A1D8BA",
+          "#CFE7DA",
+          "#EFF5F2"
+        ]
+      },
+      "wood": {
+        "role": "secondary",
+        "displayName": "Wood Rail",
+        "canonical": "#6B4526",
+        "tonalRamp": [
+          "#2E251E",
+          "#55402F",
+          "#845D3E",
+          "#B77A48",
+          "#C99A74",
+          "#D5BAA5",
+          "#E6DAD1",
+          "#F5F2F0"
+        ]
+      },
+      "wood-dark": {
+        "role": "secondary",
+        "displayName": "Wood Dark",
+        "canonical": "#402815",
+        "tonalRamp": [
+          "#2F251E",
+          "#57402E",
+          "#865D3B",
+          "#BB7944",
+          "#CB9971",
+          "#D6BAA3",
+          "#E6DAD0",
+          "#F5F2EF"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Working Ground",
+        "canonical": "#F1F2EA",
+        "tonalRamp": [
+          "#292A22",
+          "#494C39",
+          "#6E724F",
+          "#949B64",
+          "#AEB389",
+          "#C6C9B1",
+          "#DFE0D6",
+          "#F3F4F1"
+        ]
+      },
+      "surface-low": {
+        "role": "neutral",
+        "displayName": "Chalk Sage",
+        "canonical": "#E6EADF",
+        "tonalRamp": [
+          "#272A23",
+          "#454B3A",
+          "#657052",
+          "#869867",
+          "#A3B18C",
+          "#C0C7B2",
+          "#DDE0D7",
+          "#F3F3F1"
+        ]
+      },
+      "surface-card": {
+        "role": "neutral",
+        "displayName": "White Card",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#616161",
+          "#808080",
+          "#9E9E9E",
+          "#BDBDBD",
+          "#DBDBDB",
+          "#F2F2F2"
+        ]
+      },
+      "surface-high": {
+        "role": "neutral",
+        "displayName": "Pressed Sage",
+        "canonical": "#D9E0D2",
+        "tonalRamp": [
+          "#262923",
+          "#424A3B",
+          "#616F53",
+          "#80956A",
+          "#9EAF8E",
+          "#BDC6B3",
+          "#DBDFD7",
+          "#F2F3F1"
+        ]
+      },
+      "surface-highest": {
+        "role": "neutral",
+        "displayName": "Disabled Sage",
+        "canonical": "#CBD5C2",
+        "tonalRamp": [
+          "#262923",
+          "#424A3B",
+          "#606F53",
+          "#7E956A",
+          "#9DAF8E",
+          "#BCC6B3",
+          "#DBDFD7",
+          "#F2F3F1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#12241E",
+        "tonalRamp": [
+          "#212C28",
+          "#355047",
+          "#487A69",
+          "#58A78D",
+          "#80BCA8",
+          "#ACCEC2",
+          "#D4E3DE",
+          "#F0F4F3"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#485A51",
+        "tonalRamp": [
+          "#242826",
+          "#3E4742",
+          "#596961",
+          "#728D7F",
+          "#94A89E",
+          "#B7C2BD",
+          "#D9DEDB",
+          "#F2F3F2"
+        ]
+      },
+      "outline": {
+        "role": "neutral",
+        "displayName": "Outline",
+        "canonical": "#6C7C72",
+        "tonalRamp": [
+          "#252726",
+          "#404542",
+          "#5C6660",
+          "#77887D",
+          "#98A49D",
+          "#B9C0BC",
+          "#DADDDB",
+          "#F2F3F2"
+        ]
+      },
+      "outline-soft": {
+        "role": "neutral",
+        "displayName": "Outline Soft",
+        "canonical": "#C7D0C1",
+        "tonalRamp": [
+          "#262924",
+          "#41483D",
+          "#5F6B57",
+          "#7C906F",
+          "#9CAA92",
+          "#BBC4B6",
+          "#DBDED8",
+          "#F2F3F1"
+        ]
+      },
+      "overlay": {
+        "role": "neutral",
+        "displayName": "Overlay",
+        "canonical": "#071F1AB8",
+        "tonalRamp": [
+          "#1B312D",
+          "#295C51",
+          "#32907C",
+          "#35CAAB",
+          "#66D6BF",
+          "#9DDDCF",
+          "#CEE9E3",
+          "#EFF6F4"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Primary",
+        "canonical": "#0E3B32",
+        "tonalRamp": [
+          "#1C312D",
+          "#295B51",
+          "#338F7C",
+          "#37C8AB",
+          "#67D5BF",
+          "#9DDCCF",
+          "#CEE9E3",
+          "#EFF6F4"
+        ]
+      },
+      "on-primary": {
+        "role": "primary",
+        "displayName": "On Primary",
+        "canonical": "#F6F4EC",
+        "tonalRamp": [
+          "#2C2A20",
+          "#514B34",
+          "#7B7146",
+          "#A99956",
+          "#BEB17E",
+          "#CFC8AB",
+          "#E3E0D4",
+          "#F4F3F0"
+        ]
+      },
+      "primary-soft": {
+        "role": "primary",
+        "displayName": "Primary Soft",
+        "canonical": "#D8E5DA",
+        "tonalRamp": [
+          "#232A24",
+          "#3A4A3D",
+          "#527057",
+          "#68976F",
+          "#8CB092",
+          "#B3C7B6",
+          "#D7E0D8",
+          "#F1F3F1"
+        ]
+      },
+      "on-primary-soft": {
+        "role": "primary",
+        "displayName": "On Primary Soft",
+        "canonical": "#0A2B24",
+        "tonalRamp": [
+          "#1C312C",
+          "#295B51",
+          "#338F7B",
+          "#36C9AA",
+          "#67D6BE",
+          "#9DDCCF",
+          "#CEE9E3",
+          "#EFF6F4"
+        ]
+      },
+      "accent": {
+        "role": "accent",
+        "displayName": "Accent Ink Ochre",
+        "canonical": "#8F5B00",
+        "tonalRamp": [
+          "#372B15",
+          "#6B4D1A",
+          "#AB7517",
+          "#F5A00A",
+          "#F7B645",
+          "#EFCB8A",
+          "#F1E1C6",
+          "#F8F4ED"
+        ]
+      },
+      "on-accent": {
+        "role": "accent",
+        "displayName": "On Accent",
+        "canonical": "#FFF8E3",
+        "tonalRamp": [
+          "#372F15",
+          "#6B561A",
+          "#AB8617",
+          "#F5BA0A",
+          "#F7CB45",
+          "#EFD68A",
+          "#F1E6C6",
+          "#F8F5ED"
+        ]
+      },
+      "accent-soft": {
+        "role": "accent",
+        "displayName": "Accent Soft",
+        "canonical": "#FBE9B6",
+        "tonalRamp": [
+          "#362E17",
+          "#66541E",
+          "#A3811F",
+          "#E9B216",
+          "#EEC44E",
+          "#EAD28F",
+          "#EFE5C8",
+          "#F7F5ED"
+        ]
+      },
+      "on-accent-soft": {
+        "role": "accent",
+        "displayName": "On Accent Soft",
+        "canonical": "#4F3300",
+        "tonalRamp": [
+          "#372B15",
+          "#6B4E1A",
+          "#AB7617",
+          "#F5A20A",
+          "#F7B845",
+          "#EFCB8A",
+          "#F1E2C6",
+          "#F8F4ED"
+        ]
+      },
+      "success": {
+        "role": "success",
+        "displayName": "Success",
+        "canonical": "#17694A",
+        "tonalRamp": [
+          "#1B3129",
+          "#295C49",
+          "#31906C",
+          "#34CB92",
+          "#65D7AC",
+          "#9CDDC5",
+          "#CDE9DF",
+          "#EFF6F3"
+        ]
+      },
+      "on-success": {
+        "role": "success",
+        "displayName": "On Success",
+        "canonical": "#F6F4EC",
+        "tonalRamp": [
+          "#2C2A20",
+          "#514B34",
+          "#7B7146",
+          "#A99956",
+          "#BEB17E",
+          "#CFC8AB",
+          "#E3E0D4",
+          "#F4F3F0"
+        ]
+      },
+      "success-soft": {
+        "role": "success",
+        "displayName": "Success Soft",
+        "canonical": "#DCEFE2",
+        "tonalRamp": [
+          "#202D24",
+          "#33513D",
+          "#457C57",
+          "#54AB6F",
+          "#7DBF92",
+          "#AAD0B6",
+          "#D3E3D8",
+          "#F0F4F1"
+        ]
+      },
+      "on-success-soft": {
+        "role": "success",
+        "displayName": "On Success Soft",
+        "canonical": "#0D432D",
+        "tonalRamp": [
+          "#1B3228",
+          "#275D47",
+          "#2F936A",
+          "#30CF8E",
+          "#62DAA9",
+          "#9ADFC3",
+          "#CDEADE",
+          "#EEF6F3"
+        ]
+      },
+      "warning": {
+        "role": "warning",
+        "displayName": "Warning",
+        "canonical": "#8A5200",
+        "tonalRamp": [
+          "#372915",
+          "#6B4A1A",
+          "#AB6F17",
+          "#F5960A",
+          "#F7AF45",
+          "#EFC68A",
+          "#F1DFC6",
+          "#F8F3ED"
+        ]
+      },
+      "on-warning": {
+        "role": "warning",
+        "displayName": "On Warning",
+        "canonical": "#FFF8E3",
+        "tonalRamp": [
+          "#372F15",
+          "#6B561A",
+          "#AB8617",
+          "#F5BA0A",
+          "#F7CB45",
+          "#EFD68A",
+          "#F1E6C6",
+          "#F8F5ED"
+        ]
+      },
+      "warning-soft": {
+        "role": "warning",
+        "displayName": "Warning Soft",
+        "canonical": "#FBEAC2",
+        "tonalRamp": [
+          "#352C17",
+          "#66511F",
+          "#A27B20",
+          "#E7A918",
+          "#ECBE50",
+          "#E9CF90",
+          "#EEE3C8",
+          "#F7F4ED"
+        ]
+      },
+      "on-warning-soft": {
+        "role": "warning",
+        "displayName": "On Warning Soft",
+        "canonical": "#553500",
+        "tonalRamp": [
+          "#372B15",
+          "#6B4C1A",
+          "#AB7317",
+          "#F59D0A",
+          "#F7B445",
+          "#EFC98A",
+          "#F1E1C6",
+          "#F8F4ED"
+        ]
+      },
+      "error": {
+        "role": "error",
+        "displayName": "Error",
+        "canonical": "#A8251B",
+        "tonalRamp": [
+          "#331C1A",
+          "#5F2925",
+          "#96332B",
+          "#D4372B",
+          "#DF675E",
+          "#E19D98",
+          "#EBCECC",
+          "#F6EFEE"
+        ]
+      },
+      "on-error": {
+        "role": "error",
+        "displayName": "On Error",
+        "canonical": "#FFF6F1",
+        "tonalRamp": [
+          "#372115",
+          "#6B371A",
+          "#AB4C17",
+          "#F55E0A",
+          "#F78545",
+          "#EFAE8A",
+          "#F1D5C6",
+          "#F8F1ED"
+        ]
+      },
+      "error-soft": {
+        "role": "error",
+        "displayName": "Error Soft",
+        "canonical": "#F9DFD8",
+        "tonalRamp": [
+          "#331F1A",
+          "#603125",
+          "#97422B",
+          "#D64E29",
+          "#E0785D",
+          "#E2A798",
+          "#EBD2CB",
+          "#F6F0EE"
+        ]
+      },
+      "on-error-soft": {
+        "role": "error",
+        "displayName": "On Error Soft",
+        "canonical": "#6E160F",
+        "tonalRamp": [
+          "#331B19",
+          "#612824",
+          "#993129",
+          "#D93326",
+          "#E2645A",
+          "#E39C96",
+          "#ECCDCB",
+          "#F7EFEE"
+        ]
+      },
+      "print-paper": {
+        "role": "neutral",
+        "displayName": "Print Paper",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#616161",
+          "#808080",
+          "#9E9E9E",
+          "#BDBDBD",
+          "#DBDBDB",
+          "#F2F2F2"
+        ]
+      },
+      "print-ink": {
+        "role": "neutral",
+        "displayName": "Print Ink",
+        "canonical": "#12241E",
+        "tonalRamp": [
+          "#212C28",
+          "#355047",
+          "#487A69",
+          "#58A78D",
+          "#80BCA8",
+          "#ACCEC2",
+          "#D4E3DE",
+          "#F0F4F3"
+        ]
+      },
+      "print-rule": {
+        "role": "neutral",
+        "displayName": "Print Rule",
+        "canonical": "#C7D0C1",
+        "tonalRamp": [
+          "#262924",
+          "#41483D",
+          "#5F6B57",
+          "#7C906F",
+          "#9CAA92",
+          "#BBC4B6",
+          "#DBDED8",
+          "#F2F3F1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-lg": {
+        "displayName": "Display Large",
+        "purpose": "Landing hero headline, Khand uppercase (72px desktop / 46px mobile token)."
+      },
+      "display-lg-mobile": {
+        "displayName": "Display Large Mobile",
+        "purpose": "Compact hero token for small screens."
+      },
+      "headline-lg": {
+        "displayName": "Headline Large",
+        "purpose": "Landing section headings on board, Khand uppercase."
+      },
+      "headline-lg-mobile": {
+        "displayName": "Headline Large Mobile",
+        "purpose": "Mobile token for landing section headings."
+      },
+      "headline-md": {
+        "displayName": "Headline Medium",
+        "purpose": "KPI values and panel titles inside working screens."
+      },
+      "headline-sm": {
+        "displayName": "Headline Small",
+        "purpose": "Compact Khand headings and board button labels."
+      },
+      "title-lg": {
+        "displayName": "Title Large",
+        "purpose": "Card titles and section subheads."
+      },
+      "title-md": {
+        "displayName": "Title Medium",
+        "purpose": "Row titles, alert product names, header stamp text."
+      },
+      "title-sm": {
+        "displayName": "Title Small",
+        "purpose": "Dense list titles."
+      },
+      "body-lg": {
+        "displayName": "Body Large",
+        "purpose": "Landing lead paragraphs and auth panel copy."
+      },
+      "body-md": {
+        "displayName": "Body Medium",
+        "purpose": "Default paragraph and control text across the app."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Helper text and dense table copy."
+      },
+      "label-lg": {
+        "displayName": "Label Large",
+        "purpose": "Buttons and primary UI labels."
+      },
+      "label-md": {
+        "displayName": "Label Medium",
+        "purpose": "Secondary labels and column headers."
+      },
+      "label-sm": {
+        "displayName": "Label Small",
+        "purpose": "Board row labels, badges and meta chips."
+      },
+      "mono-md": {
+        "displayName": "Mono Medium",
+        "purpose": "SKU codes, IDs, dates and dense figures."
+      },
+      "mono-sm": {
+        "displayName": "Mono Small",
+        "purpose": "Chart ticks and compact mono values."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "duration-state-change / ease-state-change",
+        "value": "120ms ease-out",
+        "purpose": "Hover, active and colour transitions on controls."
+      },
+      {
+        "name": "ease-surface-enter",
+        "value": "240ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Panels and drawers entering."
+      },
+      {
+        "name": "ease-surface-exit",
+        "value": "160ms cubic-bezier(0.3, 0, 1, 1)",
+        "purpose": "Panels and drawers leaving."
+      },
+      {
+        "name": "board-rise",
+        "value": "620ms cubic-bezier(0.16, 1, 0.3, 1) both (60-240ms stagger)",
+        "purpose": "Landing hero entrance."
+      },
+      {
+        "name": "board-stamp",
+        "value": "480ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both",
+        "purpose": "Rotated date stamp landing at -2deg."
+      },
+      {
+        "name": "chalk-line",
+        "value": "1100ms cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards",
+        "purpose": "Chalk actual-revenue line drawing on."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce collapses all animation and smooth scrolling",
+        "purpose": "Accessibility floor."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "header-demo",
+        "value": "1400px"
+      },
+      {
+        "name": "2xl",
+        "value": "1536px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button (working screens)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Deep bottle-green fill with chalk label; the main action inside the app and auth card.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save sale</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:8px 24px; background:#0E3B32; color:#F6F4EC; border:1px solid #0E3B32; border-radius:3px; font-family:'Mukta','Segoe UI',sans-serif; font-size:14px; font-weight:600; line-height:20px; letter-spacing:.01em; cursor:pointer; transition:background-color 120ms ease-out, transform 80ms ease-out; } .ds-btn-primary:hover { background:#174E43; } .ds-btn-primary:focus-visible { outline:2px solid #8F5B00; outline-offset:2px; } .ds-btn-primary:active { transform:translateY(0.5px); } .ds-btn-primary:disabled { background:#CBD5C2; border-color:#C7D0C1; color:#485A51; opacity:.5; cursor:not-allowed; }"
+    },
+    {
+      "name": "Board Primary Button",
+      "kind": "button",
+      "refersTo": "button-board-primary",
+      "description": "Marigold fill with bottle-green Khand caps; the single primary action on the enamel board.",
+      "html": "<button class=\"ds-btn-board\" type=\"button\">Get started <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M13 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn-board { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:54px; padding:8px 24px; background:#F0C23A; color:#0E3B32; border:1px solid #F0C23A; border-radius:3px; font-family:'Khand','Mukta',sans-serif; font-size:28px; line-height:1; font-weight:700; letter-spacing:.045em; text-transform:uppercase; cursor:pointer; transform:rotate(-1deg); transition:background-color 120ms ease-out, transform 120ms ease-out; } .ds-btn-board:hover { background:#D9A521; transform:rotate(0deg); } .ds-btn-board:focus-visible { outline:2px solid #F0C23A; outline-offset:3px; } .ds-btn-board:active { transform:translateY(0.5px); }"
+    },
+    {
+      "name": "Board Vermilion Stamp Button",
+      "kind": "button",
+      "refersTo": "button-board-vermilion",
+      "description": "Vermilion stamp with chalk Khand caps; the marketing header call to action and the mobile drawer submit.",
+      "html": "<button class=\"ds-btn-vermilion\" type=\"button\">Get started</button>",
+      "css": ".ds-btn-vermilion { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:4px 16px; background:#C43A22; color:#F4F0E4; border:1px solid #C43A22; border-radius:3px; font-family:'Khand','Mukta',sans-serif; font-size:19px; line-height:1; font-weight:700; letter-spacing:.05em; text-transform:uppercase; cursor:pointer; transition:filter 120ms ease-out, transform 80ms ease-out; } .ds-btn-vermilion:hover { filter:brightness(1.1); } .ds-btn-vermilion:focus-visible { outline:2px solid #F0C23A; outline-offset:2px; } .ds-btn-vermilion:active { transform:translateY(0.5px); }"
+    },
+    {
+      "name": "Board Outline Button",
+      "kind": "button",
+      "refersTo": "button-board-outline",
+      "description": "Transparent chalk-outlined Khand button for secondary board actions and header links.",
+      "html": "<button class=\"ds-btn-outline\" type=\"button\">Open the demo</button>",
+      "css": ".ds-btn-outline { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:8px 24px; background:transparent; color:#F4F0E4; border:2px solid rgba(244,240,228,.8); border-radius:3px; font-family:'Khand','Mukta',sans-serif; font-size:18px; line-height:1; font-weight:700; letter-spacing:.045em; text-transform:uppercase; cursor:pointer; transition:background-color 120ms ease-out, border-color 120ms ease-out; } .ds-btn-outline:hover { background:#174E43; border-color:#F4F0E4; } .ds-btn-outline:focus-visible { outline:2px solid #F0C23A; outline-offset:3px; } .ds-btn-outline:active { transform:translateY(0.5px); }"
+    },
+    {
+      "name": "Rotated Date Stamp",
+      "kind": "custom",
+      "refersTo": "date-stamp",
+      "description": "Marigold rotated date box with Khand caps; the world's repeating dateline on header, hero and auth panel.",
+      "html": "<span class=\"ds-date-stamp\">Mon 21 Dec · Aaj ka bhav</span>",
+      "css": "@keyframes ds-stamp { 0% { opacity:0; transform:rotate(-5deg) scale(1.06); } 70% { opacity:1; transform:rotate(-2.4deg) scale(.99); } 100% { opacity:1; transform:rotate(-2deg) scale(1); } } .ds-date-stamp { display:inline-flex; align-items:center; white-space:nowrap; padding:6px 12px; background:#F0C23A; color:#0E3B32; border-radius:2px; font-family:'Khand','Mukta',sans-serif; font-size:19px; line-height:1; font-weight:700; letter-spacing:.05em; text-transform:uppercase; transform:rotate(-2deg); animation:ds-stamp 480ms cubic-bezier(.16,1,.3,1) 120ms both; } @media (prefers-reduced-motion: reduce) { .ds-date-stamp { animation:none; } }"
+    },
+    {
+      "name": "Aaj Ka Bhav Board Panel",
+      "kind": "card",
+      "refersTo": "board-panel",
+      "description": "Dashed-chalk enamel panel with the sample store board rows, working range tabs and chalk chart legend.",
+      "html": "<section class=\"ds-bhav\"><header class=\"ds-bhav-head\"><div><h2 class=\"ds-bhav-title\">Aaj ka bhav</h2><p class=\"ds-bhav-store\">Shree Ganesh Supermart, Pune · sample store</p></div><div class=\"ds-bhav-tabs\" role=\"group\" aria-label=\"Sales range\"><button class=\"ds-tab ds-tab-active\" type=\"button\" aria-pressed=\"true\">6M</button><button class=\"ds-tab\" type=\"button\" aria-pressed=\"false\">30D</button><button class=\"ds-tab\" type=\"button\" aria-pressed=\"false\">7D</button></div></header><div class=\"ds-bhav-row\"><div><p class=\"ds-bhav-label\">Monthly revenue</p><p class=\"ds-bhav-helper\">Counter and UPI receipts, this month</p></div><div class=\"ds-bhav-fig\"><p class=\"ds-bhav-num\">₹14,82,400</p><p class=\"ds-bhav-delta\">↗ +18.4% · <span class=\"ds-bhav-sample\">sample</span></p></div></div><div class=\"ds-bhav-row\"><div><p class=\"ds-bhav-label\">Dead stock</p><p class=\"ds-bhav-helper\">Unsold for 60+ days (demo figures)</p></div><div class=\"ds-bhav-fig\"><p class=\"ds-bhav-num\">₹1,42,800</p><p class=\"ds-bhav-delta ds-bhav-down\">↘ 18 SKUs locked · <span class=\"ds-bhav-sample\">sample</span></p></div></div><footer class=\"ds-bhav-foot\"><span>— Actual revenue</span><span class=\"ds-bhav-dash\">-- AI forecast</span><span class=\"ds-bhav-meta\">Illustrative demo data</span></footer></section>",
+      "css": ".ds-bhav { background:#092B25; color:#F4F0E4; border:2px dashed rgba(244,240,228,.45); border-radius:2px; padding:20px; display:flex; flex-direction:column; gap:12px; font-family:'Mukta','Segoe UI',sans-serif; } .ds-bhav-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding-bottom:10px; border-bottom:3px solid #F4F0E4; } .ds-bhav-title { margin:0; font-family:'Khand','Mukta',sans-serif; font-size:40px; line-height:.9; font-weight:700; letter-spacing:.02em; text-transform:uppercase; color:#F0C23A; } .ds-bhav-store { margin:6px 0 0; font-family:'Roboto Mono',ui-monospace,monospace; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:#C5CEC2; } .ds-bhav-tabs { display:inline-flex; border:1px solid #4C6E64; border-radius:2px; overflow:hidden; } .ds-tab { padding:4px 12px; background:transparent; color:#C5CEC2; border:0; border-right:1px solid #4C6E64; font-family:'Khand','Mukta',sans-serif; font-size:18px; line-height:1; font-weight:700; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; } .ds-tab:last-child { border-right:0; } .ds-tab:hover { background:#174E43; color:#F4F0E4; } .ds-tab:focus-visible { outline:2px solid #F0C23A; outline-offset:-2px; } .ds-tab-active { background:#F0C23A; color:#0E3B32; } .ds-bhav-row { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; padding:8px 0; border-bottom:1px dashed #4C6E64; } .ds-bhav-label { margin:0; font-size:11.5px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:#C5CEC2; } .ds-bhav-helper { margin:2px 0 0; font-size:13px; line-height:1.3; color:#C5CEC2; } .ds-bhav-fig { text-align:right; } .ds-bhav-num { margin:0; font-family:'Khand','Mukta',sans-serif; font-size:34px; line-height:.9; font-weight:700; color:#F4F0E4; font-variant-numeric:tabular-nums; } .ds-bhav-delta { margin:4px 0 0; font-family:'Roboto Mono',ui-monospace,monospace; font-size:11px; font-weight:500; color:#9FE3BE; } .ds-bhav-down { color:#FF9B82; } .ds-bhav-sample { color:#C5CEC2; font-weight:400; } .ds-bhav-foot { display:flex; flex-wrap:wrap; gap:16px; align-items:center; font-size:11.5px; color:#C5CEC2; } .ds-bhav-dash { border-top:2px dashed #F0C23A; padding-top:4px; } .ds-bhav-meta { margin-left:auto; font-family:'Roboto Mono',ui-monospace,monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; }"
+    },
+    {
+      "name": "Sidebar Navigation Item",
+      "kind": "nav",
+      "refersTo": "button-board-outline",
+      "description": "App-shell navigation row on enamel; marigold fill when active, chalk-dim turning chalk on hover.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Example navigation\"><a class=\"ds-nav-item ds-nav-active\" href=\"#\" aria-current=\"page\">Dashboard</a><a class=\"ds-nav-item\" href=\"#\">Inventory</a></nav>",
+      "css": ".ds-nav { display:flex; flex-direction:column; gap:2px; background:#0E3B32; padding:16px; width:240px; } .ds-nav-item { display:flex; align-items:center; gap:8px; padding:8px 16px; border-radius:2px; font-family:'Mukta','Segoe UI',sans-serif; font-size:14.5px; font-weight:600; line-height:1.25; color:#C5CEC2; text-decoration:none; transition:background-color 120ms ease-out, color 120ms ease-out; } .ds-nav-item:hover { background:#174E43; color:#F4F0E4; } .ds-nav-item:focus-visible { outline:2px solid #F0C23A; outline-offset:2px; } .ds-nav-active { background:#F0C23A; color:#0E3B32; } .ds-nav-active:hover { background:#F0C23A; color:#0E3B32; }"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "40px sage-filled input with hairline border and ink-ochre focus ring on light working surfaces.",
+      "html": "<label class=\"ds-field\" for=\"ds-email\">Email Address<input class=\"ds-input\" id=\"ds-email\" type=\"email\" placeholder=\"you@store.in\" /></label>",
+      "css": ".ds-field { display:flex; flex-direction:column; gap:6px; font-family:'Mukta','Segoe UI',sans-serif; font-size:13px; font-weight:600; line-height:18px; color:#12241E; } .ds-input { height:40px; padding:8px 16px; background:#E6EADF; color:#12241E; border:1px solid #C7D0C1; border-radius:3px; font-family:'Mukta','Segoe UI',sans-serif; font-size:14.5px; line-height:22px; transition:border-color 120ms ease-out, box-shadow 120ms ease-out; } .ds-input::placeholder { color:#485A51; } .ds-input:hover { border-color:#6C7C72; } .ds-input:focus { outline:none; border-color:#8F5B00; box-shadow:0 0 0 1px #8F5B00; } .ds-input:disabled { opacity:.5; cursor:not-allowed; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "button-secondary",
+      "description": "Fully rounded status pill sized to content on tinted semantic containers.",
+      "html": "<span class=\"ds-badge ds-badge-success\"><span class=\"ds-dot\" aria-hidden=\"true\"></span>GST Verified</span><span class=\"ds-badge ds-badge-error\">Dead stock · ₹48,600</span>",
+      "css": ".ds-badge { display:inline-flex; align-items:center; gap:4px; width:fit-content; padding:4px 8px; border-radius:9999px; font-family:'Mukta','Segoe UI',sans-serif; font-size:12px; font-weight:600; line-height:16px; letter-spacing:.02em; font-variant-numeric:tabular-nums; } .ds-badge-success { background:#DCEFE2; color:#0D432D; } .ds-badge-error { background:#F9DFD8; color:#6E160F; } .ds-dot { width:6px; height:6px; border-radius:9999px; background:#17694A; display:inline-block; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Morning Rate Board",
+    "overview": "Retailer Intelligence looks like the painted enamel rate board every Indian shop keeps near its counter — deep bottle-green enamel, chalked fresh each morning. The visitor reads the day's real sample figures the way they read a mandi rate list: a store masthead, a rotated yellow date stamp, the \"Aaj ka bhav\" panel with big condensed figures, and a hand-chalked line chart. Stock, billing, staff, schemes, the co-pilot and investor capital all sit on one board, not scattered across a dashboard.\n\nThe public landing page is drenched in the board: full-bleed bottle-green, chalk type, marigold highlights, a vermilion header stamp, and a wooden rail at the bottom opening the four sections. Inside the product, the same world stays on the chrome — deep-green sidebar and top header, chalk text, the rotated fiscal date box, Khand page titles and KPI numerals — while the working ground shifts to a pale chalk-sage so tables, forms and receipts stay effortless to read for a long shift.\n\nThe world refuses two defaults: the generic dark neon analytics dashboard, and decorative costume-like Indian motifs. It also replaced the earlier warm cream paper ledger, because the board is the shop's own object and gives the interface a sharper, more public voice. Honesty is structural, not decoration: every illustrative figure is marked sample, demo or simulated beside the number, on the board and in the app.",
+    "keyCharacteristics": [
+      "Bottle-green enamel ground (`#0E3B32`) with a deeper inner panel (`#092B25`) and a wooden rail (`#6B4526`) as the physical frame.",
+      "Marigold (`#F0C23A`) for highlights, figures and the primary board action; vermilion (`#C43A22`) for the header stamp and alerts only.",
+      "Khand condensed caps for display, headings and big figures; Mukta for body and labels; Roboto Mono for dates, IDs, dense data and sample marks.",
+      "Dashed chalk borders and rules on the board; solid hairline borders on working screens; square corners (2–8px).",
+      "Flat enamel planes with no drop shadows, glass or gradient washes; one authored entrance motion per board."
+    ],
+    "rules": [
+      {
+        "name": "The Enamel-and-Chalk Rule",
+        "section": "colors",
+        "body": "Public surfaces and app chrome are bottle-green enamel with chalk text; working content surfaces are pale chalk-sage with white cards. Do not paint a landing section in cream paper or an app page in dark slate."
+      },
+      {
+        "name": "The Marigold-Action Rule",
+        "section": "colors",
+        "body": "On the board, marigold carries the primary action and the headline figure; on light surfaces, marigold is never used as small text — the text accent is the darker ink ochre `#8F5B00` so contrast holds on white."
+      },
+      {
+        "name": "The Sample-Mark Rule",
+        "section": "colors",
+        "body": "Every illustrative number on the board or in the app carries a visible sample, demo or simulated mark beside it; honesty labels are part of the component, not an afterthought."
+      },
+      {
+        "name": "The Board-Caps Rule",
+        "section": "typography",
+        "body": "Khand is always uppercase and used for headings, figures and the brand; Mukta always speaks in sentence case for prose and controls; Roboto Mono never sets prose, only data, dates and identifiers."
+      },
+      {
+        "name": "The Figure-Leads Rule",
+        "section": "typography",
+        "body": "In board rows and KPI cards, the number is the largest element after the heading and uses tabular numerals; its label sits above or beside it and its sample mark sits with it."
+      },
+      {
+        "name": "The Flat-Enamel Rule",
+        "section": "elevation",
+        "body": "If an element needs emphasis, change its plane, its rule or its type weight; never add a soft shadow, glow or glass blur."
+      },
+      {
+        "name": "The Square-Chalk Rule",
+        "section": "shapes",
+        "body": "Corners stay between 2px and 8px; pills are reserved for status chips and badges. On enamel, frames are dashed chalk; on working ground, frames are solid hairlines."
+      }
+    ],
+    "dos": [
+      "**Do** keep the bottle-green board (`#0E3B32`) as the public ground and chrome, and the pale chalk-sage ground (`#F1F2EA`) for working content.",
+      "**Do** use Khand uppercase for headings and figures, Mukta sentence case for body and controls, and Roboto Mono only for dates, IDs, data ticks and sample marks.",
+      "**Do** reserve marigold (`#F0C23A`) for board highlights, the primary board action and the date stamp; use ink ochre (`#8F5B00`) when accent text sits on white.",
+      "**Do** keep corners between 2px and 8px, dashed chalk frames on enamel and solid hairlines on working cards, with zero drop shadows.",
+      "**Do** place a visible \"sample\", \"demo\" or \"simulated\" mark beside every illustrative figure and inside every simulated workflow disclosure.",
+      "**Do** keep one primary action per view (\"Get started\" on the landing; the screen's main verb in the app) and preserve 2px focus outlines (marigold on enamel, ink ochre on light).",
+      "**Do** self-host the fonts and respect `prefers-reduced-motion`."
+    ],
+    "donts": [
+      "**Don't** reintroduce the cream paper ledger, warm beige grounds, Instrument Sans or IBM Plex Mono.",
+      "**Don't** drift into a generic dark neon SaaS look: no gradients, glassmorphism, glows, pill buttons or soft-shadow cards.",
+      "**Don't** add costume-like Indian decoration (mandalas, paisley borders, elephant or lotus motifs); the Indian retail identity comes from the rate board, Hinglish copy and rupee figures.",
+      "**Don't** set marigold (`#F0C23A`) as small text on white or light grounds, or chalk text on surfaces lighter than `board-soft`.",
+      "**Don't** use Roboto Mono for prose, emoji or Unicode glyphs as icons, or icon tiles as filler.",
+      "**Don't** put a kicker or eyebrow line above a heading, or wrap working cards in additional nested cards.",
+      "**Don't** fabricate testimonials, customer counts, savings or live-integration claims; keep the demo-honesty labels exactly as shipped."
+    ]
+  }
+}

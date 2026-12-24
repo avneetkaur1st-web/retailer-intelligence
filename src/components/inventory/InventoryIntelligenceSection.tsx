@@ -212,7 +212,7 @@ export function InventoryIntelligenceSection({
                   ? 'error'
                   : 'success'
               }
-              delta="Unrealized • Not actual profit"
+              delta="Unrealized, Not actual profit"
               deltaTone="default"
               icon={<ShieldCheck className="w-4 h-4" />}
               iconTone={
@@ -400,7 +400,7 @@ export function InventoryIntelligenceSection({
                           {product.productName}
                         </button>
                         <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                          {product.currentStock} {product.unitLabel} •{' '}
+                          {product.currentStock} {product.unitLabel},{' '}
                           {product.unsoldDays}d ({formatAgingSourceLabel(product.agingSource)})
                         </p>
                       </div>
@@ -494,14 +494,19 @@ export function InventoryIntelligenceSection({
                           ) : null}
                         </div>
 
-                        <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                          On hand: {rec.currentStock} {rec.product.unitLabel} •
-                          Threshold: {rec.reorderThreshold} • Suggest:{' '}
-                          <span className="text-on-surface">
-                            {rec.suggestedQuantity} {rec.product.unitLabel}
-                          </span>{' '}
-                          (est. {formatInr(rec.estimatedCost)})
-                        </p>
+                        <div className="flex flex-wrap gap-x-gutter-md gap-y-gutter-xs font-label text-label-sm text-on-surface-variant tabular-nums">
+                          <span>
+                            On hand: {rec.currentStock} {rec.product.unitLabel}
+                          </span>
+                          <span>Threshold: {rec.reorderThreshold}</span>
+                          <span>
+                            Suggest:{' '}
+                            <span className="text-on-surface">
+                              {rec.suggestedQuantity} {rec.product.unitLabel}
+                            </span>{' '}
+                            (est. {formatInr(rec.estimatedCost)})
+                          </span>
+                        </div>
                         <p className="font-label text-label-sm text-on-surface-variant">
                           {rec.calculationBasis}
                         </p>
@@ -511,7 +516,7 @@ export function InventoryIntelligenceSection({
                         variant="secondary"
                         size="sm"
                         isLoading={queueingProductId === rec.product.id}
-                        loadingText="Queueing..."
+                        loadingText="Queueing…"
                         onClick={() => {
                           void onQueueReorder(rec.product, rec.suggestedQuantity)
                         }}
@@ -536,7 +541,7 @@ export function InventoryIntelligenceSection({
                   />
                   Rule-Based Insights
                 </h3>
-                <Badge variant="neutral">Deterministic • Non-AI</Badge>
+                <Badge variant="neutral">Deterministic, Non-AI</Badge>
               </header>
 
               {insights.length === 0 ? (
@@ -615,7 +620,7 @@ export function InventoryIntelligenceSection({
                   aria-hidden="true"
                 />
                 <span className="font-label text-label-sm">
-                  Loading stock movement history...
+                  Loading stock movement history…
                 </span>
               </div>
             ) : movementsError ? (
@@ -676,7 +681,7 @@ export function InventoryIntelligenceSection({
                       </span>
                       <span className="font-title text-title-md text-error tabular-nums">
                         {movementSummary.shrinkageCount} (-
-                        {movementSummary.shrinkageUnits} units •{' '}
+                        {movementSummary.shrinkageUnits} units,{' '}
                         {formatInr(movementSummary.shrinkageCostImpact)})
                       </span>
                     </div>
@@ -710,7 +715,7 @@ export function InventoryIntelligenceSection({
                           </span>
                           {mv.note ? (
                             <span className="font-label text-label-sm text-on-surface-variant truncate max-w-xs">
-                              • {mv.note}
+                             , {mv.note}
                             </span>
                           ) : null}
                         </div>

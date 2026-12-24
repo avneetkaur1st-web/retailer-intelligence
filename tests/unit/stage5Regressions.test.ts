@@ -31,7 +31,7 @@ describe('returning to a page after signing in', () => {
     const app = readFileSync(new URL('../../src/App.tsx', import.meta.url), 'utf8')
     const retailer = app.slice(app.indexOf("allowedRoles={['retailer']}"), app.indexOf("allowedRoles={['investor']}"))
     const paths = [...retailer.matchAll(/path="([^"]+)"/g)].map((m) => m[1])
-    assert.equal(paths.length, 14)
+    assert.equal(paths.length, 18)
     for (const path of paths) assert.equal(resolveSafePostLoginPath(path, 'retailer'), path)
     assert.equal(resolveSafePostLoginPath('/staff/reports?x=1', 'retailer'), '/staff/reports?x=1')
   })

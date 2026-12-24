@@ -75,12 +75,12 @@ export function KpiCard({
           <span className="h-4 w-14 rounded bg-surface-container-high animate-pulse" />
         </div>
       ) : (
-        <div className="flex items-baseline justify-between gap-gutter-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-gutter-sm">
           <p className={`font-headline text-headline-md tabular-nums ${TONE_TEXT_CLASSES[valueTone]}`}>
             {value}
           </p>
           {delta ? (
-            <span className={`font-label text-label-sm tabular-nums shrink-0 ${DELTA_TEXT_CLASSES[deltaTone]}`}>
+            <span className={`font-label text-label-sm tabular-nums ${DELTA_TEXT_CLASSES[deltaTone]}`}>
               {delta}
             </span>
           ) : null}

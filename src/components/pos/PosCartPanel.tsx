@@ -4,7 +4,6 @@ import {
   CreditCard,
   Minus,
   Plus,
-  ShoppingCart,
   Smartphone,
   Trash2,
 } from 'lucide-react'
@@ -22,7 +21,6 @@ import {
   MAX_CUSTOMER_NAME_LENGTH,
   MAX_NOTE_LENGTH,
 } from '../../utils/saleValidation.ts'
-import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
 import { getSubmitButtonLabel } from './posCheckoutState.ts'
@@ -63,11 +61,17 @@ const PAYMENT_OPTIONS: readonly PaymentOption[] = [
   { value: 'cash', label: 'Cash', Icon: Banknote },
   { value: 'upi', label: 'UPI', Icon: Smartphone },
   { value: 'card', label: 'Card', Icon: CreditCard },
-  { value: 'credit', label: 'Credit (Khata)', Icon: BookOpen },
+  { value: 'credit', label: 'Khata', Icon: BookOpen },
 ]
 
 const INPUT_CLASSES =
-  'w-full h-10 rounded bg-surface-container border border-outline-variant px-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed'
+  'w-full h-11 rounded bg-transparent border border-cream/45 px-gutter-md text-body-md text-cream placeholder:text-cream/70 focus:outline-none focus:border-golden focus:ring-1 focus:ring-golden transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed'
+
+// Buttons on the chocolate panel. Their focus ring is golden so it can be seen.
+const PANEL_BUTTON_CLASSES =
+  'inline-flex items-center justify-center rounded cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-golden disabled:opacity-50 disabled:cursor-not-allowed'
+
+const ERROR_TEXT_CLASSES = 'font-label text-label-sm text-error-container'
 
 const LINE_ESTIMATE_MESSAGES = {
   quantity_invalid: 'Enter a valid quantity (up to 3 decimals).',
@@ -78,11 +82,11 @@ const LINE_ESTIMATE_MESSAGES = {
 
 function renderEstimateAmount(estimate: CartEstimate): string {
   if (estimate.estimatedTotal !== null) {
-    return formatPaiseInr(estimate.estimatedTotal, { fixedDecimals: true })
+    return formatPaiseInr(estimate.estimatedTotal)
   }
   switch (estimate.problem) {
     case 'empty':
-      return formatPaiseInr(0n, { fixedDecimals: true })
+      return formatPaiseInr(0n)
     case 'total_too_large':
       return 'Exceeds limit'
     case 'line_problem':
@@ -153,36 +157,29 @@ export function PosCartPanel({
     onSubmit()
   }
 
+  const itemCount = `${cart.lines.length} ${cart.lines.length === 1 ? 'item' : 'items'}`
+
   return (
     <section
       aria-label="Current sale cart"
-      className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md"
+      className="rounded-xl bg-chocolate text-cream p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md"
     >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-        <div className="flex items-center gap-gutter-sm">
-          <ShoppingCart className="w-5 h-5 text-accent" aria-hidden="true" />
-          <h2 className="font-title text-title-md text-on-surface">
-            Current Sale
-          </h2>
-          <Badge variant="numeric">
-            {cart.lines.length} {cart.lines.length === 1 ? 'item' : 'items'}
-          </Badge>
-        </div>
-
+      <div className="flex items-center justify-between gap-gutter-sm">
+        <h2 className="font-headline text-headline-md">New bill</h2>
         {cart.lines.length > 0 ? (
-          <Button
-            variant="danger-outline"
-            size="sm"
+          <button
+            type="button"
             disabled={controlsDisabled}
             onClick={onClearCart}
+            className={`${PANEL_BUTTON_CLASSES} min-h-10 px-gutter-sm font-label text-label-lg hover:bg-cream/12`}
           >
-            Clear Cart
-          </Button>
+            Clear
+          </button>
         ) : null}
       </div>
 
       {cartNotice ? (
-        <StatusBanner tone="warning" description={cartNotice} announce />
+        <StatusBanner tone="warning" description={cartNotice} announce className="bg-warning-container!" />
       ) : null}
 
       {cartLockNotice ? (
@@ -190,20 +187,21 @@ export function PosCartPanel({
       ) : null}
 
       {generalLinesError ? (
-        <StatusBanner tone="error" description={generalLinesError.message} />
+        <StatusBanner tone="error" description={generalLinesError.message} className="bg-error-container!" />
       ) : null}
 
       {cart.lines.length === 0 ? (
-        <div className="rounded bg-surface-container border border-outline-variant p-gutter-lg text-center flex flex-col items-center gap-gutter-xs">
-          <p className="font-title text-title-md text-on-surface">
-            Cart is empty
-          </p>
-          <p className="font-body text-body-sm text-on-surface-variant">
-            Select products from the catalogue to build a sale.
+        <div className="border-y border-cream/25 py-gutter-lg flex flex-col gap-gutter-xs">
+          <p className="font-title text-title-md">Nothing on this bill yet</p>
+          <p className="font-body text-body-md text-cream/80">
+            Choose a product to add it.
           </p>
         </div>
       ) : (
-        <ul className="flex flex-col gap-gutter-sm max-h-[22rem] overflow-y-auto pr-gutter-xs">
+        <ul
+          aria-label="Items on this bill"
+          className="divide-y divide-cream/25 border-y border-cream/25"
+        >
           {cart.lines.map((line, index) => {
             const product = productsById.get(line.productId)
             const estimate = cartEstimate.lines[index]
@@ -212,97 +210,81 @@ export function PosCartPanel({
               'lines',
               index + 1,
             )
+            const name = product?.productName ?? 'product'
 
             return (
-              <li
-                key={line.productId}
-                className={`rounded bg-surface-container border p-gutter-sm sm:p-gutter-md flex flex-col gap-gutter-sm ${
-                  lineError ? 'border-error' : 'border-outline-variant'
-                }`}
-              >
+              <li key={line.productId} className="py-3 flex flex-col gap-gutter-sm">
                 <div className="flex items-start justify-between gap-gutter-sm">
                   <div className="min-w-0">
-                    <p className="font-title text-title-md text-on-surface break-words">
+                    <p className="font-label text-label-lg break-words">
                       {product?.productName ?? 'Product'}
                     </p>
-                    <p className="font-label text-label-sm text-on-surface-variant">
-                      {product ? (
-                        <>
-                          SKU: <span className="font-mono">{product.sku}</span>
-                          {estimate?.catalogUnitPricePaise !== null &&
+                    <p className="font-body text-body-sm text-cream/80 tabular-nums">
+                      {product
+                        ? estimate?.catalogUnitPricePaise !== null &&
                           estimate?.catalogUnitPricePaise !== undefined
-                            ? ` • ${formatPaiseInr(estimate.catalogUnitPricePaise, { fixedDecimals: true })} / ${product.unitLabel}`
-                            : ''}
-                        </>
-                      ) : (
-                        'Not in active catalogue'
-                      )}
+                          ? `${formatPaiseInr(estimate.catalogUnitPricePaise)} per ${product.unitLabel}`
+                          : `Sold per ${product.unitLabel}`
+                        : 'Not in active catalogue'}
                     </p>
                   </div>
-
-                  <div className="flex items-center gap-gutter-sm shrink-0">
-                    <span className="font-mono tabular-nums text-title-md text-on-surface">
-                      {estimate?.estimatedTotal !== null &&
-                      estimate?.estimatedTotal !== undefined
-                        ? formatPaiseInr(estimate.estimatedTotal, {
-                            fixedDecimals: true,
-                          })
-                        : '—'}
-                    </span>
-                    <Button
-                      variant="icon"
-                      disabled={controlsDisabled}
-                      aria-label={`Remove ${product?.productName ?? 'product'} from cart`}
-                      onClick={() => onRemoveProduct(line.productId)}
-                    >
-                      <Trash2 className="w-4 h-4 text-error" />
-                    </Button>
-                  </div>
+                  <p className="shrink-0 font-title text-title-lg font-extrabold tabular-nums">
+                    {estimate?.estimatedTotal !== null &&
+                    estimate?.estimatedTotal !== undefined
+                      ? formatPaiseInr(estimate.estimatedTotal)
+                      : '—'}
+                  </p>
                 </div>
 
                 <div className="flex items-center justify-between gap-gutter-sm">
-                  <div className="flex items-center gap-gutter-xs">
-                    <Button
-                      variant="icon"
+                  <div className="inline-flex items-center rounded bg-cream/12">
+                    <button
+                      type="button"
                       disabled={controlsDisabled}
-                      aria-label={`Decrease quantity for ${product?.productName ?? 'product'}`}
+                      aria-label={`Decrease quantity for ${name}`}
                       onClick={() => onDecreaseQuantity(line.productId)}
+                      className={`${PANEL_BUTTON_CLASSES} w-10 h-10 hover:bg-cream/12`}
                     >
-                      <Minus className="w-4 h-4" />
-                    </Button>
+                      <Minus className="w-4 h-4" aria-hidden="true" />
+                    </button>
                     <input
                       type="text"
                       inputMode="decimal"
                       value={line.quantityInput}
                       disabled={controlsDisabled}
-                      aria-label={`Quantity for ${product?.productName ?? 'product'}`}
+                      aria-label={`Quantity for ${name}`}
                       onChange={(e) =>
                         onSetQuantity(line.productId, e.target.value)
                       }
-                      className="w-20 h-9 text-center rounded bg-surface-container-low border border-outline-variant px-gutter-xs font-mono tabular-nums text-body-md text-on-surface focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent disabled:opacity-50"
+                      className="w-16 h-10 rounded bg-transparent text-center font-title text-title-md tabular-nums focus:outline-none focus:ring-2 focus:ring-golden disabled:opacity-50"
                     />
-                    <Button
-                      variant="icon"
+                    <button
+                      type="button"
                       disabled={controlsDisabled}
-                      aria-label={`Increase quantity for ${product?.productName ?? 'product'}`}
+                      aria-label={`Increase quantity for ${name}`}
                       onClick={() => onIncreaseQuantity(line.productId)}
+                      className={`${PANEL_BUTTON_CLASSES} w-10 h-10 hover:bg-cream/12`}
                     >
-                      <Plus className="w-4 h-4" />
-                    </Button>
-                    {product ? (
-                      <span className="font-label text-label-sm text-on-surface-variant ml-1">
-                        {product.unitLabel}
-                      </span>
-                    ) : null}
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                    </button>
                   </div>
+                  <button
+                    type="button"
+                    disabled={controlsDisabled}
+                    aria-label={`Remove ${name} from cart`}
+                    onClick={() => onRemoveProduct(line.productId)}
+                    className={`${PANEL_BUTTON_CLASSES} w-10 h-10 hover:bg-cream/12`}
+                  >
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
                 </div>
 
                 {lineError ? (
-                  <p className="font-label text-label-sm text-error" role="alert">
+                  <p className={ERROR_TEXT_CLASSES} role="alert">
                     {lineError.message}
                   </p>
                 ) : estimate?.problem ? (
-                  <p className="font-label text-label-sm text-warning">
+                  <p className="font-label text-label-sm text-golden">
                     {LINE_ESTIMATE_MESSAGES[estimate.problem]}
                   </p>
                 ) : null}
@@ -313,14 +295,34 @@ export function PosCartPanel({
       )}
 
       <form onSubmit={handleFormSubmit} className="flex flex-col gap-gutter-md" noValidate>
-        <fieldset disabled={controlsDisabled} className="flex flex-col gap-gutter-xs">
-          <legend className="font-label text-label-md text-on-surface mb-1">
-            Payment Method
-          </legend>
+        <div className="flex flex-col gap-gutter-xs">
+          <div className="flex flex-wrap items-center justify-between gap-x-gutter-md">
+            <div>
+              <p className="font-title text-title-md">
+                {isCredit ? 'To add to khata' : 'To collect'}
+              </p>
+              <p className="font-body text-body-sm text-cream/80">{itemCount}</p>
+            </div>
+            <p
+              className={`ml-auto font-headline font-extrabold tabular-nums leading-tight ${
+                estimatedDisplay.length > 9 ? 'text-headline-md' : 'text-[44px]'
+              }`}
+            >
+              <span className="sr-only">Estimated total: </span>
+              {estimatedDisplay}
+            </p>
+          </div>
+          <p className="font-body text-body-sm text-cream/80">
+            Estimated from catalogue prices. The server confirms the final total at checkout.
+          </p>
+        </div>
+
+        <fieldset disabled={controlsDisabled} className="flex flex-col gap-gutter-sm">
+          <legend className="sr-only">Payment Method</legend>
           <div
             role="group"
             aria-label="Payment method"
-            className="grid grid-cols-2 gap-gutter-xs"
+            className="grid grid-cols-2 gap-gutter-sm"
           >
             {PAYMENT_OPTIONS.map(({ value, label, Icon }) => {
               const selected = paymentMethod === value
@@ -331,25 +333,25 @@ export function PosCartPanel({
                   aria-pressed={selected}
                   disabled={controlsDisabled}
                   onClick={() => onPaymentMethodChange(value)}
-                  className={`flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  className={`${PANEL_BUTTON_CLASSES} min-h-13 justify-start! gap-gutter-sm px-gutter-md font-label text-label-lg font-bold ${
                     selected
-                      ? 'bg-primary-container border-primary text-on-primary-container'
-                      : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline'
+                      ? 'bg-golden text-chocolate focus-visible:ring-offset-2 focus-visible:ring-offset-chocolate'
+                      : 'bg-cream/12 hover:bg-cream/20'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
                   <span>{label}</span>
                 </button>
               )
             })}
           </div>
           {isCredit ? (
-            <p className="font-body text-body-sm text-warning">
-              Credit (Khata) records this sale as unpaid. Customer name is required.
+            <p className="font-body text-body-sm text-golden">
+              Khata records this sale as unpaid. Customer name is required.
             </p>
           ) : null}
           {paymentError ? (
-            <p className="font-label text-label-sm text-error" role="alert">
+            <p className={ERROR_TEXT_CLASSES} role="alert">
               {paymentError.message}
             </p>
           ) : null}
@@ -359,15 +361,15 @@ export function PosCartPanel({
           <div className="flex flex-col gap-gutter-xs">
             <label
               htmlFor={customerNameId}
-              className="font-label text-label-md text-on-surface flex items-center justify-between gap-gutter-sm"
+              className="font-label text-label-md flex items-center justify-between gap-gutter-sm"
             >
               <span>Customer Name</span>
               <span
-                className={`font-label text-label-sm ${
-                  isCredit ? 'text-warning' : 'text-on-surface-variant'
+                className={`font-body text-body-sm ${
+                  isCredit ? 'text-golden' : 'text-cream/80'
                 }`}
               >
-                {isCredit ? 'Required for Credit' : 'Optional'}
+                {isCredit ? 'Required for khata' : 'Optional'}
               </span>
             </label>
             <input
@@ -380,27 +382,28 @@ export function PosCartPanel({
               aria-invalid={Boolean(customerNameError)}
               disabled={controlsDisabled}
               placeholder={
-                isCredit ? 'Enter customer name (required)' : 'Walk-in customer'
+                isCredit ? 'Enter customer name' : 'Walk-in customer'
               }
               onChange={(e) => onCustomerNameChange(e.target.value)}
               className={`${INPUT_CLASSES} ${
-                customerNameError ? 'border-error focus:border-error focus:ring-error' : ''
+                customerNameError ? 'border-error-container! ring-1 ring-error-container' : ''
               }`}
             />
             {customerNameError ? (
-              <p className="font-label text-label-sm text-error" role="alert">
+              <p className={ERROR_TEXT_CLASSES} role="alert">
                 {customerNameError.message}
               </p>
             ) : null}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+          <div className="grid grid-cols-1 min-[440px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-gutter-sm">
             <div className="flex flex-col gap-gutter-xs">
               <label
                 htmlFor={customerPhoneId}
-                className="font-label text-label-md text-on-surface"
+                className="font-label text-label-md flex items-center justify-between gap-gutter-sm"
               >
-                Phone <span className="text-label-sm text-on-surface-variant">(Optional)</span>
+                <span>Phone</span>
+                <span className="font-body text-body-sm text-cream/80">Optional</span>
               </label>
               <input
                 id={customerPhoneId}
@@ -412,11 +415,11 @@ export function PosCartPanel({
                 placeholder="+91 98765 43210"
                 onChange={(e) => onCustomerPhoneChange(e.target.value)}
                 className={`${INPUT_CLASSES} ${
-                  customerPhoneError ? 'border-error focus:border-error focus:ring-error' : ''
+                  customerPhoneError ? 'border-error-container! ring-1 ring-error-container' : ''
                 }`}
               />
               {customerPhoneError ? (
-                <p className="font-label text-label-sm text-error" role="alert">
+                <p className={ERROR_TEXT_CLASSES} role="alert">
                   {customerPhoneError.message}
                 </p>
               ) : null}
@@ -425,9 +428,10 @@ export function PosCartPanel({
             <div className="flex flex-col gap-gutter-xs">
               <label
                 htmlFor={noteId}
-                className="font-label text-label-md text-on-surface"
+                className="font-label text-label-md flex items-center justify-between gap-gutter-sm"
               >
-                Note <span className="text-label-sm text-on-surface-variant">(Optional)</span>
+                <span>Note</span>
+                <span className="font-body text-body-sm text-cream/80">Optional</span>
               </label>
               <input
                 id={noteId}
@@ -436,14 +440,14 @@ export function PosCartPanel({
                 maxLength={MAX_NOTE_LENGTH}
                 aria-invalid={Boolean(noteError)}
                 disabled={controlsDisabled}
-                placeholder="Bill note or remark"
+                placeholder={paymentMethod === 'upi' ? 'UPI reference' : 'Bill note'}
                 onChange={(e) => onNoteChange(e.target.value)}
                 className={`${INPUT_CLASSES} ${
-                  noteError ? 'border-error focus:border-error focus:ring-error' : ''
+                  noteError ? 'border-error-container! ring-1 ring-error-container' : ''
                 }`}
               />
               {noteError ? (
-                <p className="font-label text-label-sm text-error" role="alert">
+                <p className={ERROR_TEXT_CLASSES} role="alert">
                   {noteError.message}
                 </p>
               ) : null}
@@ -451,38 +455,20 @@ export function PosCartPanel({
           </div>
         </div>
 
-        <div className="rounded bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
-          <div className="flex items-center justify-between gap-gutter-sm">
-            <span className="font-label text-label-md text-on-surface-variant">
-              Estimated Subtotal
-            </span>
-            <span className="font-mono tabular-nums text-body-md text-on-surface">
-              {estimatedDisplay}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline-variant">
-            <span className="font-title text-title-md text-on-surface">
-              Estimated Total
-            </span>
-            <span className="font-mono tabular-nums text-headline-md text-accent font-semibold">
-              {estimatedDisplay}
-            </span>
-          </div>
-          <p className="font-body text-body-sm text-on-surface-variant mt-1">
-            Estimates use catalogue prices only. Final totals are calculated and confirmed by the server at checkout.
-          </p>
-        </div>
-
         <Button
           type="submit"
           variant="primary"
           size="lg"
           fullWidth
+          className="min-h-16! whitespace-normal! rounded-md! bg-pink! text-title-lg! font-bold! text-chocolate! enabled:hover:bg-peach! focus-visible:ring-golden! focus-visible:ring-offset-2 focus-visible:ring-offset-chocolate"
           isLoading={checkoutState.phase === 'submitting' || checkoutBusy}
-          loadingText="Recording sale..."
+          loadingText="Recording sale…"
           disabled={!canSubmit || cart.lines.length === 0}
         >
           {submitButtonLabel}
+          {canSubmit && cartEstimate.estimatedTotal !== null
+            ? `, ${estimatedDisplay}`
+            : ''}
         </Button>
       </form>
     </section>

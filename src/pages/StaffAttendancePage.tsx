@@ -1,20 +1,31 @@
-import { ChevronLeft, ChevronRight, Clock, Users } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { ClockInDialog, ClockOutDialog, DayMarkDialog, ShiftDialog } from '../components/staff/AttendanceDialogs.tsx'
 import { ReasonDialog } from '../components/staff/StaffActionDialogs.tsx'
-import { EmptyPanel, StaffPageFrame } from '../components/staff/StaffPageParts.tsx'
+import { PANEL_LINK_CLASSES } from '../components/shared/Panel.tsx'
+import { Avatar, EmptyPanel, StaffPageFrame } from '../components/staff/StaffPageParts.tsx'
 import { TextField } from '../components/staff/StaffFormFields.tsx'
-import { Badge } from '../components/ui/Badge.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { useBusiness } from '../hooks/useBusiness.ts'
+import { useNow } from '../hooks/useNow.ts'
 import { useEmployees } from '../hooks/useStaff.ts'
 import { useAttendanceDay } from '../hooks/useStaffOperations.ts'
 import { supabase } from '../lib/supabase.ts'
 import { voidShift } from '../services/staffAttendanceService.ts'
 import type { StaffClient } from '../services/staffService.ts'
 import type { EmployeeRecord } from '../types/staff.ts'
-import type { AttendanceEntry, DayMarkRecord } from '../types/staffAttendance.ts'
+import type { AttendanceDay, AttendanceEntry, DayMark, DayMarkRecord } from '../types/staffAttendance.ts'
+import {
+  axisPercent,
+  countNotMarked,
+  dayAxis,
+  formatMinutes,
+  hourLabel,
+  shiftMinutes,
+  workedMinutes,
+  type DayAxis,
+} from '../utils/staffDisplay.ts'
 import { describeShift, employedBetween, formatClock, MARK_LABELS } from '../utils/staffOperations.ts'
 import { addDays, formatCalendarDate, isCalendarDate, todayInIndia } from '../utils/staffValidation.ts'
 
@@ -22,6 +33,8 @@ type OpenDialog =
   | { readonly kind: 'in' | 'add'; readonly employee: EmployeeRecord }
   | { readonly kind: 'out' | 'correct' | 'void'; readonly employee: EmployeeRecord; readonly entry: AttendanceEntry }
   | { readonly kind: 'mark'; readonly employee: EmployeeRecord; readonly current: DayMarkRecord | null }
+
+const ROW_LINK = `${PANEL_LINK_CLASSES} min-h-9 cursor-pointer`
 
 export function StaffAttendancePage() {
   const { business } = useBusiness()
@@ -58,6 +71,8 @@ function AttendanceContent({ client, businessId, storeName }: { client: StaffCli
     },
   }
 
+  const now = useNow()
+  const isToday = day === today
   const employees = staff.employees.filter((e) => employedBetween(e, day, day))
   const isFrozen = data?.frozenThrough != null && day <= data.frozenThrough
   const earlierOpen = data?.openEntries.filter((e) => e.workDate !== day) ?? []
@@ -67,7 +82,7 @@ function AttendanceContent({ client, businessId, storeName }: { client: StaffCli
   return (
     <>
       <StaffPageFrame
-        title={`${storeName} — Attendance`}
+        title={`${storeName} attendance`}
         subtitle="Shifts and day marks, in India time."
         message={message}
         noun="attendance"
@@ -80,11 +95,11 @@ function AttendanceContent({ client, businessId, storeName }: { client: StaffCli
         }}
         toolbar={
           <div className="flex flex-wrap items-end gap-gutter-sm">
-            <Button variant="secondary" aria-label="Previous day" onClick={() => goTo(addDays(day, -1))}>
+            <Button variant="secondary" className="max-[360px]:px-3!" aria-label="Previous day" onClick={() => goTo(addDays(day, -1))}>
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </Button>
             <TextField label="Day" type="date" value={day} max={today} onChange={goTo} />
-            <Button variant="secondary" aria-label="Next day" disabled={day >= today} onClick={() => goTo(addDays(day, 1))}>
+            <Button variant="secondary" className="max-[360px]:px-3!" aria-label="Next day" disabled={day >= today} onClick={() => goTo(addDays(day, 1))}>
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </Button>
             {day === today ? null : <Button variant="secondary" onClick={() => goTo(today)}>Today</Button>}
@@ -109,8 +124,8 @@ function AttendanceContent({ client, businessId, storeName }: { client: StaffCli
                           <span>{`${employee?.fullName ?? 'Employee'}: ${formatCalendarDate(entry.workDate)}, ${formatClock(entry.startedAt)}`}</span>
                           {employee ? (
                             <>
-                              <Button variant="secondary" size="sm" onClick={() => open({ kind: 'out', employee, entry })}>Clock Out</Button>
-                              <Button variant="secondary" size="sm" onClick={() => goTo(entry.workDate)}>Open Day</Button>
+                              <Button variant="secondary" size="sm" onClick={() => open({ kind: 'out', employee, entry })}>Clock out</Button>
+                              <Button variant="secondary" size="sm" onClick={() => goTo(entry.workDate)}>Open day</Button>
                             </>
                           ) : null}
                         </li>
@@ -132,78 +147,14 @@ function AttendanceContent({ client, businessId, storeName }: { client: StaffCli
             ) : null}
 
             {employees.length === 0 ? (
-              <EmptyPanel icon={<Users className="w-8 h-8" />} title="No one was employed on this day">
-                <p>Add employees on the Staff page, or choose another day.</p>
+              <EmptyPanel title="No one was employed on this day">
+                <p>Add employees on the People page, or choose another day.</p>
               </EmptyPanel>
             ) : (
-              <ul className="flex flex-col gap-gutter-sm">
-                {employees.map((employee) => {
-                  const entries = data.entries.filter((e) => e.employeeId === employee.id)
-                  const running = data.openEntries.some((e) => e.employeeId === employee.id)
-                  const mark = data.marks.get(employee.id) ?? null
-                  const canAdd = !isFrozen && employee.status === 'active'
-                  return (
-                    <li key={employee.id} className="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                        <div className="min-w-0">
-                          <p className="font-body text-body-md text-on-surface break-words">{employee.fullName}</p>
-                          <p className="font-body text-body-sm text-on-surface-variant break-words">
-                            {employee.employeeCode} • {employee.designation}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-gutter-sm">
-                          {mark && mark.mark !== 'cleared' ? (
-                            <Badge variant={mark.mark === 'absent_unpaid' ? 'warning' : 'accent'}>{MARK_LABELS[mark.mark]}</Badge>
-                          ) : null}
-                          {canAdd && day === today && !running ? (
-                            <Button size="sm" leftIcon={<Clock className="w-4 h-4" />} aria-label={`Clock in ${employee.fullName}`} onClick={() => open({ kind: 'in', employee })}>
-                              Clock In
-                            </Button>
-                          ) : null}
-                          {canAdd ? (
-                            <Button variant="secondary" size="sm" aria-label={`Add shift for ${employee.fullName}`} onClick={() => open({ kind: 'add', employee })}>
-                              Add Shift
-                            </Button>
-                          ) : null}
-                          {isFrozen || employee.isAnonymized ? null : (
-                            <Button variant="secondary" size="sm" aria-label={`${mark ? 'Change mark' : 'Mark day'} for ${employee.fullName}`} onClick={() => open({ kind: 'mark', employee, current: mark })}>
-                              {mark ? 'Change Mark' : 'Mark Day'}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                      {entries.length === 0 ? (
-                        <p className="font-body text-body-sm text-on-surface-variant">No shift recorded.</p>
-                      ) : (
-                        <ul className="flex flex-col divide-y divide-outline-variant border-t border-outline-variant">
-                          {entries.map((entry) => (
-                            <li key={entry.id} className="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-sm pb-gutter-xs">
-                              <div className="min-w-0">
-                                <p className={`font-mono tabular-nums text-body-sm ${entry.isVoided ? 'line-through text-on-surface-variant' : 'text-on-surface'}`}>
-                                  {describeShift(entry)}
-                                </p>
-                                <p className="font-body text-body-sm text-on-surface-variant break-words">
-                                  {[entry.shiftLabel, entry.isCorrection ? 'Corrected entry' : null, entry.note, entry.isVoided ? `Removed: ${entry.voidReason}` : null]
-                                    .filter(Boolean).join(' • ')}
-                                </p>
-                              </div>
-                              {entry.isVoided || isFrozen ? null : (
-                                <div className="flex flex-wrap gap-gutter-xs">
-                                  {entry.endedAt === null ? (
-                                    <Button size="sm" aria-label={`Clock out ${employee.fullName}`} onClick={() => open({ kind: 'out', employee, entry })}>Clock Out</Button>
-                                  ) : null}
-                                  <Button variant="secondary" size="sm" aria-label={`Correct shift of ${employee.fullName}`} onClick={() => open({ kind: 'correct', employee, entry })}>Correct</Button>
-                                  <Button variant="secondary" size="sm" aria-label={`Remove shift of ${employee.fullName}`} onClick={() => open({ kind: 'void', employee, entry })}>Remove</Button>
-                                </div>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
+              <DayView
+                day={day} now={now} isToday={isToday} isFrozen={isFrozen} data={data} employees={employees}
+                indexOf={(employee) => staff.employees.findIndex((e) => e.id === employee.id)} onOpen={open}
+              />
             )}
           </>
         ) : null}
@@ -218,13 +169,201 @@ function AttendanceContent({ client, businessId, storeName }: { client: StaffCli
         <ReasonDialog
           {...formProps}
           eyebrow={dialog.employee.employeeCode}
-          title="Remove Shift"
+          title="Remove shift"
           description={`Remove ${dialog.employee.fullName}’s shift ${describeShift(dialog.entry)}? It stays in the history and no longer counts.`}
-          submitLabel="Remove Shift"
+          submitLabel="Remove shift"
           savedMessage="The shift was removed."
           send={(reason) => voidShift(client, { entryId: dialog.entry.id, reason })}
         />
       ) : null}
     </>
+  )
+}
+
+interface DayViewProps {
+  day: string
+  now: number
+  isToday: boolean
+  isFrozen: boolean
+  data: AttendanceDay
+  employees: readonly EmployeeRecord[]
+  indexOf: (employee: EmployeeRecord) => number
+  onOpen: (dialog: OpenDialog) => void
+}
+
+const ROW_COLUMNS = 'lg:grid lg:grid-cols-[11rem_minmax(0,1fr)_7rem] lg:gap-x-gutter-md'
+
+function DayView({ day, now, isToday, isFrozen, data, employees, indexOf, onOpen }: DayViewProps) {
+  const counted = data.entries.filter((e) => !e.isVoided)
+  const spans = counted.map((e) => shiftMinutes(e, day, now))
+  const nowMinutes = isToday ? shiftMinutes({ startedAt: `${day}T00:00:00+05:30`, endedAt: null }, day, now).end : null
+  const axis = dayAxis(nowMinutes === null ? spans : [...spans, { start: nowMinutes, end: nowMinutes }])
+  const atWork = employees.filter((e) => data.openEntries.some((x) => x.employeeId === e.id)).length
+  const cameIn = employees.filter((e) => counted.some((x) => x.employeeId === e.id)).length
+
+  return (
+    <>
+      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm sm:gap-gutter-md">
+        {(
+          [
+            isToday ? ['At work now', String(atWork), 'bg-pink'] : ['Came to work', String(cameIn), 'bg-pink'],
+            [isToday ? 'Hours worked today' : 'Hours worked', formatMinutes(workedMinutes(counted, day, now, isToday)), 'bg-golden'],
+            ['Not marked', String(countNotMarked(employees, data.entries, data.marks)), 'bg-surface-container-highest'],
+          ] as const
+        ).map(([label, value, colour]) => (
+          <div key={label} className={`min-w-0 rounded-xl ${colour} text-chocolate px-gutter-md py-gutter-sm sm:p-gutter-md flex sm:flex-col xl:flex-row items-center sm:items-start xl:items-center justify-between gap-x-gutter-sm`}>
+            <dt className="font-label text-label-lg">{label}</dt>
+            <dd className="font-headline text-headline-lg-mobile tabular-nums whitespace-nowrap">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <section aria-label="Shifts of the day" className="min-w-0 rounded-xl bg-surface-container p-gutter-md sm:p-gutter-lg">
+        <div aria-hidden="true" className={`hidden ${ROW_COLUMNS} pb-gutter-sm font-body text-body-sm text-on-surface-variant`}>
+          <span />
+          <span className="relative block h-5">
+            {axis.ticks.map((hour) => (
+              <span key={hour} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${axisPercent(hour * 60, axis)}%` }}>
+                {hourLabel(hour)}
+              </span>
+            ))}
+            {nowMinutes === null ? null : (
+              <span
+                className="absolute top-5 -translate-x-1/2 rounded bg-chocolate px-gutter-sm font-label text-label-sm text-cream whitespace-nowrap z-10"
+                style={{ left: `${axisPercent(nowMinutes, axis)}%` }}
+              >
+                {formatClock(new Date(now).toISOString())}
+              </span>
+            )}
+          </span>
+          <span />
+        </div>
+        <ul className="divide-y divide-outline-variant lg:border-t lg:border-outline-variant">
+          {employees.map((employee) => (
+            <PersonDay
+              key={employee.id} employee={employee} index={indexOf(employee)} day={day} now={now} isToday={isToday} isFrozen={isFrozen}
+              entries={data.entries.filter((e) => e.employeeId === employee.id)}
+              isRunning={data.openEntries.some((e) => e.employeeId === employee.id)}
+              mark={data.marks.get(employee.id) ?? null} axis={axis} nowMinutes={nowMinutes} onOpen={onOpen}
+            />
+          ))}
+        </ul>
+      </section>
+    </>
+  )
+}
+
+interface PersonDayProps extends Pick<DayViewProps, 'day' | 'now' | 'isToday' | 'isFrozen' | 'onOpen'> {
+  employee: EmployeeRecord
+  index: number
+  entries: readonly AttendanceEntry[]
+  isRunning: boolean
+  mark: DayMarkRecord | null
+  axis: DayAxis
+  nowMinutes: number | null
+}
+
+function PersonDay({ employee, index, day, now, isToday, isFrozen, entries, isRunning, mark, axis, nowMinutes, onOpen }: PersonDayProps) {
+  const counted = entries.filter((e) => !e.isVoided)
+  const canAdd = !isFrozen && employee.status === 'active'
+  const shownMark = mark && mark.mark !== 'cleared' ? mark.mark : null
+  return (
+    <li className="py-gutter-md last:pb-0 flex flex-col gap-gutter-sm">
+      <div className={`flex flex-col gap-gutter-sm ${ROW_COLUMNS} lg:items-center`}>
+        <div className="flex items-center gap-gutter-sm min-w-0">
+          <Avatar name={employee.fullName} index={index} />
+          <div className="min-w-0 flex-1">
+            <p className="font-title text-title-sm text-on-surface break-words">{employee.fullName}</p>
+            <p className="font-body text-body-sm text-on-surface-variant break-words">{employee.designation}</p>
+          </div>
+          <DayTotal className="lg:hidden" entries={counted} mark={shownMark} day={day} now={now} isToday={isToday} />
+        </div>
+        <div aria-hidden="true" className="relative h-9 rounded bg-surface">
+          {counted.map((entry) => {
+            const { start, end } = shiftMinutes(entry, day, now)
+            const left = axisPercent(start, axis)
+            return (
+              <span
+                key={entry.id}
+                className={`absolute inset-y-0 min-w-1 rounded ${entry.endedAt === null ? 'bg-orange' : 'bg-outline/45'}`}
+                style={{ left: `${left}%`, width: `${axisPercent(end, axis) - left}%` }}
+              />
+            )
+          })}
+          {nowMinutes === null ? null : (
+            <span className="absolute -inset-y-1 w-0.5 -ml-px bg-chocolate" style={{ left: `${axisPercent(nowMinutes, axis)}%` }} />
+          )}
+        </div>
+        <DayTotal className="hidden lg:block" entries={counted} mark={shownMark} day={day} now={now} isToday={isToday} />
+      </div>
+
+      <div className="flex flex-col gap-gutter-xs lg:pl-[12rem]">
+        {entries.length === 0 ? (
+          <p className="font-body text-body-sm text-on-surface-variant">No shift recorded.</p>
+        ) : (
+          <ul className="flex flex-col gap-gutter-sm">
+            {entries.map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-xs">
+                <div className="min-w-0">
+                  <p className={`font-body text-body-sm tabular-nums ${entry.isVoided ? 'line-through text-on-surface-variant' : 'text-on-surface'}`}>
+                    {describeShift(entry)}
+                  </p>
+                  <p className="font-body text-body-sm text-on-surface-variant break-words">
+                    {[entry.shiftLabel, entry.isCorrection ? 'Corrected entry' : null, entry.note, entry.isVoided ? `Removed: ${entry.voidReason}` : null]
+                      .filter(Boolean).join(', ')}
+                  </p>
+                </div>
+                {entry.isVoided || isFrozen ? null : (
+                  <div className="flex flex-wrap items-center gap-gutter-md">
+                    {entry.endedAt === null ? (
+                      <Button size="sm" aria-label={`Clock out ${employee.fullName}`} onClick={() => onOpen({ kind: 'out', employee, entry })}>Clock out</Button>
+                    ) : null}
+                    <button type="button" className={ROW_LINK} aria-label={`Correct shift of ${employee.fullName}`} onClick={() => onOpen({ kind: 'correct', employee, entry })}>Correct</button>
+                    <button type="button" className={ROW_LINK} aria-label={`Remove shift of ${employee.fullName}`} onClick={() => onOpen({ kind: 'void', employee, entry })}>Remove</button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {isFrozen || employee.isAnonymized ? null : (
+          <div className="flex flex-wrap items-center gap-gutter-md">
+            {canAdd && isToday && !isRunning ? (
+              <Button size="sm" aria-label={`Clock in ${employee.fullName}`} onClick={() => onOpen({ kind: 'in', employee })}>Clock in</Button>
+            ) : null}
+            {canAdd ? (
+              <button type="button" className={ROW_LINK} aria-label={`Add shift for ${employee.fullName}`} onClick={() => onOpen({ kind: 'add', employee })}>Add shift</button>
+            ) : null}
+            <button type="button" className={ROW_LINK} aria-label={`${mark ? 'Change mark' : 'Mark day'} for ${employee.fullName}`} onClick={() => onOpen({ kind: 'mark', employee, current: mark })}>
+              {mark ? 'Change mark' : 'Mark day'}
+            </button>
+          </div>
+        )}
+      </div>
+    </li>
+  )
+}
+
+/** Hours worked, the day mark, or both. */
+function DayTotal({ entries, mark, day, now, isToday, className }: {
+  entries: readonly AttendanceEntry[]
+  mark: DayMark | null
+  day: string
+  now: number
+  isToday: boolean
+  className: string
+}) {
+  const isUnknown = !isToday && entries.some((e) => e.endedAt === null)
+  const hasHours = entries.some((e) => e.endedAt !== null || isToday)
+  return (
+    <div className={`text-right ${className}`}>
+      {hasHours ? <p className="font-title text-title-md tabular-nums text-on-surface">{formatMinutes(workedMinutes(entries, day, now, isToday))}</p> : null}
+      {mark ? (
+        <p className={hasHours ? 'font-body text-body-sm text-on-surface' : 'font-title text-title-sm text-on-surface'}>{MARK_LABELS[mark]}</p>
+      ) : entries.length === 0 ? (
+        <p className="font-body text-body-sm text-on-surface-variant">Not marked</p>
+      ) : null}
+      {isUnknown ? <p className="font-body text-body-sm text-warning">Not clocked out</p> : null}
+    </div>
   )
 }

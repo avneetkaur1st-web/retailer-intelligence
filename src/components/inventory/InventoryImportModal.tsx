@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, CloudUpload, FileSpreadsheet } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkBook } from 'xlsx'
 import { SAMPLE_TALLY_IMPORT_CSV } from '../../data/inventoryData.ts'
@@ -16,32 +16,47 @@ import type {
 import { formatInr } from '../../utils/formatCurrency.ts'
 import {
   MAX_IMPORT_FILE_BYTES,
-  OPTIONAL_IMPORT_FIELDS,
+  optionalImportFields,
   REQUIRED_IMPORT_FIELDS,
   extractSheetHeadersAndRows,
   isSupportedSpreadsheetFile,
   readWorkbookFromCsvText,
   readWorkbookFromFile,
-  suggestColumnMapping,
+  suggestColumnMappingFor,
   validateImportedRows,
 } from '../../utils/inventorySpreadsheet.ts'
 import { createRequestKeys } from '../../utils/requestKey.ts'
+import { Panel } from '../shared/Panel.tsx'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
-import { Modal } from '../ui/Modal.tsx'
-import { SegmentedToggle, type SegmentedOption } from '../ui/SegmentedToggle.tsx'
 import { SelectInput, type SelectOption } from '../ui/SelectInput.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
 
 type ImportStep = 'upload' | 'map' | 'preview'
 
-const POLICY_OPTIONS: readonly SegmentedOption<ExistingSkuPolicy>[] = [
-  { value: 'skip', label: 'Skip Existing SKUs' },
-  { value: 'overwrite', label: 'Update Existing SKUs' },
+const POLICY_OPTIONS: readonly {
+  readonly value: ExistingSkuPolicy
+  readonly label: string
+  readonly note: string
+}[] = [
+  { value: 'skip', label: 'Skip it', note: 'Keep what your shop has now' },
+  { value: 'overwrite', label: 'Update it', note: 'Use the numbers from the sheet' },
 ]
 
-export interface InventoryImportModalProps {
-  isOpen: boolean
+const STEPS: readonly { readonly id: ImportStep; readonly label: string }[] = [
+  { id: 'upload', label: 'Choose the file' },
+  { id: 'map', label: 'Match the columns' },
+  { id: 'preview', label: 'Check and import' },
+]
+
+const ROW_STATUS = {
+  new: { label: 'New', variant: 'success' },
+  update: { label: 'Update', variant: 'accent' },
+  skip_existing: { label: 'Skipped', variant: 'neutral' },
+  invalid: { label: 'Needs fixing', variant: 'error' },
+} as const
+
+export interface InventoryImportProps {
   existingItems: readonly InventoryItem[]
   businessModel?: 'trading' | 'manufacturing'
   onClose: () => void
@@ -66,14 +81,15 @@ const EMPTY_MAPPING: ColumnMapping = {
   unsoldDays: '',
 }
 
-export function InventoryImportModal({
-  isOpen,
+/** Bring in stock from a sheet, in three steps. Shown in place of the stock page. */
+export function InventoryImport({
   existingItems,
   businessModel,
   onClose,
   onConfirmImport,
-}: InventoryImportModalProps) {
+}: InventoryImportProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   const [step, setStep] = useState<ImportStep>('upload')
   const [isDragging, setIsDragging] = useState(false)
@@ -100,6 +116,12 @@ export function InventoryImportModal({
       isMountedRef.current = false
     }
   }, [])
+
+  // Each step starts at the top, also for keyboards and screen readers.
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true })
+    headingRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [step])
 
   const resetState = () => {
     setStep('upload')
@@ -142,7 +164,7 @@ export function InventoryImportModal({
 
     setHeaders(extracted.headers)
     setRawRows(extracted.rows)
-    setMapping(suggestColumnMapping(extracted.headers))
+    setMapping(suggestColumnMappingFor(extracted.headers, businessModel))
     setParseError(null)
     return true
   }
@@ -231,7 +253,7 @@ export function InventoryImportModal({
     missingRequiredFields.length === 0 && duplicateMappedHeaders.length === 0
 
   const validationSummary = useMemo(() => {
-    if (step !== 'preview') return null
+    if (step === 'upload' || !canProceedToPreview) return null
     return validateImportedRows(
       headers,
       rawRows,
@@ -240,11 +262,11 @@ export function InventoryImportModal({
       existingPolicy,
       businessModel,
     )
-  }, [step, headers, rawRows, mapping, existingItems, existingPolicy, businessModel])
+  }, [step, canProceedToPreview, headers, rawRows, mapping, existingItems, existingPolicy, businessModel])
 
   const headerSelectOptions: SelectOption<string>[] = useMemo(
     () => [
-      { value: '', label: '— Not mapped —' },
+      { value: '', label: 'Not in my sheet' },
       ...headers.map((h) => ({ value: h, label: h })),
     ],
     [headers],
@@ -315,119 +337,210 @@ export function InventoryImportModal({
     }
   }
 
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={handleClose}
-      title="Import Inventory Spreadsheet"
-      subtitle="Supports .csv, .xlsx, and .xls files (parsed locally in browser)"
-      icon={<FileSpreadsheet className="w-5 h-5" />}
-      size="xl"
-      borderTone="highlighted"
-      closeLabel="Close inventory import dialog"
-      footer={
-        <>
-          {step === 'upload' ? (
-            <>
-              <Button variant="secondary" size="md" onClick={handleClose}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                disabled={!workbook || headers.length === 0 || rawRows.length === 0 || isParsing}
-                onClick={() => setStep('map')}
-              >
-                Next: Map Columns
-              </Button>
-            </>
-          ) : step === 'map' ? (
-            <>
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => setStep('upload')}
-              >
-                Back
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                disabled={!canProceedToPreview}
-                onClick={() => setStep('preview')}
-              >
-                Preview & Validate
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                variant="secondary"
-                size="md"
-                disabled={isImporting}
-                onClick={() => {
-                  setImportError(null)
-                  setStep('map')
-                }}
-              >
-                Back to Mapping
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                isLoading={isImporting}
-                loadingText="Importing to Supabase..."
-                disabled={importableCount === 0 || exceedsBatchLimit}
-                onClick={() => {
-                  void handleConfirm()
-                }}
-              >
-                Confirm Import ({importableCount})
-              </Button>
-            </>
-          )}
-        </>
-      }
+  const stepIndex = STEPS.findIndex((item) => item.id === step)
+  const firstRowValue = (header: string) => {
+    const index = headers.indexOf(header)
+    return index === -1 ? '' : (rawRows[0]?.[index] ?? '')
+  }
+
+  const mappingRow = (
+    { field, label }: { readonly field: ImportTargetField; readonly label: string },
+    isRequired: boolean,
+  ) => (
+    <li
+      key={field}
+      className="py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)] items-center gap-x-gutter-md gap-y-gutter-xs"
     >
-      {/* 3-Step Indicator */}
-      <ol
-        aria-label="Import steps"
-        className="grid grid-cols-3 gap-gutter-xs rounded bg-surface-container-low border border-outline-variant p-gutter-xs"
+      <span className="min-w-0 font-title text-title-sm text-on-surface break-words">
+        {label}
+        {isRequired ? null : (
+          <span className="block font-body text-body-sm font-normal text-on-surface-variant">
+            Optional
+          </span>
+        )}
+      </span>
+      <SelectInput
+        label={`Column for ${label}`}
+        hideLabel
+        options={headerSelectOptions}
+        value={mapping[field]}
+        aria-invalid={isRequired && !mapping[field] ? true : undefined}
+        onChange={(val) => handleMappingChange(field, val)}
+      />
+      <span className="min-w-0 font-body text-body-md text-on-surface-variant break-words">
+        {mapping[field] ? (
+          <>
+            <span className="sm:sr-only">First row: </span>
+            {firstRowValue(mapping[field]) || 'Empty'}
+          </>
+        ) : isRequired ? (
+          <span className="text-error">Choose a column</span>
+        ) : null}
+      </span>
+    </li>
+  )
+
+  const summary = validationSummary
+  const side = (
+    <div className="min-w-0 flex flex-col gap-gutter-md">
+      <section
+        aria-label="Import summary"
+        className="rounded-xl bg-pink text-chocolate p-gutter-md sm:p-gutter-lg"
       >
-        {(
-          [
-            { id: 'upload', label: '1. Select File' },
-            { id: 'map', label: '2. Map Columns' },
-            { id: 'preview', label: '3. Preview & Confirm' },
-          ] as const
-        ).map((item) => {
-          const isCurrent = step === item.id
+        {summary ? (
+          <>
+            <p className="font-headline text-[56px] leading-none font-extrabold tabular-nums break-words">
+              {importableCount.toLocaleString('en-IN')}
+            </p>
+            <p className="pt-gutter-xs font-label text-label-lg">
+              {importableCount === 1 ? 'product' : 'products'} ready to come in
+            </p>
+            <dl className="mt-gutter-md pt-gutter-sm border-t border-chocolate/35 grid grid-cols-2 gap-gutter-sm font-body text-body-md">
+              {[
+                ['New', summary.newCount],
+                ['Updates', summary.updateCount],
+                ['Already here, skipped', summary.skippedExistingCount],
+                ['Need fixing, left out', summary.invalidCount],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd className="font-title text-title-lg font-extrabold tabular-nums">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : (
+          <p className="font-label text-label-lg">
+            Match every required column to its own column in your sheet to see how
+            many products are ready.
+          </p>
+        )}
+      </section>
+
+      <fieldset
+        disabled={isImporting}
+        className="min-w-0 rounded-xl bg-surface-container p-gutter-md sm:p-gutter-lg"
+      >
+        <legend className="float-left w-full pb-gutter-sm font-title text-title-lg font-extrabold text-on-surface">
+          If a product is already here
+        </legend>
+        <div className="clear-both flex flex-col gap-gutter-sm">
+          {POLICY_OPTIONS.map((option) => (
+            <label
+              key={option.value}
+              className={`rounded-lg px-gutter-md py-gutter-sm text-chocolate cursor-pointer has-focus-visible:ring-2 has-focus-visible:ring-chocolate ${
+                existingPolicy === option.value ? 'bg-golden' : 'bg-peach'
+              }`}
+            >
+              <input
+                type="radio"
+                name="existing-sku-policy"
+                value={option.value}
+                checked={existingPolicy === option.value}
+                onChange={() => setExistingPolicy(option.value)}
+                className="sr-only"
+              />
+              <span className="block font-label text-label-lg font-bold">{option.label}</span>
+              <span className="block font-body text-body-md">{option.note}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {step === 'map' ? (
+        <>
+          <Button
+            size="lg"
+            fullWidth
+            disabled={!canProceedToPreview}
+            onClick={() => setStep('preview')}
+          >
+            Check before importing
+          </Button>
+          <Button variant="secondary" fullWidth onClick={() => setStep('upload')}>
+            Back to the file
+          </Button>
+        </>
+      ) : (
+        <>
+          {importError ? <StatusBanner tone="error" description={importError} /> : null}
+          <Button
+            size="lg"
+            fullWidth
+            isLoading={isImporting}
+            loadingText="Importing…"
+            disabled={importableCount === 0 || exceedsBatchLimit}
+            onClick={() => {
+              void handleConfirm()
+            }}
+          >
+            Import {importableCount} {importableCount === 1 ? 'product' : 'products'}
+          </Button>
+          <Button
+            variant="secondary"
+            fullWidth
+            disabled={isImporting}
+            onClick={() => {
+              setImportError(null)
+              setStep('map')
+            }}
+          >
+            Back to the columns
+          </Button>
+        </>
+      )}
+    </div>
+  )
+
+  return (
+    <section aria-label="Import stock" className="min-w-0 flex flex-col gap-gutter-md">
+      <header className="flex items-start justify-between gap-gutter-md">
+        <div className="min-w-0">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="scroll-mt-24 font-headline text-headline-lg-mobile text-on-surface focus:outline-none"
+          >
+            Import stock
+          </h2>
+          <p className="font-body text-body-md text-on-surface-variant break-words">
+            {fileName
+              ? `${fileName}${selectedSheet ? `, ${selectedSheet}` : ''}`
+              : 'From an Excel or CSV sheet. The file is read on this device.'}
+          </p>
+        </div>
+        <Button variant="secondary" disabled={isImporting} onClick={handleClose}>
+          Cancel
+        </Button>
+      </header>
+
+      <ol aria-label="Import steps" className="grid grid-cols-3 gap-gutter-xs sm:gap-gutter-sm">
+        {STEPS.map((item, index) => {
+          const isDone = index < stepIndex
+          const isCurrent = index === stepIndex
           return (
             <li
               key={item.id}
               aria-current={isCurrent ? 'step' : undefined}
-              className={`px-gutter-sm py-gutter-xs rounded text-center font-label text-label-sm ${
-                isCurrent
-                  ? 'bg-primary text-on-primary'
-                  : 'text-on-surface-variant'
+              className={`min-w-0 rounded-xl px-gutter-sm py-gutter-sm sm:px-gutter-lg sm:py-3 flex flex-col sm:flex-row sm:items-center gap-x-gutter-md text-chocolate ${
+                isDone ? 'bg-pink' : isCurrent ? 'bg-golden' : 'bg-surface-container'
               }`}
             >
-              {item.label}
+              <span className="h-7 flex items-center font-headline text-title-lg font-extrabold tabular-nums">
+                {isDone ? <Check className="w-5 h-5" strokeWidth={3} aria-label="Done" /> : index + 1}
+              </span>
+              <span className="font-label text-label-sm sm:text-label-lg">{item.label}</span>
             </li>
           )
         })}
       </ol>
 
-      {parseError ? (
-        <StatusBanner
-          tone="error"
-          icon={<AlertCircle className="w-4 h-4" />}
-          description={parseError}
-        />
-      ) : null}
+      {parseError ? <StatusBanner tone="error" description={parseError} /> : null}
 
       {step === 'upload' ? (
-        <div className="flex flex-col gap-gutter-md">
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)] items-start gap-gutter-md">
           <div
             onDragOver={(e) => {
               e.preventDefault()
@@ -442,27 +555,27 @@ export function InventoryImportModal({
                 void handleFile(droppedFile)
               }
             }}
-            className={`rounded-md border border-dashed p-gutter-xl text-center flex flex-col items-center gap-gutter-sm transition-colors duration-state-change ease-state-change ${
+            className={`rounded-xl border-2 border-dashed p-gutter-lg sm:p-gutter-xl flex flex-col items-start gap-gutter-md transition-colors duration-state-change ease-state-change ${
               isDragging
-                ? 'border-accent bg-accent-container/20'
-                : 'border-accent/60 bg-surface-container-low'
+                ? 'border-chocolate bg-accent-container'
+                : 'border-outline bg-surface-container'
             }`}
           >
-            <CloudUpload className="w-9 h-9 text-accent" aria-hidden="true" />
-            <p className="font-body text-body-md text-on-surface">
-              Drop your <span className="font-mono text-mono-md">.csv</span>,{' '}
-              <span className="font-mono text-mono-md">.xlsx</span>, or{' '}
-              <span className="font-mono text-mono-md">.xls</span> stock sheet here
-            </p>
-            <p className="font-label text-label-sm text-on-surface-variant">
-              Max file size 25 MB • Supports Tally, Marg ERP, and custom headers
-            </p>
-
+            <div>
+              <h3 className="font-headline text-headline-sm font-extrabold text-on-surface">
+                Drop your stock sheet here
+              </h3>
+              <p className="pt-gutter-xs font-body text-body-md text-on-surface-variant">
+                CSV, XLSX or XLS, up to 25 MB. Sheets from Tally and Marg work, and
+                so do your own column names.
+              </p>
+            </div>
             <input
               ref={fileInputRef}
               type="file"
               accept=".csv,.xlsx,.xls"
               aria-label="Choose spreadsheet file"
+              tabIndex={-1}
               className="sr-only"
               onChange={(e) => {
                 const selectedFile = e.target.files?.[0]
@@ -471,256 +584,140 @@ export function InventoryImportModal({
                 }
               }}
             />
-
-            <div className="flex flex-wrap items-center justify-center gap-gutter-sm pt-gutter-xs">
+            <div className="flex flex-wrap gap-gutter-sm">
               <Button
-                variant="secondary"
-                size="sm"
+                variant={workbook ? 'secondary' : 'primary'}
                 isLoading={isParsing}
-                loadingText="Parsing..."
+                loadingText="Reading…"
                 onClick={() => fileInputRef.current?.click()}
               >
-                Browse Spreadsheet
+                {workbook ? 'Choose another file' : 'Choose a file'}
               </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleLoadSampleCsv}
-              >
-                Load Sample Tally CSV (Demo)
+              <Button variant="secondary" onClick={handleLoadSampleCsv}>
+                Try a sample sheet
               </Button>
             </div>
           </div>
 
-          {workbook && !parseError ? (
-            <div className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
-              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <CheckCircle2
-                    className="w-4 h-4 text-success shrink-0"
-                    aria-hidden="true"
+          <Panel title={workbook ? 'Your file' : 'What the sheet needs'}>
+            {workbook ? (
+              <div className="pt-gutter-md flex flex-col gap-gutter-md">
+                <p className="font-body text-body-md text-on-surface break-words">
+                  {fileName}
+                  {parseError ? null : (
+                    <span className="block text-on-surface-variant tabular-nums">
+                      {rawRows.length} {rawRows.length === 1 ? 'row' : 'rows'},{' '}
+                      {headers.length} columns
+                    </span>
+                  )}
+                </p>
+                {sheetNames.length > 1 ? (
+                  <SelectInput
+                    label="Worksheet"
+                    layout="stacked"
+                    options={sheetSelectOptions}
+                    value={selectedSheet}
+                    onChange={handleSheetChange}
                   />
-                  <span className="font-body text-body-md text-on-surface truncate">
-                    {fileName}
-                  </span>
-                </div>
-                <Badge variant="accent">
-                  {rawRows.length} data {rawRows.length === 1 ? 'row' : 'rows'} •{' '}
-                  {headers.length} columns
-                </Badge>
+                ) : null}
+                <Button
+                  size="lg"
+                  fullWidth
+                  disabled={headers.length === 0 || rawRows.length === 0 || isParsing}
+                  onClick={() => setStep('map')}
+                >
+                  Match the columns
+                </Button>
               </div>
-
-              {sheetNames.length > 1 ? (
-                <SelectInput
-                  label="Worksheet"
-                  options={sheetSelectOptions}
-                  value={selectedSheet}
-                  onChange={handleSheetChange}
+            ) : (
+              <p className="pt-gutter-sm font-body text-body-md text-on-surface-variant">
+                One heading row, then one row for each product, with a column for:{' '}
+                {REQUIRED_IMPORT_FIELDS.map(({ label }) => label).join(', ')}.
+              </p>
+            )}
+          </Panel>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)] items-start gap-gutter-md">
+          {step === 'map' ? (
+            <Panel title="Which column is which?">
+              {duplicateMappedHeaders.length > 0 ? (
+                <StatusBanner
+                  tone="warning"
+                  className="mt-gutter-md"
+                  description={`Each required field needs its own column. Used more than once: ${duplicateMappedHeaders.join(', ')}.`}
                 />
               ) : null}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {step === 'map' ? (
-        <div className="flex flex-col gap-gutter-md">
-          <p className="font-body text-body-md text-on-surface-variant">
-            Match your spreadsheet columns from{' '}
-            <span className="text-on-surface font-medium">{fileName}</span> to the
-            inventory fields below.
-          </p>
-
-          {duplicateMappedHeaders.length > 0 ? (
-            <StatusBanner
-              tone="warning"
-              description={`Each required field needs a distinct spreadsheet column. Duplicate mapping: ${duplicateMappedHeaders.join(', ')}.`}
-            />
-          ) : null}
-
-          <div className="flex flex-col gap-gutter-sm">
-            <span className="font-label text-label-sm text-accent uppercase">
-              Required Fields
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-              {REQUIRED_IMPORT_FIELDS.map(({ field, label }) => (
-                <div
-                  key={field}
-                  className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm flex flex-col gap-gutter-xs"
-                >
-                  <SelectInput
-                    label={`${label} *`}
-                    layout="stacked"
-                    options={headerSelectOptions}
-                    value={mapping[field]}
-                    onChange={(val) => handleMappingChange(field, val)}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-gutter-sm">
-            <span className="font-label text-label-sm text-on-surface-variant uppercase">
-              Optional Fields
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
-              {OPTIONAL_IMPORT_FIELDS.map(({ field, label }) => (
-                <div
-                  key={field}
-                  className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm flex flex-col gap-gutter-xs"
-                >
-                  <SelectInput
-                    label={label}
-                    layout="stacked"
-                    options={headerSelectOptions}
-                    value={mapping[field]}
-                    onChange={(val) => handleMappingChange(field, val)}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {step === 'preview' && validationSummary ? (
-        <div className="flex flex-col gap-gutter-md">
-          {importError ? (
-            <StatusBanner
-              tone="error"
-              icon={<AlertCircle className="w-4 h-4 text-error" />}
-              description={importError}
-            />
-          ) : null}
-
-          {exceedsBatchLimit ? (
-            <StatusBanner
-              tone="warning"
-              icon={<AlertCircle className="w-4 h-4 text-warning" />}
-              description={`This file has ${importableCount} importable rows, which exceeds the ${MAX_IMPORT_BATCH_ROWS}-row limit per Supabase batch transaction. Split the file into batches of ${MAX_IMPORT_BATCH_ROWS} or fewer rows.`}
-            />
-          ) : null}
-
-          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-            <span className="font-label text-label-sm text-on-surface-variant">
-              When an imported SKU already exists in inventory:
-            </span>
-            <SegmentedToggle
-              options={POLICY_OPTIONS}
-              value={existingPolicy}
-              onChange={setExistingPolicy}
-              ariaLabel="Existing SKU conflict policy"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
-            <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm">
-              <span className="font-label text-label-sm text-on-surface-variant block">
-                New SKUs
-              </span>
-              <span className="font-headline text-headline-md text-success tabular-nums">
-                {validationSummary.newCount}
-              </span>
-            </div>
-            <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm">
-              <span className="font-label text-label-sm text-on-surface-variant block">
-                Updates
-              </span>
-              <span className="font-headline text-headline-md text-accent tabular-nums">
-                {validationSummary.updateCount}
-              </span>
-            </div>
-            <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm">
-              <span className="font-label text-label-sm text-on-surface-variant block">
-                Skipped Existing
-              </span>
-              <span className="font-headline text-headline-md text-warning tabular-nums">
-                {validationSummary.skippedExistingCount}
-              </span>
-            </div>
-            <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm">
-              <span className="font-label text-label-sm text-on-surface-variant block">
-                Invalid / Dupes
-              </span>
-              <span className="font-headline text-headline-md text-error tabular-nums">
-                {validationSummary.invalidCount}
-              </span>
-            </div>
-          </div>
-
-          <div className="w-full max-h-60 overflow-auto rounded-md bg-surface-container-low border border-outline-variant">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-outline-variant bg-surface-container">
-                  <th className="px-gutter-sm py-gutter-xs font-label text-label-sm text-on-surface-variant whitespace-nowrap">
-                    Row
-                  </th>
-                  <th className="px-gutter-sm py-gutter-xs font-label text-label-sm text-on-surface-variant whitespace-nowrap">
-                    SKU & Product
-                  </th>
-                  <th className="px-gutter-sm py-gutter-xs font-label text-label-sm text-on-surface-variant whitespace-nowrap text-right">
-                    Qty / Price
-                  </th>
-                  <th className="px-gutter-sm py-gutter-xs font-label text-label-sm text-on-surface-variant whitespace-nowrap">
-                    Status & Notes
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant">
-                {validationSummary.rows.map((row) => {
-                  const statusBadge =
-                    row.status === 'new' ? (
-                      <Badge variant="success">New</Badge>
-                    ) : row.status === 'update' ? (
-                      <Badge variant="accent">Update</Badge>
-                    ) : row.status === 'skip_existing' ? (
-                      <Badge variant="warning">Skipped</Badge>
-                    ) : (
-                      <Badge variant="error">Invalid</Badge>
-                    )
-
+              <div
+                aria-hidden="true"
+                className="hidden sm:grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)] gap-x-gutter-md py-gutter-sm font-body text-body-sm text-on-surface-variant"
+              >
+                <span>In your shop</span>
+                <span>Column in your sheet</span>
+                <span>First row reads</span>
+              </div>
+              <ul className="sm:border-t border-outline-variant divide-y divide-outline-variant">
+                {REQUIRED_IMPORT_FIELDS.map((item) => mappingRow(item, true))}
+                {optionalImportFields(businessModel).map((item) => mappingRow(item, false))}
+              </ul>
+            </Panel>
+          ) : (
+            <Panel title="Check the rows">
+              {exceedsBatchLimit ? (
+                <StatusBanner
+                  tone="warning"
+                  className="mt-gutter-md"
+                  description={`${importableCount} products are too many for one import. Split the sheet into parts of ${MAX_IMPORT_BATCH_ROWS} or fewer.`}
+                />
+              ) : null}
+              <ul
+                aria-label="Rows in the sheet"
+                tabIndex={0}
+                className="divide-y divide-outline-variant max-h-[36rem] overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {summary?.rows.map((row) => {
+                  const status = ROW_STATUS[row.status]
                   return (
-                    <tr key={`${row.rowNumber}-${row.rawSku}`}>
-                      <td className="px-gutter-sm py-gutter-xs font-mono text-mono-md text-on-surface-variant tabular-nums align-top">
-                        #{row.rowNumber}
-                      </td>
-                      <td className="px-gutter-sm py-gutter-xs align-top">
-                        <span className="font-mono text-mono-md text-accent block">
-                          {row.rawSku || '—'}
-                        </span>
-                        <span className="font-body text-body-md text-on-surface">
-                          {row.rawProductName || 'Missing product name'}
-                        </span>
-                      </td>
-                      <td className="px-gutter-sm py-gutter-xs text-right font-body text-body-md text-on-surface tabular-nums whitespace-nowrap align-top">
-                        {row.item
-                          ? `${row.item.currentStock} • ${formatInr(row.item.sellingPrice)}`
-                          : '—'}
-                      </td>
-                      <td className="px-gutter-sm py-gutter-xs align-top">
-                        <div className="flex flex-col gap-gutter-xs items-start">
-                          {statusBadge}
-                          {row.errors.length > 0 ? (
-                            <span className="font-label text-label-sm text-error">
-                              {row.errors.join(' • ')}
-                            </span>
-                          ) : null}
-                          {row.warnings.length > 0 ? (
-                            <span className="font-label text-label-sm text-warning">
-                              {row.warnings.join(' • ')}
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
+                    <li
+                      key={`${row.rowNumber}-${row.rawSku}`}
+                      className="py-3 pr-gutter-xs grid grid-cols-[minmax(0,1fr)_auto] gap-x-gutter-md gap-y-gutter-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-title text-title-sm text-on-surface break-words">
+                          {row.rawProductName || 'No product name'}
+                        </p>
+                        <p className="font-body text-body-sm text-on-surface-variant break-words">
+                          Row {row.rowNumber},{' '}
+                          <span className="font-mono">{row.rawSku || 'no SKU'}</span>
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-end gap-gutter-xs">
+                        <Badge variant={status.variant}>{status.label}</Badge>
+                        {row.item ? (
+                          <span className="font-body text-body-sm text-on-surface tabular-nums whitespace-nowrap">
+                            {row.item.currentStock}, {formatInr(row.item.sellingPrice)}
+                          </span>
+                        ) : null}
+                      </div>
+                      {row.errors.length > 0 ? (
+                        <p className="col-span-2 font-body text-body-sm text-error break-words">
+                          {row.errors.join(', ')}
+                        </p>
+                      ) : null}
+                      {row.warnings.length > 0 ? (
+                        <p className="col-span-2 font-body text-body-sm text-warning break-words">
+                          {row.warnings.join(', ')}
+                        </p>
+                      ) : null}
+                    </li>
                   )
                 })}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+            </Panel>
+          )}
+          {side}
         </div>
-      ) : null}
-    </Modal>
+      )}
+    </section>
   )
 }

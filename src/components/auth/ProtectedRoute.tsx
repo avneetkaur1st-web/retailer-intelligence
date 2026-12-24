@@ -37,7 +37,7 @@ export function ProtectedRoute({
   if (!isConfigured) {
     return (
       <AuthCardLayout
-        eyebrow="CONFIGURATION REQUIRED"
+        eyebrow="Configuration required"
         title="Authentication Unavailable"
         description="Supabase environment variables must be configured before protected workspaces can open."
       >
@@ -65,7 +65,7 @@ export function ProtectedRoute({
   if (isLoading) {
     return (
       <AuthCardLayout
-        eyebrow="SESSION CHECK"
+        eyebrow="Session check"
         title="Verifying Account Access"
         description="Checking your authentication session and workspace role."
       >
@@ -79,7 +79,7 @@ export function ProtectedRoute({
             aria-hidden="true"
           />
           <span className="font-label text-label-lg">
-            Loading workspace profile...
+            Loading workspace profile…
           </span>
         </div>
       </AuthCardLayout>
@@ -104,7 +104,7 @@ export function ProtectedRoute({
   if (!profile || !role) {
     return (
       <AuthCardLayout
-        eyebrow="PROFILE ERROR"
+        eyebrow="Profile error"
         title="Unable to Load Account Role"
         description="Your session is active, but your database profile could not be verified."
       >

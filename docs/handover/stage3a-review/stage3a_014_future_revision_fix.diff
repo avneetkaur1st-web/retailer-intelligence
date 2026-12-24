@@ -1,0 +1,576 @@
+diff --git a/supabase/migrations/014_stage3a_import_batches_cost_rpcs.sql b/supabase/migrations/014_stage3a_import_batches_cost_rpcs.sql
+index a484ecf..afc8db8 100644
+--- a/supabase/migrations/014_stage3a_import_batches_cost_rpcs.sql
++++ b/supabase/migrations/014_stage3a_import_batches_cost_rpcs.sql
+@@ -17,7 +17,8 @@
+ --   1. public.inventory_import_batches  (one row per idempotent import)
+ --   2. public.product_cost_changes      (append-only unit_cost history)
+ --   3. Audit triggers: every products.unit_cost change has one history row, and
+---      no session setting can suppress it
++--      no session setting can suppress it. A history row cannot be committed for
++--      a cost revision that its product has not reached
+ --   4. public.adjust_inventory_stock_v2(...)   idempotent stock adjustment
+ --   5. public.import_inventory_batch_v2(...)   idempotent wrapper around the
+ --      legacy import_inventory_batch(...) as hardened by 013
+@@ -56,7 +57,8 @@ BEGIN
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname IN ('adjust_inventory_stock_v2', 'import_inventory_batch_v2',
+-                           'update_product_unit_cost', 'log_product_cost_change')
++                           'update_product_unit_cost', 'log_product_cost_change',
++                           'check_cost_change_revision_reached')
+      ) THEN
+     RAISE EXCEPTION '014: one or more Phase 3A objects already exist; refusing to re-apply.'
+       USING ERRCODE = 'P0001';
+@@ -292,6 +294,49 @@ CREATE TRIGGER trg_log_product_cost_change_trusted
+   WHEN (OLD.unit_cost IS DISTINCT FROM NEW.unit_cost AND CURRENT_USER = 'postgres')
+   EXECUTE FUNCTION public.log_product_cost_change('trusted');
+ 
++-- A history row may be written just before its cost change, as
++-- update_product_unit_cost() does, but not without it: at COMMIT the product must
++-- have reached the row's revision, or the whole transaction is refused. Otherwise
++-- a stray row would keep a future revision number and block that cost change.
++--   * For a revision reached since this migration, the audit trigger above has
++--     already accepted this exact row, written it, or failed on the unique
++--     constraint.
++--   * Nobody can turn this off with a setting. SET CONSTRAINTS ... IMMEDIATE only
++--     makes the check earlier, so a row written in advance is then refused.
++--   * SECURITY DEFINER because a check at COMMIT runs as the session's role, which
++--     may not be able to see the product.
++CREATE FUNCTION public.check_cost_change_revision_reached()
++RETURNS trigger
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = ''
++AS $$
++BEGIN
++  IF NOT EXISTS (
++    SELECT 1
++    FROM public.products AS p
++    WHERE p.id = NEW.product_id
++      AND p.business_id = NEW.business_id
++      AND p.cost_revision >= NEW.cost_revision
++  ) THEN
++    RAISE EXCEPTION 'Cost history revision % has no matching product cost change. Nothing was saved.', NEW.cost_revision
++      USING ERRCODE = '23514', CONSTRAINT = TG_NAME;
++  END IF;
++
++  RETURN NULL;
++END;
++$$;
++
++ALTER FUNCTION public.check_cost_change_revision_reached() OWNER TO postgres;
++REVOKE ALL ON FUNCTION public.check_cost_change_revision_reached()
++  FROM PUBLIC, anon, authenticated, service_role;
++
++CREATE CONSTRAINT TRIGGER product_cost_changes_revision_reached
++  AFTER INSERT ON public.product_cost_changes
++  DEFERRABLE INITIALLY DEFERRED
++  FOR EACH ROW
++  EXECUTE FUNCTION public.check_cost_change_revision_reached();
++
+ -- -----------------------------------------------------------------------------
+ -- 5. adjust_inventory_stock_v2 (idempotent; same rules as the legacy RPC)
+ -- Lock order: profiles (SHARE) -> businesses (SHARE) -> products (UPDATE)
+diff --git a/supabase/tests/stage3a/README.md b/supabase/tests/stage3a/README.md
+index afb4258..e5c2f77 100644
+--- a/supabase/tests/stage3a/README.md
++++ b/supabase/tests/stage3a/README.md
+@@ -27,9 +27,12 @@ refuses to run without 013.
+ temporary constraint. The safety checker forbids both, so this one file is
+ protected by a SHA-256 pin in `run_tests.sh` instead.
+ 
+-`tests/C04_cost_history_mismatch.sql` is both checked and pinned. It records one
+-known gap in 014: a wrong history row for a *future* revision, which only postgres
+-could write, is not refused by itself. The next cost change is then refused.
++`tests/C04_cost_history_mismatch.sql` is both checked and pinned.
++
++`pinned_tests/C05_future_revision.sql` tests the rule in 014 that runs at COMMIT: no
++history row without its cost change. These tests never commit, so C05 runs that one
++check early with `SET CONSTRAINTS`, which the safety checker forbids. It is
++therefore pinned too. It does not test a real COMMIT.
+ 
+ ## Two-session tests
+ 
+@@ -45,7 +48,7 @@ cannot confirm that they are unused, it stops without writing.
+ 
+ ## Changing a pinned file
+ 
+-After a reviewed change to 013, 014, `support/state.sql`, C02 or C04, update its pin in
++After a reviewed change to 013, 014, `support/state.sql`, C02, C04 or C05, update its pin in
+ `run_tests.sh`.
+ 
+ ## Tests in other folders that need 013
+diff --git b/supabase/tests/stage3a/pinned_tests/C05_future_revision.sql b/supabase/tests/stage3a/pinned_tests/C05_future_revision.sql
+new file mode 100644
+index 0000000..3edda62
+--- /dev/null
++++ b/supabase/tests/stage3a/pinned_tests/C05_future_revision.sql
+@@ -0,0 +1,309 @@
++-- C05_future_revision | a history row cannot be committed without its cost change, or block a later one
++DO $t$
++BEGIN
++  IF current_setting('plpgsql.check_asserts') IS DISTINCT FROM 'on' THEN
++    RAISE EXCEPTION 'plpgsql.check_asserts is off, so ASSERT would check nothing' USING ERRCODE = 'P0004';
++  END IF;
++  ASSERT current_setting('rtest.harness_txid', true) = txid_current()::text
++    AND now() < statement_timestamp() AND current_user = 'postgres', 'run this file through run_tests.sh';
++END
++$t$;
++
++-- PINNED, runner-owned: SET CONSTRAINTS runs the COMMIT check of 014 early, because
++-- these tests never commit. Only that one check is named: ALL would also set off the
++-- harness's own guard. No transaction control.
++-- Rice (P1) starts at cost 40, revision 0.
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000101","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++  v_hint text;
++BEGIN
++  BEGIN
++    INSERT INTO public.product_cost_changes (business_id, product_id, cost_revision, old_unit_cost, new_unit_cost, change_source) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 2, 40, 41, 'direct_update');
++    ASSERT false, 'authenticated insert: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied for table product_cost_changes', 'authenticated insert: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++SET LOCAL ROLE service_role;
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++  v_hint text;
++BEGIN
++  BEGIN
++    INSERT INTO public.product_cost_changes (business_id, product_id, cost_revision, old_unit_cost, new_unit_cost, change_source) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 2, 40, 41, 'direct_update');
++    ASSERT false, 'service_role insert: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied for table product_cost_changes', 'service_role insert: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++SET LOCAL ROLE anon;
++DO $t$
++DECLARE
++  v_state text;
++  v_msg text;
++  v_hint text;
++BEGIN
++  BEGIN
++    INSERT INTO public.product_cost_changes (business_id, product_id, cost_revision, old_unit_cost, new_unit_cost, change_source) VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 2, 40, 41, 'direct_update');
++    ASSERT false, 'anon insert: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
++    ASSERT v_state = '42501' AND v_msg LIKE 'permission denied for table product_cost_changes', 'anon insert: got ' || v_state || ' ' || v_msg;
++  END;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++DECLARE
++  c record;
++  v_step text;
++  v_state text;
++  v_msg text;
++  v_hint text;
++  v_constraint text;
++  v_before text;
++  v_after text;
++BEGIN
++  v_before := md5(jsonb_build_object(
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p WHERE p.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c WHERE c.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m WHERE m.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'imports', (SELECT jsonb_agg(to_jsonb(b) ORDER BY b.id) FROM public.inventory_import_batches AS b WHERE b.business_id = '9a1e5000-0000-4000-8000-000000000201')
++  )::text);
++
++  -- 1. A row without any cost change, as postgres: the next revision and a later one.
++  FOR c IN
++    SELECT r.revision, s.source
++    FROM (VALUES (1), (2), (5)) AS r(revision),
++      (VALUES ('update_product_unit_cost'), ('inventory_import'), ('direct_update'), ('trusted_function')) AS s(source)
++  LOOP
++    v_step := 'before the check';
++    BEGIN
++      INSERT INTO public.product_cost_changes (
++            business_id, product_id, cost_revision, old_unit_cost, new_unit_cost,
++            change_source, reason, idempotency_key, request_fingerprint, created_by
++          )
++          VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', c.revision, 40, 41, c.source, 'Prewritten row', '9a1e5000-0000-4000-8000-000000000a09', repeat('a', 64), '9a1e5000-0000-4000-8000-000000000101');
++      v_step := 'check';
++      SET CONSTRAINTS public.product_cost_changes_revision_reached IMMEDIATE;
++      ASSERT false, ('revision ' || c.revision || ' ' || c.source) || ': was not refused';
++    EXCEPTION WHEN others THEN
++      GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_constraint = CONSTRAINT_NAME;
++      ASSERT v_step = 'check' AND v_state = '23514' AND v_constraint = 'product_cost_changes_revision_reached',
++        ('revision ' || c.revision || ' ' || c.source) || ': ' || v_step || ' ' || v_state || ' ' || v_constraint;
++    END;
++  v_after := md5(jsonb_build_object(
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p WHERE p.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c WHERE c.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m WHERE m.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'imports', (SELECT jsonb_agg(to_jsonb(b) ORDER BY b.id) FROM public.inventory_import_batches AS b WHERE b.business_id = '9a1e5000-0000-4000-8000-000000000201')
++  )::text);
++    ASSERT v_after = v_before, ('revision ' || c.revision || ' ' || c.source) || ': something was kept';
++  END LOOP;
++
++  -- 2. A real cost change does not save the wrong row: both are undone.
++  v_step := 'before the check';
++  BEGIN
++    INSERT INTO public.product_cost_changes (
++          business_id, product_id, cost_revision, old_unit_cost, new_unit_cost,
++          change_source, reason, idempotency_key, request_fingerprint, created_by
++        )
++        VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 2, 40, 41, 'update_product_unit_cost', 'Prewritten row', '9a1e5000-0000-4000-8000-000000000a09', repeat('a', 64), '9a1e5000-0000-4000-8000-000000000101');
++    UPDATE public.products SET unit_cost = 41 WHERE id = '9a1e5000-0000-4000-8000-000000000301';
++    v_step := 'check';
++    SET CONSTRAINTS public.product_cost_changes_revision_reached IMMEDIATE;
++    ASSERT false, 'future row and a real change' || ': was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_constraint = CONSTRAINT_NAME;
++    ASSERT v_step = 'check' AND v_state = '23514' AND v_constraint = 'product_cost_changes_revision_reached',
++      'future row and a real change' || ': ' || v_step || ' ' || v_state || ' ' || v_constraint;
++  END;
++  v_after := md5(jsonb_build_object(
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p WHERE p.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c WHERE c.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m WHERE m.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'imports', (SELECT jsonb_agg(to_jsonb(b) ORDER BY b.id) FROM public.inventory_import_batches AS b WHERE b.business_id = '9a1e5000-0000-4000-8000-000000000201')
++  )::text);
++  ASSERT v_after = v_before, 'future row and a real change' || ': something was kept';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000101","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++BEGIN
++  -- 3. Afterwards nothing blocks the revisions that the wrong rows had used. Every
++  --    way to change a cost passes the check.
++  PERFORM public.update_product_unit_cost('9a1e5000-0000-4000-8000-000000000301', '9a1e5000-0000-4000-8000-000000000a01', 41, 'Supplier raised price');
++  PERFORM public.update_product_unit_cost('9a1e5000-0000-4000-8000-000000000301', '9a1e5000-0000-4000-8000-000000000a02', 42, 'Supplier raised price');
++  UPDATE public.products SET unit_cost = 43 WHERE id = '9a1e5000-0000-4000-8000-000000000301';
++  PERFORM public.import_inventory_batch('9a1e5000-0000-4000-8000-000000000201', '[{"sku":"TEST-RICE","productName":"Test","category":"Test Grocery","unitLabel":"units","unitCost":"44","sellingPrice":"25","currentStock":"20"}]'::jsonb, 'overwrite', false);
++  ASSERT (SELECT c.old_unit_cost = 40 AND c.new_unit_cost = 41 AND c.change_source = 'update_product_unit_cost' AND c.created_by IS NOT DISTINCT FROM '9a1e5000-0000-4000-8000-000000000101'::uuid
++          FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301' AND c.cost_revision = 1), 'update_product_unit_cost history row 1';
++  ASSERT (SELECT c.old_unit_cost = 41 AND c.new_unit_cost = 42 AND c.change_source = 'update_product_unit_cost' AND c.created_by IS NOT DISTINCT FROM '9a1e5000-0000-4000-8000-000000000101'::uuid
++          FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301' AND c.cost_revision = 2), 'update_product_unit_cost history row 2';
++  ASSERT (SELECT c.old_unit_cost = 42 AND c.new_unit_cost = 43 AND c.change_source = 'direct_update' AND c.created_by IS NOT DISTINCT FROM '9a1e5000-0000-4000-8000-000000000101'::uuid
++          FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301' AND c.cost_revision = 3), 'direct_update history row 3';
++  ASSERT (SELECT c.old_unit_cost = 43 AND c.new_unit_cost = 44 AND c.change_source = 'inventory_import' AND c.created_by IS NOT DISTINCT FROM '9a1e5000-0000-4000-8000-000000000101'::uuid
++          FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301' AND c.cost_revision = 4), 'inventory_import history row 4';
++
++  -- Every cost change has exactly one row, numbered 1, 2, 3 ... without gaps.
++  ASSERT NOT EXISTS (
++    SELECT 1 FROM public.products AS p
++    LEFT JOIN public.product_cost_changes AS c ON c.product_id = p.id
++    WHERE p.business_id = '9a1e5000-0000-4000-8000-000000000201'
++    GROUP BY p.id, p.cost_revision
++    HAVING count(c.id) <> p.cost_revision OR COALESCE(max(c.cost_revision), 0) <> p.cost_revision
++  ), 'history rows and cost_revision do not match';
++  ASSERT NOT EXISTS (
++    SELECT 1
++    FROM (SELECT c.old_unit_cost, lag(c.new_unit_cost) OVER (PARTITION BY c.product_id ORDER BY c.cost_revision) AS previous
++          FROM public.product_cost_changes AS c WHERE c.business_id = '9a1e5000-0000-4000-8000-000000000201') AS h
++    WHERE h.previous IS NOT NULL AND h.previous <> h.old_unit_cost
++  ), 'each old cost must equal the previous new cost';
++  SET CONSTRAINTS public.product_cost_changes_revision_reached IMMEDIATE;
++  SET CONSTRAINTS public.product_cost_changes_revision_reached DEFERRED;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++DECLARE
++  v_step text;
++  v_state text;
++  v_msg text;
++  v_hint text;
++  v_constraint text;
++  v_before text;
++  v_after text;
++BEGIN
++  UPDATE public.products SET unit_cost = 45 WHERE id = '9a1e5000-0000-4000-8000-000000000301';
++  ASSERT (SELECT c.old_unit_cost = 44 AND c.new_unit_cost = 45 AND c.change_source = 'trusted_function' AND c.created_by IS NOT DISTINCT FROM NULL
++          FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301' AND c.cost_revision = 5), 'trusted_function history row 5';
++  SET CONSTRAINTS public.product_cost_changes_revision_reached IMMEDIATE;
++  SET CONSTRAINTS public.product_cost_changes_revision_reached DEFERRED;
++  v_before := md5(jsonb_build_object(
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p WHERE p.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c WHERE c.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m WHERE m.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'imports', (SELECT jsonb_agg(to_jsonb(b) ORDER BY b.id) FROM public.inventory_import_batches AS b WHERE b.business_id = '9a1e5000-0000-4000-8000-000000000201')
++  )::text);
++
++  -- 4. A row for a revision that already has one is refused at once.
++  BEGIN
++    INSERT INTO public.product_cost_changes (
++          business_id, product_id, cost_revision, old_unit_cost, new_unit_cost,
++          change_source, reason, idempotency_key, request_fingerprint, created_by
++        )
++        VALUES ('9a1e5000-0000-4000-8000-000000000201', '9a1e5000-0000-4000-8000-000000000301', 1, 40, 41, 'update_product_unit_cost', 'Prewritten row', '9a1e5000-0000-4000-8000-000000000a09', repeat('a', 64), '9a1e5000-0000-4000-8000-000000000101');
++    ASSERT false, 'used revision: was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
++    ASSERT v_state = '23505' AND v_msg LIKE '%product_cost_changes_revision_unique%', 'used revision: got ' || v_state || ' ' || v_msg;
++  END;
++  v_after := md5(jsonb_build_object(
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p WHERE p.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c WHERE c.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m WHERE m.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'imports', (SELECT jsonb_agg(to_jsonb(b) ORDER BY b.id) FROM public.inventory_import_batches AS b WHERE b.business_id = '9a1e5000-0000-4000-8000-000000000201')
++  )::text);
++  ASSERT v_after = v_before, 'used revision: something was kept';
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '{"sub":"9a1e5000-0000-4000-8000-000000000101","role":"authenticated"}';
++SET LOCAL ROLE authenticated;
++DO $t$
++DECLARE
++  v_step text;
++  v_state text;
++  v_msg text;
++  v_hint text;
++  v_constraint text;
++  v_before text;
++  v_after text;
++BEGIN
++  v_before := md5(jsonb_build_object(
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p WHERE p.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c WHERE c.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m WHERE m.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'imports', (SELECT jsonb_agg(to_jsonb(b) ORDER BY b.id) FROM public.inventory_import_batches AS b WHERE b.business_id = '9a1e5000-0000-4000-8000-000000000201')
++  )::text);
++
++  -- 5. Asking for the check early can only refuse more. It never lets a row through.
++  v_step := 'before the check';
++  BEGIN
++    SET CONSTRAINTS public.product_cost_changes_revision_reached IMMEDIATE;
++    v_step := 'check';
++    PERFORM public.update_product_unit_cost('9a1e5000-0000-4000-8000-000000000301', '9a1e5000-0000-4000-8000-000000000a03', 46, 'Supplier raised price');
++    v_step := 'check';
++    SET CONSTRAINTS public.product_cost_changes_revision_reached IMMEDIATE;
++    ASSERT false, 'early check' || ': was not refused';
++  EXCEPTION WHEN others THEN
++    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_constraint = CONSTRAINT_NAME;
++    ASSERT v_step = 'check' AND v_state = '23514' AND v_constraint = 'product_cost_changes_revision_reached',
++      'early check' || ': ' || v_step || ' ' || v_state || ' ' || v_constraint;
++  END;
++  v_after := md5(jsonb_build_object(
++    'products', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.products AS p WHERE p.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'costs', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.product_cost_changes AS c WHERE c.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'movements', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM public.inventory_movements AS m WHERE m.business_id = '9a1e5000-0000-4000-8000-000000000201'),
++    'imports', (SELECT jsonb_agg(to_jsonb(b) ORDER BY b.id) FROM public.inventory_import_batches AS b WHERE b.business_id = '9a1e5000-0000-4000-8000-000000000201')
++  )::text);
++  ASSERT v_after = v_before, 'early check' || ': something was kept';
++
++  -- That call used up nothing: the same request works now.
++  PERFORM public.update_product_unit_cost('9a1e5000-0000-4000-8000-000000000301', '9a1e5000-0000-4000-8000-000000000a03', 46, 'Supplier raised price');
++  ASSERT public.update_product_unit_cost('9a1e5000-0000-4000-8000-000000000301', '9a1e5000-0000-4000-8000-000000000a03', 46, 'Supplier raised price')->'replayed' = 'true'::jsonb, 'the retry must replay';
++  ASSERT (SELECT c.old_unit_cost = 45 AND c.new_unit_cost = 46 AND c.change_source = 'update_product_unit_cost' AND c.created_by IS NOT DISTINCT FROM '9a1e5000-0000-4000-8000-000000000101'::uuid
++          FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301' AND c.cost_revision = 6), 'update_product_unit_cost history row 6';
++
++  -- Every cost change has exactly one row, numbered 1, 2, 3 ... without gaps.
++  ASSERT NOT EXISTS (
++    SELECT 1 FROM public.products AS p
++    LEFT JOIN public.product_cost_changes AS c ON c.product_id = p.id
++    WHERE p.business_id = '9a1e5000-0000-4000-8000-000000000201'
++    GROUP BY p.id, p.cost_revision
++    HAVING count(c.id) <> p.cost_revision OR COALESCE(max(c.cost_revision), 0) <> p.cost_revision
++  ), 'history rows and cost_revision do not match';
++  ASSERT NOT EXISTS (
++    SELECT 1
++    FROM (SELECT c.old_unit_cost, lag(c.new_unit_cost) OVER (PARTITION BY c.product_id ORDER BY c.cost_revision) AS previous
++          FROM public.product_cost_changes AS c WHERE c.business_id = '9a1e5000-0000-4000-8000-000000000201') AS h
++    WHERE h.previous IS NOT NULL AND h.previous <> h.old_unit_cost
++  ), 'each old cost must equal the previous new cost';
++  SET CONSTRAINTS public.product_cost_changes_revision_reached IMMEDIATE;
++  SET CONSTRAINTS public.product_cost_changes_revision_reached DEFERRED;
++END
++$t$;
++
++RESET ROLE;
++SET LOCAL request.jwt.claims = '';
++DO $t$
++BEGIN
++  RAISE NOTICE 'PASS FILE C05_future_revision';
++END
++$t$;
+diff --git a/supabase/tests/stage3a/run_tests.sh b/supabase/tests/stage3a/run_tests.sh
+index b74407a..e53cf5b 100755
+--- a/supabase/tests/stage3a/run_tests.sh
++++ b/supabase/tests/stage3a/run_tests.sh
+@@ -48,11 +48,12 @@ PIN_CHECKER="b651acbb0ada334b8ee50f9bb8924341ca69c52b2f398dd9f5ec44d7ee9bb58d"
+ PIN_CHECKER_TESTS="c9f3ee20414dfbcd28242d29cd0bef38d6e5abe2ac21ab1269298275bdd6a52e"
+ PIN_REDACT="29e5d1db69e2cabcdfe39dc4fb7410b75e0051ae5324df3b30a1696cae7e203f"
+ # Stage 3A files. The migration pins do not authorize database execution.
+-PIN_STATE="b0e119ee5d5d3be49ff7f38936cca4b4c5ca969caec0f6c55a4592530be09652"
++PIN_STATE="07cd7ce04da9bfd099ae2c0280d3d033e301215baa06ed988f3c1c925d548b17"
+ PIN_C02="d49c10b97f5606fa59e3cb0e9f3298ddd51f0c3006f0276f75ee9164a488d804"
+-PIN_C04="d634759c06d958d7395bf58871a435f01ddb17810e8709081a90c2adfdfdb554"
++PIN_C04="2f3673c441c10aa424000448e4ec114b8d72f53312ba3d80d78b2b70d982d3d0"
++PIN_C05="3fc0f1664704f76016e56ec1c5d9e7342b846f636496c93416bcdb5e82e21194"
+ PIN_MIGRATION_013="02e5098a23231fe57fb6fbf700ff826f3132b773aaa874dbbafc2e9452b30fdb"
+-PIN_MIGRATION_014="465321b81bf09800f95f77fb7f2eff8e3c72af57570d29225448a036c8021cd3"
++PIN_MIGRATION_014="685dc8ded094a810bb2a678b8662073b052eeb812cc51370ab3b0c5d39ab8506"
+ 
+ TEST_NAME_RE='^[A-Z][0-9][0-9]_[A-Za-z0-9_]+\.sql$'
+ RT_ARMED=0
+@@ -99,6 +100,7 @@ $TESTS_ROOT/stage10/lib/redact.py|redact.py|$PIN_REDACT
+ $HERE/support/state.sql|state.sql|$PIN_STATE
+ $HERE/pinned_tests/C02_cost_history_bypass.sql|tests/C02_cost_history_bypass.sql|$PIN_C02
+ $HERE/tests/C04_cost_history_mismatch.sql|tests/C04_cost_history_mismatch.sql|$PIN_C04
++$HERE/pinned_tests/C05_future_revision.sql|tests/C05_future_revision.sql|$PIN_C05
+ $MIGRATION_013|migration_013.sql|$PIN_MIGRATION_013
+ $MIGRATION_014|migration_014.sql|$PIN_MIGRATION_014
+ EOF
+@@ -163,16 +165,18 @@ expand_tests() {
+     [ -L "$f" ] && die "$name is a symlink; refusing"
+     [ -f "$f" ] || die "$name is missing or not a regular file"
+     case "$f" in
+-      "$HERE/pinned_tests/"*) [ "$name" = "C02_cost_history_bypass.sql" ] || die "$name has no pin; refusing";;
++      "$HERE/pinned_tests/"*) case "$name" in C02_cost_history_bypass.sql|C05_future_revision.sql) ;; *) die "$name has no pin; refusing";; esac;;
+     esac
+   done
+ }
+ 
+-# static_check CHECKER_DIR FILE...  C02 is the only file it leaves out (C04 is pinned AND checked).
++# static_check CHECKER_DIR FILE...  The pinned_tests files C02 and C05 are left out (C04 is pinned AND checked).
+ static_check() {
+   local c="$1" f; shift
+   local -a list=()
+-  for f in "$@"; do [ "$(basename "$f")" = "C02_cost_history_bypass.sql" ] || list+=("$f"); done
++  for f in "$@"; do
++    case "$(basename "$f")" in C02_cost_history_bypass.sql|C05_future_revision.sql) ;; *) list+=("$f");; esac
++  done
+   echo "== Static safety check (Stage 9 checker, read-only)"
+   "$PY" -I -B "$c/test_check_sql_safety.py" >/dev/null 2>&1 || die "checker self-tests failed"
+   "$PY" -I -B "$c/check_sql_safety.py" "${list[@]}" || die "static safety check rejected at least one file"
+diff --git a/supabase/tests/stage3a/selftest/runner_selftests.sh b/supabase/tests/stage3a/selftest/runner_selftests.sh
+index f6de548..4d4b7fd 100755
+--- a/supabase/tests/stage3a/selftest/runner_selftests.sh
++++ b/supabase/tests/stage3a/selftest/runner_selftests.sh
+@@ -105,7 +105,8 @@ expect A08_bad_pattern 2 'may contain only' absent -- run '../x'
+ sessions A09_nothing_connected_so_far ''
+ 
+ for f in "$M/013_stage3a_inventory_hardening.sql" "$M/014_stage3a_import_batches_cost_rpcs.sql" \
+-         "$H/pinned_tests/C02_cost_history_bypass.sql" "$H/tests/C04_cost_history_mismatch.sql" "$H/support/state.sql"; do
++         "$H/pinned_tests/C02_cost_history_bypass.sql" "$H/tests/C04_cost_history_mismatch.sql" \
++         "$H/pinned_tests/C05_future_revision.sql" "$H/support/state.sql"; do
+   sandbox; printf -- '-- changed\n' >> "$f"
+   expect "B01_changed_$(basename "$f" .sql)" 2 'does not match its pinned SHA-256' absent -- run
+ done
+@@ -117,9 +118,9 @@ sessions B04_nothing_connected ''
+ 
+ T="preamble fixtures migration_013_body migration_014_body"
+ sandbox
+-expect C01_absent 0 '16 passed, 0 skipped, of 16' absent -- run
++expect C01_absent 0 '17 passed, 0 skipped, of 17' absent -- run
+ want="state"
+-for t in T00_installed_objects A01_access_and_rls C01_cost_history C02_cost_history_bypass C03_update_unit_cost C04_cost_history_mismatch \
++for t in T00_installed_objects A01_access_and_rls C01_cost_history C02_cost_history_bypass C03_update_unit_cost C04_cost_history_mismatch C05_future_revision \
+          D01_account_deletion M01_movement_backfill S01_movement_guard S02_adjust_stock_v2 S03_import_v2 S04_append_only S05_reorder_received; do
+   case "$t" in M*) want="$want"$'\n'"preamble fixtures before_013 migration_013_body migration_014_body $t epilogue$CLEAN";;
+     *) want="$want"$'\n'"$T $t epilogue$CLEAN";; esac
+@@ -137,7 +138,7 @@ else
+   FAILED=$((FAILED + 1)); echo "FAIL  C03_bodies_without_commit_and_final_rollback"
+ fi
+ 
+-sandbox; expect D01_installed 0 '14 passed, 1 skipped, of 15' installed -- run
++sandbox; expect D01_installed 0 '15 passed, 1 skipped, of 16' installed -- run
+ sandbox; expect D02_installed_loads_nothing 0 '2 passed' installed -- run 'S01*'
+ sessions D03_installed_sessions "state"$'\n'"preamble fixtures T00_installed_objects epilogue$CLEAN"$'\n'"preamble fixtures S01_movement_guard epilogue$CLEAN$CLEAN"
+ sandbox; expect D04_partial 2 'only partly installed' partial -- run
+diff --git a/supabase/tests/stage3a/support/state.sql b/supabase/tests/stage3a/support/state.sql
+index bb58da9..fe8cd54 100644
+--- a/supabase/tests/stage3a/support/state.sql
++++ b/supabase/tests/stage3a/support/state.sql
+@@ -32,9 +32,10 @@ BEGIN
+     + (SELECT pg_catalog.count(*) FROM pg_catalog.pg_proc AS p
+         WHERE p.pronamespace = 'public'::regnamespace
+           AND p.proname IN ('track_product_cost_revision', 'guard_inventory_movement_insert', 'log_product_cost_change',
++                            'check_cost_change_revision_reached',
+                             'adjust_inventory_stock_v2', 'import_inventory_batch_v2', 'update_product_unit_cost'))
+   INTO v_found;
+ 
+-  RAISE NOTICE 'S3A_STATE=%', CASE v_found WHEN 0 THEN 'absent' WHEN 14 THEN 'installed' ELSE 'partial' END;
++  RAISE NOTICE 'S3A_STATE=%', CASE v_found WHEN 0 THEN 'absent' WHEN 15 THEN 'installed' ELSE 'partial' END;
+ END
+ $s3a$;
+diff --git a/supabase/tests/stage3a/tests/C04_cost_history_mismatch.sql b/supabase/tests/stage3a/tests/C04_cost_history_mismatch.sql
+index a5c6919..591ce51 100644
+--- a/supabase/tests/stage3a/tests/C04_cost_history_mismatch.sql
++++ b/supabase/tests/stage3a/tests/C04_cost_history_mismatch.sql
+@@ -103,10 +103,9 @@ BEGIN
+   END;
+ 
+   -- Wrong cost_revision, too high. Nothing stands in the way of the correct row, so
+-  -- the change succeeds with exactly one correct row for revision 1.
+-  -- KNOWN GAP: 014 does not refuse the wrong row itself. It stays, and because it
+-  -- occupies revision 2, the next cost change is refused and changes nothing.
+-  -- If 014 is changed to refuse such a row, this part must be updated.
++  -- the change writes its own row for revision 1. The wrong row occupies revision 2,
++  -- so a further change in the same transaction is refused. The wrong row itself is
++  -- refused at COMMIT, together with everything else: see C05.
+   BEGIN
+       INSERT INTO public.product_cost_changes (
+         business_id, product_id, cost_revision, old_unit_cost, new_unit_cost,
+@@ -117,8 +116,7 @@ BEGIN
+   ASSERT (SELECT c.old_unit_cost = 40 AND c.new_unit_cost = 41 AND c.change_source = 'trusted_function' AND c.created_by IS NOT DISTINCT FROM NULL
+           FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301' AND c.cost_revision = 1), 'trusted_function history row 1';
+     ASSERT (SELECT p.unit_cost = 41 AND p.cost_revision = 1 FROM public.products AS p WHERE p.id = '9a1e5000-0000-4000-8000-000000000301'), 'the product is at revision 1';
+-    ASSERT (SELECT count(*) = 2 FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301'), 'the wrong row is still there';
+-    RAISE NOTICE 'KNOWN GAP: a prewritten row for a future revision is not refused by itself';
++    ASSERT (SELECT count(*) = 2 FROM public.product_cost_changes AS c WHERE c.product_id = '9a1e5000-0000-4000-8000-000000000301'), 'the wrong row is there until COMMIT';
+     BEGIN
+       UPDATE public.products SET unit_cost = 50 WHERE id = '9a1e5000-0000-4000-8000-000000000301';
+       ASSERT false, 'next change after a wrong revision: was not refused';
+diff --git a/supabase/tests/stage3a/tests/T00_installed_objects.sql b/supabase/tests/stage3a/tests/T00_installed_objects.sql
+index ab9aea7..e2f60d0 100644
+--- a/supabase/tests/stage3a/tests/T00_installed_objects.sql
++++ b/supabase/tests/stage3a/tests/T00_installed_objects.sql
+@@ -29,7 +29,8 @@ DECLARE
+     'inventory_import_batches.trg_prevent_import_batch_mutation',
+     'inventory_import_batches.trg_prevent_import_batch_truncate',
+     'product_cost_changes.trg_prevent_cost_change_mutation',
+-    'product_cost_changes.trg_prevent_cost_change_truncate'
++    'product_cost_changes.trg_prevent_cost_change_truncate',
++    'product_cost_changes.product_cost_changes_revision_reached'
+   ];
+   v_name text;
+   v_role text;
+@@ -50,6 +51,14 @@ BEGIN
+             WHERE t.tgrelid = to_regclass('public.' || split_part(v_name, '.', 1))
+               AND t.tgname = split_part(v_name, '.', 2) AND t.tgenabled = 'O'), v_name || ' is missing or disabled';
+   END LOOP;
++  ASSERT (SELECT t.tgdeferrable AND t.tginitdeferred FROM pg_trigger AS t
++          WHERE t.tgrelid = 'public.product_cost_changes'::regclass AND t.tgname = 'product_cost_changes_revision_reached'),
++    'the revision check must run at COMMIT';
++  ASSERT (SELECT p.prosecdef AND pg_get_userbyid(p.proowner) = 'postgres' AND p.proconfig @> ARRAY['search_path=""']
++          FROM pg_proc AS p WHERE p.oid = to_regprocedure('public.check_cost_change_revision_reached()')), 'revision check: owner or settings';
++  FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
++    ASSERT NOT has_function_privilege(v_role, 'public.check_cost_change_revision_reached()', 'EXECUTE'), 'revision check: ' || v_role || ' may not run it';
++  END LOOP;
+   ASSERT (SELECT a.attidentity = 'a' AND a.attnotnull FROM pg_attribute AS a
+           WHERE a.attrelid = 'public.inventory_movements'::regclass AND a.attname = 'movement_seq'),
+     'movement_seq must be GENERATED ALWAYS AS IDENTITY';

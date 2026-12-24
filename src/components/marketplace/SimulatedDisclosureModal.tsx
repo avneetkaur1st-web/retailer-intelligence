@@ -1,4 +1,3 @@
-import { ShieldCheck } from 'lucide-react'
 import { DEMO_RETAILER_DISCLOSED_IDENTITIES } from '../../data/marketplaceData.ts'
 import type { InvestorInterestRequest } from '../../types/marketplace.ts'
 import { Badge } from '../ui/Badge.tsx'
@@ -28,11 +27,10 @@ export function SimulatedDisclosureModal({
       isOpen={Boolean(request)}
       onClose={onClose}
       eyebrow={request.id}
-      title="Owner Consent Granted • Simulated Disclosure"
-      subtitle={`${request.investorFirm} ↔ PROFILE #${request.targetPitchId}`}
-      icon={<ShieldCheck className="w-5 h-5" />}
+      title="Owner consent granted, simulated disclosure"
+      subtitle={`${request.investorFirm} and profile #${request.targetPitchId}`}
       size="md"
-      borderTone="highlighted"
+      borderTone="default"
       closeLabel="Close simulated disclosure summary"
       footer={
         <Button variant="primary" size="md" onClick={onClose}>
@@ -41,19 +39,19 @@ export function SimulatedDisclosureModal({
       }
     >
       <div className="flex flex-wrap items-center gap-gutter-xs">
-        <Badge variant="success">Owner Consent • Demo Disclosure</Badge>
-        <Badge variant="neutral">No Legally Binding NDA</Badge>
+        <Badge variant="success">Owner consent, demo disclosure</Badge>
+        <Badge variant="neutral">No legally binding NDA</Badge>
       </div>
 
-      <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+      <div className="border-t border-outline-variant pt-gutter-md flex flex-col gap-gutter-sm">
         <span className="font-label text-label-sm text-on-surface-variant">
-          SIMULATED DISCLOSED BUSINESS PROFILE (DEMO DATA)
+          Simulated disclosed business profile (demo data)
         </span>
         {disclosedIdentity ? (
           <dl className="flex flex-col gap-gutter-xs">
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">
-                Business Name
+                Business name
               </dt>
               <dd className="font-title text-title-md text-on-surface">
                 {disclosedIdentity.legalStoreName}
@@ -61,7 +59,7 @@ export function SimulatedDisclosureModal({
             </div>
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">
-                Owner &amp; City
+                Owner and city
               </dt>
               <dd className="font-body text-body-md text-on-surface">
                 {disclosedIdentity.ownerAndCity}
@@ -69,9 +67,9 @@ export function SimulatedDisclosureModal({
             </div>
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">
-                Sample Tax Reference
+                Sample tax reference
               </dt>
-              <dd className="font-mono text-mono-md text-accent">
+              <dd className="font-mono text-mono-md text-on-surface break-all">
                 {disclosedIdentity.sampleTaxReference}
               </dd>
             </div>
@@ -79,9 +77,9 @@ export function SimulatedDisclosureModal({
         ) : null}
       </div>
 
-      <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+      <div className="border-t border-outline-variant pt-gutter-md flex flex-col gap-gutter-xs">
         <span className="font-label text-label-sm text-on-surface-variant">
-          PROPOSED DEAL TERMS ({request.consentRecordedDateLabel ?? 'Demo'})
+          Proposed deal terms ({request.consentRecordedDateLabel ?? 'Demo'})
         </span>
         <p className="font-title text-title-md text-on-surface tabular-nums">
           {request.proposedTermsSummary}
@@ -93,8 +91,8 @@ export function SimulatedDisclosureModal({
 
       <p className="font-label text-label-sm text-on-surface-variant">
         {viewerRole === 'investor'
-          ? 'Demo Simulation Notice: In this frontend demo, this disclosure reflects simulated owner consent in local browser state. No legally binding NDA has been signed and no real messages are sent.'
-          : 'Demo Simulation Notice: Granting consent updates local browser state only. Real e-signed NDAs, messaging, and document rooms will connect via authenticated Supabase backend services later.'}
+          ? 'Demo simulation notice: In this frontend demo, this disclosure reflects simulated owner consent in local browser state. No legally binding NDA has been signed and no real messages are sent.'
+          : 'Demo simulation notice: Granting consent updates local browser state only. Real e-signed NDAs, messaging, and document rooms will connect via authenticated Supabase backend services later.'}
       </p>
     </Modal>
   )

@@ -17,9 +17,9 @@ export function Sidebar({
   isSigningOut = false,
 }: SidebarProps) {
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 min-h-screen bg-surface-container-low border-r border-outline-variant p-gutter-md justify-between gap-gutter-lg">
+    <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 min-h-screen bg-surface text-on-surface border-r border-outline-variant p-gutter-md justify-between gap-gutter-lg">
       <div className="flex flex-col gap-gutter-lg flex-1">
-        <div className="px-gutter-sm py-gutter-xs">
+        <div className="pl-gutter-sm pr-gutter-md pt-gutter-sm">
           <BrandLogo size="sm" to="/" />
         </div>
         <div className="flex-1 flex flex-col justify-between gap-gutter-lg">

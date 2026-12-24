@@ -1,85 +1,120 @@
+import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { SALES_SERIES_BY_RANGE } from '../../data/dashboardData.ts'
+import { SalesArc } from '../landing/SalesDial.tsx'
 import { BrandLogo } from '../layout/BrandLogo.tsx'
-import { getButtonClasses } from '../ui/buttonStyles.ts'
+
+export interface AuthSidePanel {
+  readonly title: string
+  readonly text: string
+  /** Shows the large tick. Only for something that has really succeeded. */
+  readonly isDone?: boolean
+}
 
 export interface AuthCardLayoutProps {
   title: string
   description?: string
   eyebrow?: string
-  badge?: ReactNode
+  /** Shown above the title, e.g. the Log in / Sign up switch. */
+  topSlot?: ReactNode
+  /** When set, the form sits on the left beside a pink message panel. */
+  sidePanel?: AuthSidePanel
   footer?: ReactNode
   children: ReactNode
+}
+
+const ARC_POINTS = SALES_SERIES_BY_RANGE['7D'].data.flatMap((point) =>
+  typeof point.actual === 'number'
+    ? [{ label: point.label, value: point.actual }]
+    : [],
+)
+
+function ShopPanel() {
+  return (
+    <aside className="bg-apricot text-chocolate lg:w-[47.5%] lg:min-h-screen px-gutter-md sm:px-gutter-xl lg:px-14 py-gutter-md lg:py-section flex flex-col">
+      <BrandLogo size="md" to="/" className="self-start" />
+      <div className="hidden lg:flex flex-1 flex-col items-center justify-center gap-section">
+        <div className="w-full max-w-[540px]">
+          <SalesArc points={ARC_POINTS} />
+        </div>
+        <p className="text-center font-headline font-extrabold tracking-[-0.01em] leading-[1.1] text-[clamp(2.25rem,3.6vw,3.4rem)]">
+          Your whole shop,
+          <br />
+          in one place.
+        </p>
+      </div>
+    </aside>
+  )
+}
+
+function MessagePanel({ title, text, isDone = false }: AuthSidePanel) {
+  return (
+    <aside className="hidden lg:flex w-1/2 min-h-screen bg-pink text-chocolate px-14 py-section flex-col items-center justify-center text-center">
+      {isDone ? (
+        <span className="mb-section flex size-48 items-center justify-center rounded-full bg-chocolate text-pink">
+          <Check className="size-28" strokeWidth={3} aria-hidden="true" />
+        </span>
+      ) : null}
+      <p className="max-w-[13ch] font-headline font-extrabold tracking-[-0.01em] leading-[1.12] text-[clamp(2.25rem,3.4vw,3.25rem)]">
+        {title}
+      </p>
+      <p className="mt-gutter-md max-w-[42ch] font-body text-[18px] leading-[1.5]">
+        {text}
+      </p>
+    </aside>
+  )
 }
 
 export function AuthCardLayout({
   title,
   description,
   eyebrow,
-  badge,
+  topSlot,
+  sidePanel,
   footer,
   children,
 }: AuthCardLayoutProps) {
   return (
-    <div className="min-h-screen bg-surface text-on-surface font-body antialiased flex flex-col">
-      <header className="sticky top-0 z-30 h-16 bg-surface/85 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-gutter-md sm:px-gutter-lg h-full flex items-center justify-between gap-gutter-sm">
-          <BrandLogo size="md" to="/" />
+    <div className="min-h-screen bg-surface text-on-surface font-body antialiased flex flex-col lg:flex-row">
+      {sidePanel ? null : <ShopPanel />}
 
-          <Link
-            to="/"
-            className={getButtonClasses({
-              variant: 'secondary',
-              size: 'sm',
-            })}
-          >
-            Back to Home
-          </Link>
-        </div>
-      </header>
+      <main className="flex-1 min-w-0 flex flex-col px-gutter-md sm:px-gutter-xl lg:px-14 py-gutter-md lg:py-section">
+        {sidePanel ? (
+          <div className="mx-auto w-full max-w-[560px]">
+            <BrandLogo size="md" to="/" />
+          </div>
+        ) : null}
 
-      <main className="flex-1 flex items-center justify-center px-gutter-md py-section">
         <section
           aria-labelledby="auth-card-title"
-          className="w-full max-w-md rounded-lg bg-surface-container border border-outline-variant p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-lg"
+          className="m-auto w-full max-w-[560px] py-gutter-lg flex flex-col gap-gutter-lg"
         >
-          <header className="flex flex-col gap-gutter-xs">
-            {eyebrow || badge ? (
-              <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
-                {eyebrow ? (
-                  <span className="font-mono text-mono-md text-accent">
-                    {eyebrow}
-                  </span>
-                ) : (
-                  <span />
-                )}
-                {badge}
-              </div>
-            ) : null}
+          {topSlot}
 
+          <header className="flex flex-col gap-gutter-sm">
+            {eyebrow ? (
+              <p className="font-label text-label-md text-accent">{eyebrow}</p>
+            ) : null}
             <h1
               id="auth-card-title"
-              className="font-headline text-headline-md text-on-surface"
+              className="font-headline font-extrabold tracking-[-0.01em] leading-[1.12] text-[clamp(1.75rem,8vw,2.75rem)] lg:text-[clamp(2.25rem,3vw,2.9rem)]"
             >
               {title}
             </h1>
-
             {description ? (
-              <p className="font-body text-body-md text-on-surface-variant">
+              <p className="font-body text-body-lg text-on-surface-variant">
                 {description}
               </p>
             ) : null}
           </header>
 
-          <div className="flex flex-col gap-gutter-md">{children}</div>
+          <div className="flex flex-col gap-gutter-lg">{children}</div>
 
-          {footer ? (
-            <footer className="pt-gutter-md border-t border-outline-variant">
-              {footer}
-            </footer>
-          ) : null}
+          {footer ? <footer>{footer}</footer> : null}
         </section>
       </main>
+
+      {sidePanel ? <MessagePanel {...sidePanel} /> : null}
     </div>
   )
 }

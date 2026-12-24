@@ -65,7 +65,7 @@ export function Modal({
           onClose()
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-gutter-md bg-surface/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-gutter-md bg-overlay"
     >
       <div
         ref={panelRef}
@@ -79,29 +79,27 @@ export function Modal({
           <div className="flex items-start gap-gutter-sm min-w-0">
             {icon ? (
               <span
-                className="w-10 h-10 shrink-0 rounded-md bg-accent-container text-on-accent-container flex items-center justify-center"
+                className="w-5 h-5 shrink-0 text-accent flex items-center justify-center mt-1"
                 aria-hidden="true"
               >
                 {icon}
               </span>
             ) : null}
             <div className="min-w-0">
-              {eyebrow ? (
-                <span className="font-mono text-mono-md text-accent block">
-                  {eyebrow}
-                </span>
-              ) : null}
               <h2
                 id={titleId}
-                className={`font-title text-title-lg text-on-surface ${
-                  eyebrow ? 'mt-gutter-xs' : ''
-                }`.trim()}
+                className="font-title text-title-lg text-on-surface"
               >
                 {title}
               </h2>
               {subtitle ? (
-                <p className="font-label text-label-sm text-accent mt-gutter-xs">
+                <p className="font-label text-label-sm text-on-surface-variant mt-gutter-xs">
                   {subtitle}
+                </p>
+              ) : null}
+              {eyebrow ? (
+                <p className="font-label text-label-sm text-on-surface-variant mt-gutter-xs">
+                  {eyebrow}
                 </p>
               ) : null}
             </div>

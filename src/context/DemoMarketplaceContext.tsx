@@ -57,7 +57,7 @@ function formatSubmissionTimestamp(): string {
     minute: '2-digit',
     hour12: true,
   })
-  return `${getShortDateLabel()} • ${time} (Demo)`
+  return `${getShortDateLabel()}, ${time} (Demo)`
 }
 
 interface DemoMarketplaceSessionScopeProps {
@@ -141,7 +141,7 @@ function DemoMarketplaceSessionScope({
         investorFirm: CURRENT_DEMO_INVESTOR.firmName,
         investorCity: CURRENT_DEMO_INVESTOR.city,
         proposedAmountInr,
-        proposedTermsSummary: `${formatInr(proposedAmountInr)} • ${pitch.raiseStructureLabel}`,
+        proposedTermsSummary: `${formatInr(proposedAmountInr)}, ${pitch.raiseStructureLabel}`,
         thesis: thesis.trim(),
         submittedAtLabel: formatSubmissionTimestamp(),
         status: 'pending',

@@ -40,3 +40,15 @@ export function getStockBarPercent(
   const referenceMax = reorderThreshold * thresholds.healthyBarMaxMultiplier
   return Math.min(100, Math.max(8, Math.round((item.currentStock / referenceMax) * 100)))
 }
+
+/** Quantity used when a reorder is queued for a product without a suggestion. */
+export function getDefaultReorderQuantity(
+  item: Pick<InventoryItem, 'currentStock' | 'reorderThreshold'>,
+  thresholds: InventoryThresholds,
+): number {
+  const threshold = getEffectiveReorderThreshold(item, thresholds)
+  return Math.max(
+    1,
+    Number(Math.max(threshold * 2 - item.currentStock, threshold, 1).toFixed(3)),
+  )
+}

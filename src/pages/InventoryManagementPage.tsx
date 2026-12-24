@@ -1,35 +1,20 @@
-import {
-  AlertTriangle,
-  Archive,
-  ArchiveX,
-  ArrowUpDown,
-  Banknote,
-  ClipboardList,
-  Database,
-  Download,
-  Loader2,
-  Package,
-  PackagePlus,
-  PackageSearch,
-  RefreshCw,
-  RotateCcw,
-  Sparkles,
-  Upload,
-} from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { InventoryImportModal } from '../components/inventory/InventoryImportModal.tsx'
-import { InventoryIntelligenceSection } from '../components/inventory/InventoryIntelligenceSection.tsx'
+import { EnableManufacturing } from '../components/inventory/EnableManufacturing.tsx'
+import { InventoryImport } from '../components/inventory/InventoryImportModal.tsx'
+import { ProductDetails } from '../components/inventory/ProductDetails.tsx'
 import { ProductDetailsModal } from '../components/inventory/ProductDetailsModal.tsx'
 import { ProductFormModal } from '../components/inventory/ProductFormModal.tsx'
 import { ReorderQueueModal } from '../components/inventory/ReorderQueueModal.tsx'
 import { StockReceiptModal } from '../components/inventory/StockReceiptModal.tsx'
-import { upgradeBusinessToManufacturing } from '../services/stockReceiptService.ts'
 import { StockAdjustmentModal } from '../components/inventory/StockAdjustmentModal.tsx'
-import { DataTable, type DataTableColumn } from '../components/shared/DataTable.tsx'
-import { KpiCard } from '../components/shared/KpiCard.tsx'
-import { Badge } from '../components/ui/Badge.tsx'
+import { StockList } from '../components/inventory/StockList.tsx'
+import { StockMoneyMap } from '../components/inventory/StockMoneyMap.tsx'
+import { StockMovementsPanel } from '../components/inventory/StockMovementsPanel.tsx'
+import { StockSuggestions } from '../components/inventory/StockSuggestions.tsx'
+import { PANEL_LINK_CLASSES } from '../components/shared/Panel.tsx'
+import { TextTabs } from '../components/shared/TextTabs.tsx'
 import { Button } from '../components/ui/Button.tsx'
-import { FilterPills, type FilterOption } from '../components/ui/FilterPills.tsx'
+import type { FilterOption } from '../components/ui/FilterPills.tsx'
 import { Modal } from '../components/ui/Modal.tsx'
 import { SearchInput } from '../components/ui/SearchInput.tsx'
 import { SelectInput } from '../components/ui/SelectInput.tsx'
@@ -42,6 +27,7 @@ import {
 import { useBusiness } from '../hooks/useBusiness.ts'
 import { useBusinessInventory } from '../hooks/useBusinessInventory.ts'
 import { useBusinessMovements } from '../hooks/useBusinessMovements.ts'
+import { useMediaQuery } from '../hooks/useMediaQuery.ts'
 import type { BatchImportItemPayload } from '../services/inventoryService.ts'
 import type {
   ExistingSkuPolicy,
@@ -57,7 +43,6 @@ import type {
 import {
   calculateProfitMarginPercent,
   formatInr,
-  formatMarginPercent,
 } from '../utils/formatCurrency.ts'
 import {
   buildRuleBasedInventoryInsights,
@@ -70,8 +55,8 @@ import {
 import { exportInventoryToCsv } from '../utils/inventorySpreadsheet.ts'
 import {
   evaluateStockStatus,
+  getDefaultReorderQuantity,
   getEffectiveReorderThreshold,
-  getStockBarPercent,
 } from '../utils/inventoryStatus.ts'
 import {
   PRODUCT_VISIBILITY_OPTIONS,
@@ -82,10 +67,23 @@ import { createRequestKeys } from '../utils/requestKey.ts'
 
 const PAGE_SIZE = 25
 
+type StockTab = 'list' | 'money' | 'todo'
+
+const TABS: readonly { readonly value: StockTab; readonly label: string }[] = [
+  { value: 'list', label: 'Full list' },
+  { value: 'money', label: 'Money map' },
+  { value: 'todo', label: 'What to do' },
+]
+
+const STATUS_TILES = [
+  { value: 'low_stock', label: 'Running low', colour: 'bg-apricot' },
+  { value: 'dead_stock', label: 'Not selling', colour: 'bg-golden' },
+  { value: 'healthy', label: 'Healthy', colour: 'bg-pink' },
+] as const
+
 export function InventoryManagementPage() {
   const { business, refreshBusiness } = useBusiness()
   const [receivingProduct, setReceivingProduct] = useState<ProductRecord | null>(null)
-  const [modelFeedback, setModelFeedback] = useState<string | null>(null)
   const {
     products,
     isLoading,
@@ -138,6 +136,11 @@ export function InventoryManagementPage() {
   const [sortBy, setSortBy] = useState<InventorySortOption>('default')
   const [currentPage, setCurrentPage] = useState(1)
 
+  const [tab, setTab] = useState<StockTab>('list')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Room for the selected product beside the list.
+  const isWide = useMediaQuery('(min-width: 1280px)')
+
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isProductFormOpen, setIsProductFormOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<ProductRecord | null>(null)
@@ -150,9 +153,6 @@ export function InventoryManagementPage() {
     useState<ProductRecord | null>(null)
   const [isSampleConfirmOpen, setIsSampleConfirmOpen] = useState(false)
   const [isSeedingSample, setIsSeedingSample] = useState(false)
-  const [reactivatingProductId, setReactivatingProductId] = useState<
-    string | null
-  >(null)
   const [queueingProductId, setQueueingProductId] = useState<string | null>(
     null,
   )
@@ -222,7 +222,7 @@ export function InventoryManagementPage() {
       new Set(visibilityScopedProducts.map((item) => item.category)),
     )
     return [
-      { value: 'all', label: 'All Categories' },
+      { value: 'all', label: 'All' },
       ...categories.map((cat) => ({ value: cat, label: cat })),
     ]
   }, [visibilityScopedProducts])
@@ -394,23 +394,12 @@ export function InventoryManagementPage() {
       return { error: 'Another reorder request is already in progress.' }
     }
 
-    const effectiveThreshold = getEffectiveReorderThreshold(item, thresholds)
-    const computedFallback = Math.max(
-      1,
-      Number(
-        Math.max(
-          effectiveThreshold * 2 - item.currentStock,
-          effectiveThreshold,
-          1,
-        ).toFixed(3),
-      ),
-    )
     const suggestedQuantity =
       suggestedQuantityOverride !== undefined &&
       Number.isFinite(suggestedQuantityOverride) &&
       suggestedQuantityOverride > 0
         ? Number(suggestedQuantityOverride.toFixed(3))
-        : computedFallback
+        : getDefaultReorderQuantity(item, thresholds)
 
     queueingRef.current = true
     setQueueingProductId(item.id)
@@ -434,7 +423,7 @@ export function InventoryManagementPage() {
 
       setFeedbackMessage({
         tone: 'success',
-        text: `Queued ${item.productName} (${item.sku}) in Supabase reorder queue (${suggestedQuantity} ${item.unitLabel} suggested).`,
+        text: `Added ${suggestedQuantity} ${item.unitLabel} of ${item.productName} to the order list.`,
       })
       return { error: null }
     } finally {
@@ -454,7 +443,7 @@ export function InventoryManagementPage() {
     setFeedbackMessage({
       tone: 'info',
       text: `Exported ${filteredAndSortedItems.length} ${
-        filteredAndSortedItems.length === 1 ? 'SKU' : 'SKUs'
+        filteredAndSortedItems.length === 1 ? 'product' : 'products'
       } to retailer-intelligence-inventory.csv.`,
     })
   }
@@ -485,7 +474,7 @@ export function InventoryManagementPage() {
       if (isMountedRef.current) {
         setFeedbackMessage({
           tone: 'success',
-          text: `Created SKU ${payload.sku} (${payload.productName}) with opening stock ${payload.initialStock} ${payload.unitLabel}.`,
+          text: `Added ${payload.productName} (${payload.sku}) with opening stock ${payload.initialStock} ${payload.unitLabel}.`,
         })
       }
     }
@@ -501,7 +490,7 @@ export function InventoryManagementPage() {
     if (!res.error && isMountedRef.current) {
       setFeedbackMessage({
         tone: 'success',
-        text: `Updated product details for ${payload.productName}.`,
+        text: `Saved the details of ${payload.productName}.`,
       })
     }
     return res
@@ -511,26 +500,19 @@ export function InventoryManagementPage() {
     item: ProductRecord,
     nextActive: boolean,
   ) => {
-    setReactivatingProductId(item.id)
-    try {
-      const res = await toggleProductActive(item.id, nextActive)
-      if (!isMountedRef.current) return res
-      if (res.error) {
-        setFeedbackMessage({ tone: 'error', text: res.error })
-        return res
-      }
-      setFeedbackMessage({
-        tone: 'success',
-        text: nextActive
-          ? `Reactivated SKU ${item.sku} (${item.productName}).`
-          : `Archived SKU ${item.sku} (${item.productName}). Movement audit history remains preserved.`,
-      })
+    const res = await toggleProductActive(item.id, nextActive)
+    if (!isMountedRef.current) return res
+    if (res.error) {
+      setFeedbackMessage({ tone: 'error', text: res.error })
       return res
-    } finally {
-      if (isMountedRef.current) {
-        setReactivatingProductId(null)
-      }
     }
+    setFeedbackMessage({
+      tone: 'success',
+      text: nextActive
+        ? `${item.productName} is active again.`
+        : `${item.productName} is archived. Its stock history is kept.`,
+    })
+    return res
   }
 
   const handleAdjustStockSubmit = async (params: {
@@ -571,11 +553,11 @@ export function InventoryManagementPage() {
       setCurrentPage(1)
       setFeedbackMessage({
         tone: 'success',
-        text: `Supabase import complete: ${res.result.addedCount} added, ${res.result.updatedCount} overwritten, ${
+        text: `Import finished: ${res.result.addedCount} added, ${res.result.updatedCount} updated, ${
           res.result.skippedCount + clientSummary.skippedCount
-        } existing skipped${
+        } already here and skipped${
           clientSummary.invalidCount > 0
-            ? `, ${clientSummary.invalidCount} invalid/duplicate rows excluded.`
+            ? `, ${clientSummary.invalidCount} rows with problems left out.`
             : '.'
         }`,
       })
@@ -600,7 +582,7 @@ export function InventoryManagementPage() {
       setIsSampleConfirmOpen(false)
       setFeedbackMessage({
         tone: 'success',
-        text: `Loaded ${res.result?.addedCount ?? 0} illustrative sample SKUs (tagged Sample Data; ${res.result?.skippedCount ?? 0} existing skipped).`,
+        text: `Loaded ${res.result?.addedCount ?? 0} sample products, marked as Sample (${res.result?.skippedCount ?? 0} already here and skipped).`,
       })
     } finally {
       isSeedingRef.current = false
@@ -625,344 +607,124 @@ export function InventoryManagementPage() {
     return res
   }
 
-  const columns: readonly DataTableColumn<ProductRecord>[] = [
-    {
-      key: 'productName',
-      header: 'Product Name',
-      sortDirection:
-        sortBy === 'name-asc'
-          ? 'ascending'
-          : sortBy === 'name-desc'
-            ? 'descending'
-            : 'none',
-      onSort: () =>
-        setSortBy((prev) => (prev === 'name-asc' ? 'name-desc' : 'name-asc')),
-      renderCell: (row) => (
-        <div className="flex flex-col items-start gap-gutter-xs min-w-[160px]">
-          <button
-            type="button"
-            onClick={() => setInspectedItem(row)}
-            aria-label={`View details for ${row.productName}`}
-            className="text-left font-body text-body-md text-on-surface hover:text-accent transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm cursor-pointer"
-          >
-            {row.productName}
-          </button>
-          {row.isSampleData || !row.isActive ? (
-            <div className="flex flex-wrap gap-gutter-xs">
-              {row.isSampleData ? (
-                <Badge variant="neutral">Sample</Badge>
-              ) : null}
-              {!row.isActive ? (
-                <Badge variant="neutral">Archived</Badge>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ),
-    },
-    {
-      key: 'sku',
-      header: 'SKU',
-      cellClassName: 'whitespace-nowrap',
-      renderCell: (row) => (
-        <span className="font-mono text-mono-md text-on-surface-variant">
-          {row.sku}<span className="block text-xs font-body">{(row.productClassification ?? 'trading_product').replaceAll('_', ' ')}</span>
-        </span>
-      ),
-    },
-    {
-      key: 'category',
-      header: 'Category',
-      cellClassName: 'whitespace-nowrap',
-      renderCell: (row) => (
-        <span className="font-body text-body-md text-on-surface-variant">
-          {row.category}
-        </span>
-      ),
-    },
-    {
-      key: 'currentStock',
-      header: 'Current Stock',
-      sortDirection:
-        sortBy === 'stock-asc'
-          ? 'ascending'
-          : sortBy === 'stock-desc'
-            ? 'descending'
-            : 'none',
-      onSort: () =>
-        setSortBy((prev) => (prev === 'stock-asc' ? 'stock-desc' : 'stock-asc')),
-      cellClassName: 'whitespace-nowrap',
-      renderCell: (row) => {
-        const status = evaluateStockStatus(row, thresholds)
-        const fillPercent = getStockBarPercent(row, thresholds)
-        const barColor = !row.isActive
-          ? 'bg-outline-variant'
-          : status === 'dead_stock'
-            ? 'bg-error'
-            : status === 'low_stock'
-              ? 'bg-warning'
-              : 'bg-success'
+  const lowStockProducts = useMemo(
+    () =>
+      activeProducts
+        .filter((item) => evaluateStockStatus(item, thresholds) === 'low_stock')
+        .sort((a, b) => {
+          const deficit = (item: ProductRecord) =>
+            getEffectiveReorderThreshold(item, thresholds) - item.currentStock
+          return deficit(b) - deficit(a) || a.productName.localeCompare(b.productName)
+        }),
+    [activeProducts, thresholds],
+  )
 
-        return (
-          <div className="flex items-center gap-gutter-sm">
-            <div
-              aria-hidden="true"
-              className="w-14 h-2 rounded-full bg-surface-container-low overflow-hidden shrink-0"
-            >
-              <div
-                className={`h-full rounded-full ${barColor}`}
-                style={{ width: `${fillPercent}%` }}
-              />
-            </div>
-            <span className="font-body text-body-md text-on-surface tabular-nums">
-              {row.currentStock} {row.unitLabel}
-            </span>
-          </div>
-        )
-      },
-    },
-    {
-      key: 'unitCost',
-      header: 'Unit Cost',
-      align: 'right',
-      cellClassName: 'whitespace-nowrap',
-      renderCell: (row) => (
-        <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-          {formatInr(row.unitCost)}
-        </span>
-      ),
-    },
-    {
-      key: 'sellingPrice',
-      header: 'Selling Price',
-      align: 'right',
-      cellClassName: 'whitespace-nowrap',
-      renderCell: (row) => (
-        <span className="font-body text-body-md text-on-surface tabular-nums">
-          {row.posEligible === false ? 'N/A' : formatInr(row.sellingPrice)}
-        </span>
-      ),
-    },
-    {
-      key: 'profitMargin',
-      header: 'Profit Margin',
-      align: 'right',
-      sortDirection: sortBy === 'margin-desc' ? 'descending' : 'none',
-      onSort: () =>
-        setSortBy((prev) => (prev === 'margin-desc' ? 'default' : 'margin-desc')),
-      cellClassName: 'whitespace-nowrap',
-      renderCell: (row) => {
-        if (row.posEligible === false) return <span className="text-on-surface-variant">N/A</span>
-        const margin = calculateProfitMarginPercent(row.unitCost, row.sellingPrice)
-        return (
-          <span
-            className={`font-body text-body-md tabular-nums ${
-              margin < 0 ? 'text-error' : 'text-on-surface'
-            }`}
-          >
-            {formatMarginPercent(margin)}
-          </span>
-        )
-      },
-    },
-    {
-      key: 'stockStatus',
-      header: 'Stock Status',
-      cellClassName: 'whitespace-nowrap',
-      renderCell: (row) => {
-        if (!row.isActive) {
-          return <Badge variant="neutral">Archived</Badge>
-        }
-        const status = evaluateStockStatus(row, thresholds)
-        if (status === 'dead_stock') {
-          return <Badge variant="error">Dead Stock • {row.unsoldDays}d</Badge>
-        }
-        if (status === 'low_stock') {
-          return <Badge variant="warning">Low Stock</Badge>
-        }
-        return <Badge variant="success">Healthy</Badge>
-      },
-    },
-    {
-      key: 'actions',
-      header: 'Actions',
-      align: 'right',
-      cellClassName: 'whitespace-nowrap',
-      renderCell: (row) => {
-        const activeOrders = activeReordersByProductId.get(row.id) ?? []
-        const queuedEntry = activeOrders.find((r) => r.status === 'queued')
-        const orderedCount = activeOrders.filter(
-          (r) => r.status === 'ordered',
-        ).length
+  const panelProduct =
+    filteredAndSortedItems.find((item) => item.id === selectedId) ??
+    paginatedItems[0] ??
+    null
+  // The dialog shows the product as it is now, also after a change to it.
+  const dialogProduct = inspectedItem
+    ? (products.find((item) => item.id === inspectedItem.id) ?? inspectedItem)
+    : null
 
-        if (!row.isActive) {
-          return (
-            <div className="inline-flex items-center justify-end gap-gutter-xs">
-              {activeOrders.length > 0 ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleOpenReorderQueue(row)}
-                >
-                  Orders ({activeOrders.length})
-                </Button>
-              ) : null}
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-                isLoading={reactivatingProductId === row.id}
-                loadingText="Restoring..."
-                onClick={() => {
-                  void handleToggleActive(row, true)
-                }}
-              >
-                Reactivate
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setInspectedItem(row)}
-              >
-                Details
-              </Button>
-            </div>
-          )
-        }
+  const showList = (filters: { category?: string; status?: StockStatusFilter }) => {
+    handleClearFilters()
+    setSelectedCategory(filters.category ?? 'all')
+    setSelectedStatus(filters.status ?? 'all')
+    setTab('list')
+  }
 
-        const status = evaluateStockStatus(row, thresholds)
-
-        return (
-          <div className="inline-flex items-center justify-end gap-gutter-xs">
-            <Button variant="secondary" size="sm" disabled={!row.isActive} onClick={() => setReceivingProduct(row)}>Receive stock</Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<ArrowUpDown className="w-3.5 h-3.5" />}
-              onClick={() => handleOpenAdjustStockModal(row)}
-              aria-label={`Adjust stock for ${row.productName}`}
-            >
-              Stock
-            </Button>
-
-            {orderedCount > 0 ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => handleOpenReorderQueue(row)}
-                aria-label={`Manage ${orderedCount} ordered shipments for ${row.productName}`}
-              >
-                Ordered ({orderedCount})
-              </Button>
-            ) : null}
-
-            {queuedEntry ? (
-              <Button
-                variant="success-container"
-                size="sm"
-                onClick={() => handleOpenReorderQueue(row)}
-                aria-label={`Manage queued reorder for ${row.productName}`}
-              >
-                Queued
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                isLoading={queueingProductId === row.id}
-                loadingText="Queueing..."
-                onClick={() => {
-                  void handleQueueReorder(row)
-                }}
-                aria-label={`Queue reorder for ${row.productName}`}
-              >
-                Reorder
-              </Button>
-            )}
-
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setInspectedItem(row)}
-              aria-label={`Inspect details for ${row.productName}`}
-            >
-              {status === 'dead_stock' ? 'Recovery Tip' : 'Details'}
-            </Button>
-          </div>
-        )
-      },
+  const detailsProps = {
+    thresholds,
+    movements,
+    isMovementsLoading,
+    movementsError,
+    onQueueReorder: (item: ProductRecord) => handleQueueReorder(item),
+    onOpenReorderQueue: handleOpenReorderQueue,
+    onEditProduct: handleOpenEditModal,
+    onAdjustStock: handleOpenAdjustStockModal,
+    onReceiveStock: (item: ProductRecord) => {
+      setInspectedItem(null)
+      setReceivingProduct(item)
     },
-  ]
+    onToggleActive: handleToggleActive,
+    onClose: () => setInspectedItem(null),
+  }
+
+  const isReady = !isLoading && !error && products.length > 0
+
+  if (isImportOpen) {
+    return (
+      <InventoryImport
+        existingItems={products}
+        businessModel={business?.businessModel}
+        onClose={() => setIsImportOpen(false)}
+        onConfirmImport={handleConfirmImport}
+      />
+    )
+  }
 
   return (
-    <div className="flex flex-col gap-gutter-lg min-w-0">
-      <StatusBanner
-        tone={hasSampleProducts ? 'warning' : 'info'}
-        icon={<Database className="w-4 h-4 text-accent" />}
-        description={
-          hasSampleProducts
-            ? `${business?.storeName ?? 'Your store'} inventory and reorder queue are connected to Supabase PostgreSQL (some SKUs are marked as illustrative Sample Data; stock updates and order receipts run through atomic RPCs).`
-            : `${business?.storeName ?? 'Your store'} inventory ledger and reorder queue are synced with Supabase PostgreSQL. Stock updates and order receipts run exclusively through atomic database RPCs.`
-        }
-        badge={
-          <Badge variant={hasSampleProducts ? 'warning' : 'success'}>
-            {hasSampleProducts ? 'Supabase + Sample SKUs' : 'Supabase Live'}
-          </Badge>
-        }
-      />
-
-      {/* Page Header */}
-      <section className="flex flex-wrap items-start sm:items-center justify-between gap-gutter-md">
-        <div className="min-w-0 flex-1">
-          <h2 className="font-title text-title-lg text-on-surface">
-            SKU Stock & Margin Ledger
-          </h2>
-          <p className="font-body text-body-md text-on-surface-variant mt-gutter-xs">
-            Manage store products, costs, margins, low-stock thresholds (&le;{' '}
-            {thresholds.defaultReorderThreshold} default), and{' '}
-            {thresholds.deadStockMinDaysUnsold}+ day aging.
-          </p>
+    <div className="flex flex-col gap-gutter-md sm:gap-gutter-lg min-w-0">
+      <div className="flex flex-wrap items-end justify-between gap-gutter-md">
+        <div className="min-w-0">
+          {isReady ? (
+            <p className="pb-gutter-sm font-body text-body-md text-on-surface-variant tabular-nums">
+              <span className="font-label text-label-lg text-on-surface">
+                {overviewStats.totalSkus.toLocaleString('en-IN')}{' '}
+                {overviewStats.totalSkus === 1 ? 'product' : 'products'}
+              </span>
+              , {formatInr(overviewStats.totalCostValue)} at cost
+            </p>
+          ) : null}
+          <TextTabs ariaLabel="Stock views" options={TABS} value={tab} onChange={setTab} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-gutter-sm w-full sm:w-auto min-w-0">
+        <div className="w-full lg:w-auto flex flex-wrap items-center gap-gutter-sm">
+          <SearchInput
+            value={searchQuery}
+            onChange={(val) => {
+              setSearchQuery(val)
+              setCurrentPage(1)
+              setTab('list')
+            }}
+            label="Search products by name, SKU or category"
+            placeholder="Name or SKU"
+            className="basis-full max-w-none sm:basis-56"
+          />
           <Button
             variant="secondary"
-            size="md"
-            leftIcon={<ClipboardList className="w-4 h-4" />}
+            className="px-gutter-md!"
             disabled={isLoading || !business}
             onClick={() => handleOpenReorderQueue(null)}
           >
-            Reorder Queue ({totalActiveReorderCount})
+            Order list ({totalActiveReorderCount})
           </Button>
           <Button
             variant="secondary"
-            size="md"
-            leftIcon={<Download className="w-4 h-4" />}
-            disabled={filteredAndSortedItems.length === 0 || isLoading}
-            onClick={handleExportReport}
-          >
-            Export Report
-          </Button>
-          <Button
-            variant="secondary"
-            size="md"
-            leftIcon={<Upload className="w-4 h-4" />}
+            className="px-gutter-md!"
             disabled={isLoading || !business}
             onClick={() => setIsImportOpen(true)}
           >
-            Upload Inventory
+            Import
           </Button>
           <Button
-            variant="primary"
-            size="md"
-            leftIcon={<PackagePlus className="w-4 h-4" />}
+            className="px-gutter-md!"
             disabled={isLoading || !business}
             onClick={handleOpenCreateModal}
           >
-            Add Product
+            Add product
           </Button>
         </div>
-      </section>
+      </div>
+
+      {hasSampleProducts ? (
+        <StatusBanner
+          tone="warning"
+          description="Some of these products are sample data. They are marked Sample in the list."
+        />
+      ) : null}
 
       {feedbackMessage ? (
         <StatusBanner
@@ -981,61 +743,14 @@ export function InventoryManagementPage() {
         />
       ) : null}
 
-      {/* Inventory Overview KPI Strip (Active SKUs) */}
-      <section
-        aria-label="Inventory Overview"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch"
-      >
-        <KpiCard
-          label="Active SKUs"
-          value={overviewStats.totalSkus.toLocaleString('en-IN')}
-          delta={`${overviewStats.categoryCount} categories`}
-          deltaTone="default"
-          icon={<Package className="w-5 h-5" />}
-          iconTone="accent"
-        />
-        <KpiCard
-          label="Total Inventory Value"
-          value={formatInr(overviewStats.totalCostValue)}
-          delta="Active stock at cost"
-          deltaTone="default"
-          icon={<Banknote className="w-5 h-5" />}
-          iconTone="electric-blue"
-        />
-        <KpiCard
-          label="Low Stock Items"
-          value={overviewStats.lowStockCount.toLocaleString('en-IN')}
-          valueTone="warning"
-          delta={`≤ ${thresholds.defaultReorderThreshold} default threshold`}
-          deltaTone="warning"
-          icon={<AlertTriangle className="w-5 h-5" />}
-          iconTone="warning"
-        />
-        <KpiCard
-          label="Dead Stock Items"
-          value={overviewStats.deadStockCount.toLocaleString('en-IN')}
-          valueTone="error"
-          delta={`${formatInr(overviewStats.deadStockValue)} • ${thresholds.deadStockMinDaysUnsold}d+`}
-          deltaTone="error"
-          icon={<ArchiveX className="w-5 h-5" />}
-          iconTone="error"
-        />
-      </section>
-
       {isLoading ? (
-        <section
+        <p
           role="status"
           aria-live="polite"
-          className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl flex items-center justify-center gap-gutter-sm text-on-surface-variant"
+          className="rounded-xl bg-surface-container p-gutter-xl text-center font-body text-body-md text-on-surface-variant"
         >
-          <Loader2
-            className="w-5 h-5 animate-spin text-accent shrink-0"
-            aria-hidden="true"
-          />
-          <span className="font-label text-label-lg">
-            Loading inventory ledger from Supabase...
-          </span>
-        </section>
+          Loading your stock…
+        </p>
       ) : error ? (
         <StatusBanner
           tone="error"
@@ -1044,97 +759,128 @@ export function InventoryManagementPage() {
             <Button
               variant="secondary"
               size="sm"
-              leftIcon={<RefreshCw className="w-4 h-4" />}
               onClick={() => {
                 void reloadProducts()
               }}
             >
-              Retry Load
+              Try Again
             </Button>
           }
         />
       ) : products.length === 0 ? (
-        <section className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
-          <div className="w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-accent">
-            <PackageSearch className="w-6 h-6" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col gap-gutter-xs max-w-lg">
-            <h3 className="font-title text-title-lg text-on-surface">
-              Your store inventory ledger is empty
-            </h3>
+        <section className="rounded-xl bg-surface-container p-gutter-lg sm:p-gutter-xl flex flex-col items-start gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs max-w-xl">
+            <h2 className="font-headline text-headline-lg-mobile text-on-surface">
+              No products yet
+            </h2>
             <p className="font-body text-body-md text-on-surface-variant">
-              Add your first product manually, import an Excel/CSV sheet from
-              Tally or Marg ERP, or load illustrative sample store data to
-              explore the workflow.
+              Add your first product, bring in an Excel or CSV sheet from Tally or
+              Marg, or load sample products to look around.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
-            <Button
-              variant="primary"
-              size="md"
-              leftIcon={<PackagePlus className="w-4 h-4" />}
-              onClick={handleOpenCreateModal}
-            >
-              Add First Product
+          <div className="flex flex-wrap gap-gutter-sm">
+            <Button onClick={handleOpenCreateModal}>Add first product</Button>
+            <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
+              Import a sheet
             </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              leftIcon={<Upload className="w-4 h-4" />}
-              onClick={() => setIsImportOpen(true)}
-            >
-              Upload Excel / CSV
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              leftIcon={<Sparkles className="w-4 h-4" />}
-              onClick={() => setIsSampleConfirmOpen(true)}
-            >
-              Load Sample Store Data
+            <Button variant="secondary" onClick={() => setIsSampleConfirmOpen(true)}>
+              Load sample products
             </Button>
           </div>
         </section>
+      ) : tab === 'money' ? (
+        <StockMoneyMap
+          categories={categoryBreakdown}
+          lowStockProducts={lowStockProducts}
+          topDeadStock={topDeadStock}
+          deadStockCount={overviewStats.deadStockCount}
+          thresholds={thresholds}
+          onOpenCategory={(category) => showList({ category })}
+          onOpenLowStock={() => showList({ status: 'low_stock' })}
+          onInspectProduct={setInspectedItem}
+        />
+      ) : tab === 'todo' ? (
+        <StockSuggestions
+          hasManufacturing={business?.businessModel === 'manufacturing'}
+          overview={overviewStats}
+          categories={categoryBreakdown}
+          recommendations={smartRecommendations}
+          topDeadStock={topDeadStock}
+          insights={ruleInsights}
+          thresholds={thresholds}
+          queueingProductId={queueingProductId}
+          onQueueReorder={handleQueueReorder}
+          onInspectProduct={setInspectedItem}
+          onOpenReorderQueue={handleOpenReorderQueue}
+        />
       ) : (
-        <>
-          <InventoryIntelligenceSection
-            overview={overviewStats}
-            categories={categoryBreakdown}
-            recommendations={smartRecommendations}
-            topDeadStock={topDeadStock}
-            insights={ruleInsights}
-            movementSummary={movementSummary}
-            movements={movements}
-            products={products}
-            thresholds={thresholds}
-            isMovementsLoading={isMovementsLoading}
-            movementsError={movementsError}
-            onRetryMovements={reloadMovements}
-            queueingProductId={queueingProductId}
-            onQueueReorder={handleQueueReorder}
-            onInspectProduct={(item) => setInspectedItem(item)}
-            onOpenReorderQueue={handleOpenReorderQueue}
-          />
+        <div
+          className={`grid items-start gap-gutter-md ${isWide && panelProduct ? 'grid-cols-[minmax(0,1fr)_minmax(320px,360px)]' : 'grid-cols-1'}`}
+        >
+          <div className="min-w-0 flex flex-col gap-gutter-md">
+            <div
+              role="group"
+              aria-label="Filter by stock status"
+              className="grid grid-cols-3 gap-gutter-sm"
+            >
+              {STATUS_TILES.map(({ value, label, colour }) => {
+                const isActive = selectedStatus === value
+                const count =
+                  statusFilterOptions.find((option) => option.value === value)?.count ?? 0
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setSelectedStatus(isActive ? 'all' : value)
+                      setCurrentPage(1)
+                    }}
+                    className={`min-w-0 rounded-xl ${colour} px-gutter-sm py-gutter-sm sm:p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-x-gutter-sm text-left text-chocolate cursor-pointer hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chocolate focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                      isActive ? 'outline-2 -outline-offset-2 outline-chocolate' : ''
+                    }`}
+                  >
+                    <span className="font-label text-label-sm sm:text-label-lg">{label}</span>
+                    <span className="font-headline text-headline-lg-mobile tabular-nums">
+                      {count.toLocaleString('en-IN')}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
 
-          {/* Search, Filters & Sorting */}
-          <section
-            aria-label="Search and filters"
-            className="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-              <SearchInput
-                value={searchQuery}
-                onChange={(val) => {
-                  setSearchQuery(val)
-                  setCurrentPage(1)
-                }}
-                label="Search products by name or SKU"
-                placeholder="Search SKU, product, or category..."
-              />
-
-              <div className="flex flex-wrap items-center gap-gutter-sm">
+            <section
+              aria-label="Products"
+              className="min-w-0 rounded-xl bg-surface-container py-gutter-md flex flex-col gap-gutter-md"
+            >
+              <div className="px-gutter-md sm:px-gutter-lg grid grid-cols-2 md:grid-cols-3 gap-gutter-sm">
                 <SelectInput
+                  layout="stacked"
+                  label="Category"
+                  options={categoryOptions}
+                  value={effectiveCategory}
+                  onChange={(val) => {
+                    setSelectedCategory(val)
+                    setCurrentPage(1)
+                  }}
+                />
+                <SelectInput
+                  layout="stacked"
+                  label="Show"
+                  options={visibilityOptionsWithCounts.map(({ value, label, count }) => ({
+                    value,
+                    label: `${label} (${count ?? 0})`,
+                  }))}
+                  value={visibilityFilter}
+                  onChange={(val) => {
+                    setVisibilityFilter(val)
+                    setCurrentPage(1)
+                  }}
+                />
+                <SelectInput
+                  layout="stacked"
                   label="Sort by"
+                  containerClassName="col-span-2 md:col-span-1"
                   options={INVENTORY_SORT_OPTIONS}
                   value={sortBy}
                   onChange={(val) => {
@@ -1142,166 +888,116 @@ export function InventoryManagementPage() {
                     setCurrentPage(1)
                   }}
                 />
-                {hasActiveFilters ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleClearFilters}
-                  >
-                    Clear Filters
-                  </Button>
-                ) : null}
               </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-sm border-t border-outline-variant">
-              <div className="flex flex-wrap items-center gap-gutter-sm">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Category:
-                </span>
-                <FilterPills
-                  ariaLabel="Filter by product category"
-                  options={categoryOptions}
-                  value={effectiveCategory}
-                  onChange={(val) => {
-                    setSelectedCategory(val)
-                    setCurrentPage(1)
-                  }}
-                  inactiveSurface="low"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-gutter-sm">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Status:
-                </span>
-                <FilterPills
-                  ariaLabel="Filter by stock status"
-                  options={statusFilterOptions}
-                  value={selectedStatus}
-                  onChange={(val) => {
-                    setSelectedStatus(val)
-                    setCurrentPage(1)
-                  }}
-                  inactiveSurface="low"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-sm border-t border-outline-variant">
-              <div className="flex flex-wrap items-center gap-gutter-sm">
-                <span className="font-label text-label-sm text-on-surface-variant flex items-center gap-gutter-xs">
-                  <Archive className="w-3.5 h-3.5" aria-hidden="true" />
-                  Visibility:
-                </span>
-                <FilterPills
-                  ariaLabel="Filter by product active or archived visibility"
-                  options={visibilityOptionsWithCounts}
-                  value={visibilityFilter}
-                  onChange={(val) => {
-                    setVisibilityFilter(val)
-                    setCurrentPage(1)
-                  }}
-                  inactiveSurface="low"
-                />
-              </div>
-
-              <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                Showing {filteredAndSortedItems.length} of{' '}
-                {visibilityScopedProducts.length} SKUs (click any product name
-                for full details)
-              </p>
-            </div>
-          </section>
-
-          {/* Responsive Inventory Table (scrolls inside table container only) */}
-          <DataTable
-            columns={columns}
-            rows={paginatedItems}
-            getRowKey={(row) => row.id}
-            caption="Store SKU inventory ledger"
-            emptyState={
-              <div className="flex flex-col items-center justify-center text-center gap-gutter-sm py-gutter-md">
-                <PackageSearch
-                  className="w-8 h-8 text-on-surface-variant"
-                  aria-hidden="true"
-                />
-                <p className="font-title text-title-md text-on-surface">
-                  No matching SKUs found
+              <div className="px-gutter-md sm:px-gutter-lg flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-xs">
+                <p
+                  role="status"
+                  className="font-body text-body-sm text-on-surface-variant tabular-nums"
+                >
+                  {filteredAndSortedItems.length} of {visibilityScopedProducts.length}{' '}
+                  {visibilityScopedProducts.length === 1 ? 'product' : 'products'}
                 </p>
-                <p className="font-body text-body-md text-on-surface-variant max-w-md">
-                  Try adjusting your search query, category pill, stock status,
-                  or active/archived visibility filter.
-                </p>
-                {hasActiveFilters ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleClearFilters}
+                <div className="flex flex-wrap gap-gutter-md">
+                  {hasActiveFilters ? (
+                    <button
+                      type="button"
+                      onClick={handleClearFilters}
+                      className={`${PANEL_LINK_CLASSES} cursor-pointer`}
+                    >
+                      Clear filters
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={filteredAndSortedItems.length === 0}
+                    onClick={handleExportReport}
+                    className={`${PANEL_LINK_CLASSES} cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
-                    Clear All Filters
-                  </Button>
-                ) : null}
+                    Export CSV
+                  </button>
+                </div>
               </div>
-            }
-          />
 
-          {filteredAndSortedItems.length > PAGE_SIZE ? (
-            <nav
-              aria-label="Inventory table pagination"
-              className="flex flex-wrap items-center justify-between gap-gutter-sm rounded-md bg-surface-container border border-outline-variant px-gutter-md py-gutter-sm"
+              {paginatedItems.length === 0 ? (
+                <p className="px-gutter-md sm:px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">
+                  No product matches. Try another search or clear the filters.
+                </p>
+              ) : (
+                <StockList
+                  items={paginatedItems}
+                  thresholds={thresholds}
+                  activeReorders={activeReordersByProductId}
+                  selectedId={isWide ? (panelProduct?.id ?? null) : null}
+                  onSelect={(item) => {
+                    setSelectedId(item.id)
+                    if (!isWide) setInspectedItem(item)
+                  }}
+                  sortBy={sortBy}
+                  onSort={setSortBy}
+                />
+              )}
+
+              {filteredAndSortedItems.length > PAGE_SIZE ? (
+                <nav
+                  aria-label="Product pages"
+                  className="px-gutter-md sm:px-gutter-lg flex flex-wrap items-center justify-between gap-gutter-sm"
+                >
+                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    {(safePage - 1) * PAGE_SIZE + 1} to{' '}
+                    {Math.min(safePage * PAGE_SIZE, filteredAndSortedItems.length)} of{' '}
+                    {filteredAndSortedItems.length}, page {safePage} of {totalPages}
+                  </span>
+                  <div className="flex items-center gap-gutter-xs">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={safePage <= 1}
+                      onClick={() => setCurrentPage(safePage - 1)}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setCurrentPage(safePage + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </nav>
+              ) : null}
+            </section>
+
+            <StockMovementsPanel
+              movements={movements}
+              summary={movementSummary}
+              products={products}
+              isLoading={isMovementsLoading}
+              error={movementsError}
+              onReload={reloadMovements}
+            />
+          </div>
+
+          {isWide && panelProduct ? (
+            <aside
+              aria-label="Selected product"
+              className="min-w-0 sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-xl"
             >
-              <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                Page {safePage} of {totalPages} • Showing{' '}
-                {(safePage - 1) * PAGE_SIZE + 1}–
-                {Math.min(
-                  safePage * PAGE_SIZE,
-                  filteredAndSortedItems.length,
-                )}{' '}
-                of {filteredAndSortedItems.length} SKUs
-              </span>
-              <div className="flex items-center gap-gutter-xs">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={safePage <= 1}
-                  onClick={() => setCurrentPage(safePage - 1)}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setCurrentPage(safePage + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </nav>
+              <ProductDetails
+                key={panelProduct.id}
+                item={panelProduct}
+                activeReorders={activeReordersByProductId.get(panelProduct.id) ?? []}
+                {...detailsProps}
+              />
+            </aside>
           ) : null}
-        </>
+        </div>
       )}
 
-      {business?.businessModel === 'trading' && <div className="flex flex-wrap gap-2 items-center">
-        <Button variant="secondary" size="sm" onClick={async () => {
-          if (!window.confirm('Upgrade to manufacturing? Manufacturing history will prevent a future downgrade.')) return
-          try {
-            const result = await upgradeBusinessToManufacturing(business.id)
-            setModelFeedback(result.error ?? 'Manufacturing enabled.')
-            if (!result.error) await refreshBusiness()
-          } catch { setModelFeedback('Business upgrade could not be confirmed.') }
-        }}>Enable manufacturing</Button>
-        {modelFeedback && <span role="status">{modelFeedback}</span>}
-      </div>}
-            {/* 3-Step Upload / Map / Validate / Confirm Modal -> import_inventory_batch_v2 RPC */}
-      <InventoryImportModal
-        isOpen={isImportOpen}
-        existingItems={products}
-        businessModel={business?.businessModel}
-        onClose={() => setIsImportOpen(false)}
-        onConfirmImport={handleConfirmImport}
-      />
+      {business?.businessModel === 'trading' ? (
+        <EnableManufacturing businessId={business.id} onEnabled={refreshBusiness} />
+      ) : null}
 
       {/* Add / Edit Product Metadata Modal */}
       <ProductFormModal
@@ -1328,20 +1024,13 @@ export function InventoryManagementPage() {
 
       {/* Accessible Product Details Modal */}
       <ProductDetailsModal
-        key={inspectedItem?.id ?? 'details-closed'}
-        item={inspectedItem}
-        thresholds={thresholds}
+        item={dialogProduct}
         activeReorders={
-          inspectedItem
-            ? (activeReordersByProductId.get(inspectedItem.id) ?? [])
+          dialogProduct
+            ? (activeReordersByProductId.get(dialogProduct.id) ?? [])
             : []
         }
-        onQueueReorder={handleQueueReorder}
-        onOpenReorderQueue={(item) => handleOpenReorderQueue(item)}
-        onEditProduct={handleOpenEditModal}
-        onAdjustStock={handleOpenAdjustStockModal}
-        onToggleActive={handleToggleActive}
-        onClose={() => setInspectedItem(null)}
+        {...detailsProps}
       />
 
       {/* Persistent Reorder Queue Management & Receive Modal */}
@@ -1369,41 +1058,34 @@ export function InventoryManagementPage() {
         onClose={() => {
           if (!isSeedingSample) setIsSampleConfirmOpen(false)
         }}
-        eyebrow="ILLUSTRATIVE DEMO SEED"
-        title="Load Sample Store Data?"
-        subtitle="Explicit user-triggered demo dataset for testing"
+        title="Load sample products?"
         size="md"
-        borderTone="highlighted"
         closeLabel="Close sample data confirmation"
         footer={
           <>
             <Button
               variant="secondary"
-              size="md"
               disabled={isSeedingSample}
               onClick={() => setIsSampleConfirmOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              variant="primary"
-              size="md"
               isLoading={isSeedingSample}
-              loadingText="Loading sample SKUs..."
-              leftIcon={<Sparkles className="w-4 h-4" />}
+              loadingText="Loading…"
               onClick={() => {
                 void handleLoadSampleData()
               }}
             >
-              Confirm Load (10 SKUs)
+              Load 10 products
             </Button>
           </>
         }
       >
-        <StatusBanner
-          tone="info"
-          description="This will insert 10 fictional sample retail SKUs into your Supabase inventory ledger marked clearly as Sample Data (is_sample_data = true), skipping any SKUs you have already created."
-        />
+        <p className="font-body text-body-md text-on-surface">
+          This adds 10 made-up products to your stock, each marked Sample. Products
+          you already have are not changed.
+        </p>
       </Modal>
     </div>
   )

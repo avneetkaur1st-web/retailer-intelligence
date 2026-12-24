@@ -1,15 +1,9 @@
-import {
-  AlertTriangle,
-  Eye,
-  Loader2,
-  ReceiptText,
-  RefreshCw,
-  RotateCcw,
-  SearchX,
-} from 'lucide-react'
-import { useId, useMemo, useState, type FormEvent } from 'react'
+import { AlertTriangle, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
+import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { SaleBill } from '../components/sales/SaleBill.tsx'
 import { SaleDetailModal } from '../components/sales/SaleDetailModal.tsx'
+import { SalesSummaryPanel } from '../components/sales/SalesSummaryPanel.tsx'
 import {
   INITIAL_SALES_FILTER_STATE,
   PAYMENT_METHOD_LABELS,
@@ -20,8 +14,6 @@ import {
   type SalesHistoryFilterFormState,
   type SalesSearchKind,
 } from '../components/sales/salesHistoryHelpers.ts'
-import { DataTable, type DataTableColumn } from '../components/shared/DataTable.tsx'
-import { Badge } from '../components/ui/Badge.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { SearchInput } from '../components/ui/SearchInput.tsx'
 import { SegmentedToggle, type SegmentedOption } from '../components/ui/SegmentedToggle.tsx'
@@ -29,6 +21,7 @@ import { SelectInput, type SelectOption } from '../components/ui/SelectInput.tsx
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { getButtonClasses } from '../components/ui/buttonStyles.ts'
 import { useBusiness } from '../hooks/useBusiness.ts'
+import { useMediaQuery } from '../hooks/useMediaQuery.ts'
 import {
   FILTER_MESSAGES,
   asSalesHistoryClient,
@@ -39,12 +32,15 @@ import type { BusinessRecord } from '../types/business.ts'
 import type { PaymentMethod, PaymentStatus, SaleRecord } from '../types/sales.ts'
 import { formatPaiseInr } from '../utils/money.ts'
 
-const PAYMENT_METHOD_FILTER_OPTIONS: readonly SelectOption<'all' | PaymentMethod>[] = [
-  { value: 'all', label: 'All methods' },
+const PAYMENT_METHOD_FILTERS: readonly {
+  readonly value: 'all' | PaymentMethod
+  readonly label: string
+}[] = [
+  { value: 'all', label: 'All' },
   { value: 'cash', label: 'Cash' },
   { value: 'upi', label: 'UPI' },
   { value: 'card', label: 'Card' },
-  { value: 'credit', label: 'Credit (Khata)' },
+  { value: 'credit', label: 'Khata' },
 ]
 
 const PAYMENT_STATUS_FILTER_OPTIONS: readonly SelectOption<'all' | PaymentStatus>[] = [
@@ -55,11 +51,16 @@ const PAYMENT_STATUS_FILTER_OPTIONS: readonly SelectOption<'all' | PaymentStatus
 
 const SEARCH_KIND_OPTIONS: readonly SegmentedOption<SalesSearchKind>[] = [
   { value: 'customer', label: 'Customer' },
-  { value: 'invoice', label: 'Invoice #' },
+  { value: 'invoice', label: 'Bill number' },
 ]
 
 const DATE_INPUT_CLASSES =
   'w-full h-10 rounded bg-surface-container-low border border-outline-variant px-gutter-md text-body-md text-on-surface focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed'
+
+function paymentText(sale: SaleRecord): string {
+  const method = PAYMENT_METHOD_LABELS[sale.paymentMethod]
+  return `${method}, ${sale.paymentStatus}`
+}
 
 interface SalesHistoryContentProps {
   readonly business: BusinessRecord | null
@@ -156,211 +157,88 @@ function SalesHistoryContent({
     applyFilters(filterForm)
   }
 
-  const columns: readonly DataTableColumn<SaleRecord>[] = useMemo(
-    () => [
-      {
-        key: 'invoice',
-        header: 'Invoice',
-        renderCell: (sale) => (
-          <div className="flex flex-col">
-            <span className="font-mono text-mono-md text-on-surface font-medium whitespace-nowrap">
-              {sale.invoiceNumber}
-            </span>
-            <span className="font-label text-label-sm text-on-surface-variant">
-              {sale.lineCount} {sale.lineCount === 1 ? 'item' : 'items'}
-            </span>
-          </div>
-        ),
-      },
-      {
-        key: 'date',
-        header: 'Date & Time',
-        renderCell: (sale) => (
-          <span className="font-body text-body-sm text-on-surface whitespace-nowrap">
-            {formatSaleTimestamp(sale.createdAt)}
-          </span>
-        ),
-      },
-      {
-        key: 'customer',
-        header: 'Customer',
-        renderCell: (sale) => (
-          <div className="flex flex-col min-w-0 max-w-52">
-            <span className="font-body text-body-md text-on-surface truncate">
-              {sale.customerName ?? 'Walk-in customer'}
-            </span>
-            {sale.customerPhone ? (
-              <span className="font-mono text-label-sm text-on-surface-variant truncate">
-                {sale.customerPhone}
-              </span>
-            ) : null}
-          </div>
-        ),
-      },
-      {
-        key: 'paymentMethod',
-        header: 'Method',
-        renderCell: (sale) => (
-          <span className="font-label text-label-md text-on-surface whitespace-nowrap">
-            {PAYMENT_METHOD_LABELS[sale.paymentMethod]}
-          </span>
-        ),
-      },
-      {
-        key: 'paymentStatus',
-        header: 'Status',
-        renderCell: (sale) => (
-          <Badge
-            variant={sale.paymentStatus === 'unpaid' ? 'warning' : 'success'}
-          >
-            {sale.paymentStatus === 'unpaid' ? 'Unpaid (Khata)' : 'Paid'}
-          </Badge>
-        ),
-      },
-      {
-        key: 'total',
-        header: 'Total',
-        align: 'right',
-        renderCell: (sale) => {
-          const due = computeSaleBalanceDuePaise(sale)
-          return (
-            <div className="flex flex-col items-end">
-              <span className="font-mono tabular-nums text-body-md text-on-surface font-medium whitespace-nowrap">
-                {formatPaiseInr(sale.totalPaise, { fixedDecimals: true })}
-              </span>
-              {due > 0n ? (
-                <span className="font-label text-label-sm text-warning whitespace-nowrap">
-                  Due: {formatPaiseInr(due, { fixedDecimals: true })}
-                </span>
-              ) : null}
-            </div>
-          )
-        },
-      },
-      {
-        key: 'actions',
-        header: 'Details',
-        align: 'right',
-        renderCell: (sale) => (
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<Eye className="w-3.5 h-3.5" />}
-            onClick={() => {
-              void history.openDetail(sale.id)
-            }}
-          >
-            View
-          </Button>
-        ),
-      },
-    ],
-    [history],
-  )
-
   const filtersActive = hasActiveSalesHistoryFilters(filterForm)
   const isInitialLoading = history.status === 'loading'
   const isUnavailable = history.status === 'unavailable'
 
+  // Wide screens show the open bill beside the list; smaller ones use a dialog.
+  const hasSidePanel = useMediaQuery('(min-width: 1280px)')
+  const openSaleId =
+    history.detail.status === 'closed' ? null : history.detail.saleId
+  const openBill = (saleId: string) => {
+    void history.openDetail(saleId)
+  }
+
   return (
-    <div className="flex flex-col gap-gutter-lg">
-      <div className="flex flex-wrap items-start justify-between gap-gutter-md">
-        <div className="flex flex-col gap-gutter-xs">
-          <p className="font-label text-label-sm uppercase tracking-wider text-accent">
-            SALES LEDGER
-          </p>
-          <h2 className="font-headline text-headline-sm text-on-surface">
-            {business ? `${business.storeName} — Sales History` : 'Sales History'}
-          </h2>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Browse recorded invoices, filter by date or Khata status, and inspect immutable sale snapshots.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-gutter-sm">
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${isInitialLoading ? 'animate-spin' : ''}`}
-              />
-            }
-            disabled={isInitialLoading || isUnavailable}
-            onClick={() => {
-              void history.refresh()
-            }}
+    <div className="flex flex-col gap-gutter-md sm:gap-gutter-lg">
+      <section aria-label="Sales filters" className="flex flex-col gap-gutter-md">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex flex-1 basis-full lg:basis-0 flex-wrap items-center gap-gutter-sm"
           >
-            Refresh
-          </Button>
-          <Link
-            to="/pos"
-            className={getButtonClasses({ variant: 'primary', size: 'sm' })}
-          >
-            New POS Sale
-          </Link>
-        </div>
-      </div>
-
-      <section
-        aria-label="Sales filters"
-        className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md"
-      >
-        <form
-          onSubmit={handleSearchSubmit}
-          className="flex flex-col lg:flex-row lg:items-center gap-gutter-sm"
-        >
-          <SegmentedToggle
-            options={SEARCH_KIND_OPTIONS}
-            value={filterForm.searchKind}
-            onChange={handleSearchKindChange}
-            ariaLabel="Search mode"
-          />
-
-          <SearchInput
-            value={filterForm.searchText}
-            onChange={handleSearchTextChange}
-            onClear={handleClearSearch}
-            label={
-              filterForm.searchKind === 'invoice'
-                ? 'Search by invoice number'
-                : 'Search by customer name'
-            }
-            placeholder={
-              filterForm.searchKind === 'invoice'
-                ? 'Enter invoice # (e.g. INV-000012 or 12)...'
-                : 'Search customer name...'
-            }
-            disabled={isUnavailable}
-            className="max-w-none flex-1"
-          />
+            <SegmentedToggle
+              options={SEARCH_KIND_OPTIONS}
+              value={filterForm.searchKind}
+              onChange={handleSearchKindChange}
+              ariaLabel="Search mode"
+            />
+            <SearchInput
+              value={filterForm.searchText}
+              onChange={handleSearchTextChange}
+              onClear={handleClearSearch}
+              label={
+                filterForm.searchKind === 'invoice'
+                  ? 'Search by invoice number'
+                  : 'Search by customer name'
+              }
+              placeholder={
+                filterForm.searchKind === 'invoice'
+                  ? 'INV-000012 or 12'
+                  : 'Customer name'
+              }
+              disabled={isUnavailable}
+              className="basis-48 max-w-none sm:max-w-md"
+            />
+            <Button
+              type="submit"
+              variant="dark"
+              size="md"
+              className="px-gutter-md!"
+              disabled={isUnavailable}
+            >
+              Search
+            </Button>
+          </form>
 
           <div className="flex flex-wrap items-center gap-gutter-sm">
             <Button
-              type="submit"
-              variant="primary"
+              variant="secondary"
               size="md"
-              disabled={isUnavailable}
+              className="px-gutter-md!"
+              leftIcon={
+                <RefreshCw
+                  className={`w-4 h-4 ${isInitialLoading ? 'animate-spin' : ''}`}
+                />
+              }
+              disabled={isInitialLoading || isUnavailable}
+              onClick={() => {
+                void history.refresh()
+              }}
             >
-              Apply Search
+              Refresh
             </Button>
-            {filtersActive ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                leftIcon={<RotateCcw className="w-4 h-4" />}
-                disabled={isUnavailable}
-                onClick={handleResetFilters}
-              >
-                Reset Filters
-              </Button>
-            ) : null}
+            <Link
+              to="/pos"
+              className={getButtonClasses({ variant: 'primary', size: 'md' })}
+            >
+              New bill
+            </Link>
           </div>
-        </form>
+        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm">
-          <div className="flex flex-col gap-gutter-xs">
+        <div className="grid grid-cols-1 min-[440px]:grid-cols-2 md:flex md:flex-wrap md:items-end gap-gutter-sm md:gap-gutter-md">
+          <div className="min-w-0 flex flex-col gap-gutter-xs md:w-44">
             <label
               htmlFor={fromDateId}
               className="font-label text-label-sm text-on-surface-variant"
@@ -377,7 +255,7 @@ function SalesHistoryContent({
             />
           </div>
 
-          <div className="flex flex-col gap-gutter-xs">
+          <div className="min-w-0 flex flex-col gap-gutter-xs md:w-44">
             <label
               htmlFor={toDateId}
               className="font-label text-label-sm text-on-surface-variant"
@@ -395,22 +273,27 @@ function SalesHistoryContent({
           </div>
 
           <SelectInput
-            label="Payment Method"
-            layout="stacked"
-            options={PAYMENT_METHOD_FILTER_OPTIONS}
-            value={filterForm.paymentMethod}
-            disabled={isUnavailable}
-            onChange={handlePaymentMethodChange}
-          />
-
-          <SelectInput
             label="Payment Status"
             layout="stacked"
+            containerClassName="min-w-0 md:w-44"
             options={PAYMENT_STATUS_FILTER_OPTIONS}
             value={filterForm.paymentStatus}
             disabled={isUnavailable}
             onChange={handlePaymentStatusChange}
           />
+
+          {filtersActive ? (
+            <Button
+              variant="secondary"
+              size="md"
+              className="self-end px-gutter-md!"
+              leftIcon={<RotateCcw className="w-4 h-4" />}
+              disabled={isUnavailable}
+              onClick={handleResetFilters}
+            >
+              Reset Filters
+            </Button>
+          ) : null}
         </div>
       </section>
 
@@ -480,7 +363,7 @@ function SalesHistoryContent({
               variant="primary"
               size="sm"
               isLoading={history.loadingMore}
-              loadingText="Retrying..."
+              loadingText="Retrying…"
               onClick={() => {
                 void history.loadMore()
               }}
@@ -491,180 +374,293 @@ function SalesHistoryContent({
         />
       ) : null}
 
-      {isInitialLoading ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl flex items-center justify-center gap-gutter-sm text-on-surface-variant"
-        >
-          <Loader2
-            className="w-5 h-5 animate-spin text-accent shrink-0"
-            aria-hidden="true"
-          />
-          <span className="font-label text-label-lg">
-            Loading sales history...
-          </span>
-        </div>
-      ) : history.status === 'empty' ? (
-        <div className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-          {filtersActive ? (
-            <>
-              <SearchX
-                className="w-8 h-8 text-on-surface-variant"
-                aria-hidden="true"
-              />
-              <p className="font-title text-title-md text-on-surface">
-                No matching sales
-              </p>
-              <p className="font-body text-body-md text-on-surface-variant max-w-md">
-                No sales matched your current date, payment, or search filters.
-              </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleResetFilters}
-              >
-                Reset Filters
-              </Button>
-            </>
-          ) : (
-            <>
-              <ReceiptText
-                className="w-8 h-8 text-on-surface-variant"
-                aria-hidden="true"
-              />
-              <p className="font-title text-title-md text-on-surface">
-                No recorded sales yet
-              </p>
-              <p className="font-body text-body-md text-on-surface-variant max-w-md">
-                Sales recorded at the POS counter will appear here with immutable invoice snapshots.
-              </p>
-              <Link
-                to="/pos"
-                className={getButtonClasses({ variant: 'primary', size: 'sm' })}
-              >
-                Open POS Checkout
-              </Link>
-            </>
-          )}
-        </div>
-      ) : history.sales.length > 0 ? (
-        <div className="flex flex-col gap-gutter-md">
-          {/* Mobile card view */}
-          <ul className="sm:hidden flex flex-col gap-gutter-sm">
-            {history.sales.map((sale) => {
-              const due = computeSaleBalanceDuePaise(sale)
-              return (
-                <li
-                  key={sale.id}
-                  className="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm"
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_20rem] gap-gutter-md items-start">
+        <div className="min-w-0 grid grid-cols-1 2xl:grid-cols-[17rem_minmax(0,1fr)] gap-gutter-md items-start">
+          {history.sales.length > 0 ? (
+            <SalesSummaryPanel
+              sales={history.sales}
+              isComplete={history.complete}
+            />
+          ) : null}
+
+          <section
+            aria-label="Bills"
+            className={`min-w-0 rounded-xl bg-surface-container py-gutter-md sm:py-gutter-lg flex flex-col gap-gutter-md ${
+              history.sales.length > 0 ? '' : '2xl:col-span-2'
+            }`}
+          >
+            <div
+              role="group"
+              aria-label="Payment method"
+              className="flex flex-wrap gap-gutter-sm px-gutter-md sm:px-gutter-lg"
+            >
+              {PAYMENT_METHOD_FILTERS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filterForm.paymentMethod === value}
+                  disabled={isUnavailable}
+                  onClick={() => handlePaymentMethodChange(value)}
+                  className={`min-h-10 rounded px-gutter-md font-label text-label-lg cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:cursor-not-allowed ${
+                    filterForm.paymentMethod === value
+                      ? 'bg-chocolate text-cream'
+                      : 'bg-peach text-on-surface hover:bg-surface-container-high'
+                  }`}
                 >
-                  <div className="flex items-start justify-between gap-gutter-sm">
-                    <div className="min-w-0">
-                      <p className="font-mono text-mono-md text-on-surface font-medium">
-                        {sale.invoiceNumber}
-                      </p>
-                      <p className="font-body text-body-sm text-on-surface-variant">
-                        {formatSaleTimestamp(sale.createdAt)}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={
-                        sale.paymentStatus === 'unpaid' ? 'warning' : 'success'
-                      }
-                    >
-                      {sale.paymentStatus === 'unpaid'
-                        ? 'Unpaid (Khata)'
-                        : 'Paid'}
-                    </Badge>
-                  </div>
+                  {label}
+                </button>
+              ))}
+            </div>
 
-                  <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
-                    <span className="text-on-surface truncate">
-                      {sale.customerName ?? 'Walk-in customer'}
-                    </span>
-                    <span className="font-label text-label-sm text-on-surface-variant shrink-0">
-                      {PAYMENT_METHOD_LABELS[sale.paymentMethod]} •{' '}
-                      {sale.lineCount} {sale.lineCount === 1 ? 'item' : 'items'}
-                    </span>
-                  </div>
+            {isInitialLoading ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="p-gutter-xl flex items-center justify-center gap-gutter-sm text-on-surface-variant"
+              >
+                <Loader2
+                  className="w-5 h-5 animate-spin text-accent shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-label text-label-lg">
+                  Loading sales history…
+                </span>
+              </div>
+            ) : history.status === 'empty' ? (
+              <div className="px-gutter-md sm:px-gutter-lg py-gutter-md flex flex-col items-start gap-gutter-sm">
+                <p className="font-title text-title-lg text-on-surface">
+                  {filtersActive ? 'No matching sales' : 'No recorded sales yet'}
+                </p>
+                <p className="font-body text-body-md text-on-surface-variant max-w-md">
+                  {filtersActive
+                    ? 'No sales matched your current date, payment, or search filters.'
+                    : 'Sales recorded at the POS counter will appear here.'}
+                </p>
+                {filtersActive ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleResetFilters}
+                  >
+                    Reset Filters
+                  </Button>
+                ) : (
+                  <Link
+                    to="/pos"
+                    className={getButtonClasses({ variant: 'primary', size: 'sm' })}
+                  >
+                    Open POS Checkout
+                  </Link>
+                )}
+              </div>
+            ) : history.sales.length > 0 ? (
+              <>
+                {/* Phones */}
+                <ul className="sm:hidden border-y border-outline-variant divide-y divide-outline-variant">
+                  {history.sales.map((sale) => {
+                    const due = computeSaleBalanceDuePaise(sale)
+                    return (
+                      <li key={sale.id}>
+                        <button
+                          type="button"
+                          aria-label={`View bill ${sale.invoiceNumber}`}
+                          aria-describedby={`bill-${sale.id}`}
+                          onClick={() => openBill(sale.id)}
+                          className={`w-full px-gutter-md py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+                            sale.id === openSaleId ? 'bg-golden' : ''
+                          }`}
+                        >
+                          <span
+                            id={`bill-${sale.id}`}
+                            className="flex items-start justify-between gap-gutter-md"
+                          >
+                            <span className="min-w-0 font-body text-body-sm text-on-surface-variant">
+                              <span className="block font-title text-title-md text-on-surface">
+                                {sale.invoiceNumber}
+                              </span>
+                              <span className="block truncate">
+                                {sale.customerName ?? 'Walk-in customer'}
+                              </span>
+                              <span className="block">
+                                {formatSaleTimestamp(sale.createdAt)}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-right font-body text-body-sm text-on-surface-variant">
+                              <span className="block font-title text-title-md text-on-surface tabular-nums">
+                                {formatPaiseInr(sale.totalPaise, { fixedDecimals: true })}
+                              </span>
+                              <span className="block">{paymentText(sale)}</span>
+                              <span className="block">
+                                {sale.lineCount} {sale.lineCount === 1 ? 'item' : 'items'}
+                              </span>
+                              {due > 0n ? (
+                                <span className="block font-bold text-warning tabular-nums">
+                                  Due: {formatPaiseInr(due, { fixedDecimals: true })}
+                                </span>
+                              ) : null}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
 
-                  <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline-variant">
-                    <div className="flex flex-col">
-                      <span className="font-mono tabular-nums text-title-md text-on-surface font-semibold">
-                        {formatPaiseInr(sale.totalPaise, { fixedDecimals: true })}
-                      </span>
-                      {due > 0n ? (
-                        <span className="font-label text-label-sm text-warning">
-                          Due: {formatPaiseInr(due, { fixedDecimals: true })}
-                        </span>
-                      ) : null}
-                    </div>
+                {/* Tablets and computers */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full border-collapse text-left font-body text-body-md text-on-surface">
+                    <caption className="sr-only">Store sales history</caption>
+                    <thead>
+                      <tr className="font-body text-body-sm text-on-surface-variant">
+                        <th scope="col" className="py-gutter-xs pl-gutter-lg pr-gutter-sm font-normal">Bill</th>
+                        <th scope="col" className="py-gutter-xs px-gutter-sm font-normal">Time</th>
+                        <th scope="col" className="py-gutter-xs px-gutter-sm font-normal">Customer</th>
+                        <th scope="col" className="py-gutter-xs px-gutter-sm font-normal">Paid by</th>
+                        <th scope="col" className="py-gutter-xs pl-gutter-sm pr-gutter-lg font-normal text-right">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline-variant">
+                      {history.sales.map((sale) => {
+                        const due = computeSaleBalanceDuePaise(sale)
+                        const isOpen = sale.id === openSaleId
+                        const quietText = isOpen
+                          ? 'text-on-surface'
+                          : 'text-on-surface-variant'
+                        return (
+                          <tr
+                            key={sale.id}
+                            onClick={() => openBill(sale.id)}
+                            className={`cursor-pointer transition-colors duration-state-change ${
+                              isOpen ? 'bg-golden' : 'hover:bg-surface-container-high'
+                            }`}
+                          >
+                            <td className="py-3 pl-gutter-lg pr-gutter-sm">
+                              <button
+                                type="button"
+                                aria-label={`View bill ${sale.invoiceNumber}`}
+                                aria-current={isOpen ? 'true' : undefined}
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  openBill(sale.id)
+                                }}
+                                className="font-title text-title-sm whitespace-nowrap rounded underline decoration-outline underline-offset-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                              >
+                                {sale.invoiceNumber}
+                              </button>
+                              <span className={`block text-body-sm ${quietText}`}>
+                                {sale.lineCount} {sale.lineCount === 1 ? 'item' : 'items'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-gutter-sm min-w-28 tabular-nums">
+                              {/* Wrap between the date and the time, not before "pm". */}
+                              {formatSaleTimestamp(sale.createdAt).replace(/\s(?=[ap]m$)/i, '\u00a0')}
+                            </td>
+                            <td className="py-3 px-gutter-sm max-w-40">
+                              <span className="block truncate">
+                                {sale.customerName ?? 'Walk-in customer'}
+                              </span>
+                              {sale.customerPhone ? (
+                                <span className={`block truncate text-body-sm tabular-nums ${quietText}`}>
+                                  {sale.customerPhone}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="py-3 px-gutter-sm">
+                              {sale.paymentStatus === 'unpaid' ? (
+                                <span className="inline-block rounded bg-surface-container-highest px-gutter-sm py-gutter-xs font-label text-label-sm">
+                                  {paymentText(sale)}
+                                </span>
+                              ) : (
+                                <>
+                                  {PAYMENT_METHOD_LABELS[sale.paymentMethod]}
+                                  <span className={`block text-body-sm ${quietText}`}>
+                                    Paid
+                                  </span>
+                                </>
+                              )}
+                            </td>
+                            <td className="py-3 pl-gutter-sm pr-gutter-lg text-right whitespace-nowrap tabular-nums">
+                              <span className="font-title text-title-md">
+                                {formatPaiseInr(sale.totalPaise, { fixedDecimals: true })}
+                              </span>
+                              {due > 0n ? (
+                                <span className={`block text-body-sm font-bold ${isOpen ? 'text-on-surface' : 'text-warning'}`}>
+                                  Due: {formatPaiseInr(due, { fixedDecimals: true })}
+                                </span>
+                              ) : null}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-gutter-md sm:px-gutter-lg">
+                  <p className="font-body text-body-md text-on-surface-variant">
+                    {history.status === 'incomplete'
+                      ? `Loaded ${history.sales.length} ${history.sales.length === 1 ? 'sale' : 'sales'} so far (incomplete, retry next page).`
+                      : history.hasMore
+                        ? `Showing ${history.sales.length} loaded ${history.sales.length === 1 ? 'sale' : 'sales'} (more pages available).`
+                        : history.complete
+                          ? `Showing all ${history.sales.length} matching ${history.sales.length === 1 ? 'sale' : 'sales'}.`
+                          : `Showing ${history.sales.length} ${history.sales.length === 1 ? 'sale' : 'sales'}.`}
+                  </p>
+
+                  {history.hasMore ? (
                     <Button
                       variant="secondary"
                       size="sm"
-                      leftIcon={<Eye className="w-3.5 h-3.5" />}
+                      isLoading={history.loadingMore}
+                      loadingText="Loading more…"
                       onClick={() => {
-                        void history.openDetail(sale.id)
+                        void history.loadMore()
                       }}
                     >
-                      View Details
+                      {history.status === 'incomplete'
+                        ? 'Retry Next Page'
+                        : 'Load More Sales'}
                     </Button>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-
-          {/* Tablet/Desktop table view */}
-          <div className="hidden sm:block">
-            <DataTable
-              columns={columns}
-              rows={history.sales}
-              getRowKey={(row) => row.id}
-              caption="Store sales history"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-gutter-sm rounded bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-sm">
-            <p className="font-label text-label-md text-on-surface-variant">
-              {history.status === 'incomplete'
-                ? `Loaded ${history.sales.length} ${history.sales.length === 1 ? 'sale' : 'sales'} so far (incomplete — retry next page).`
-                : history.hasMore
-                  ? `Showing ${history.sales.length} loaded ${history.sales.length === 1 ? 'sale' : 'sales'} (more pages available).`
-                  : history.complete
-                    ? `Showing all ${history.sales.length} matching ${history.sales.length === 1 ? 'sale' : 'sales'}.`
-                    : `Showing ${history.sales.length} ${history.sales.length === 1 ? 'sale' : 'sales'}.`}
-            </p>
-
-            {history.hasMore ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                isLoading={history.loadingMore}
-                loadingText="Loading more..."
-                onClick={() => {
-                  void history.loadMore()
-                }}
-              >
-                {history.status === 'incomplete'
-                  ? 'Retry Next Page'
-                  : 'Load More Sales'}
-              </Button>
-            ) : null}
-          </div>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <p className="px-gutter-md sm:px-gutter-lg font-body text-body-md text-on-surface-variant">
+                No bills to show.
+              </p>
+            )}
+          </section>
         </div>
-      ) : null}
 
-      <SaleDetailModal
-        detail={history.detail}
-        onRetry={(saleId) => {
-          void history.openDetail(saleId)
-        }}
-        onClose={() => {
-          history.closeDetail()
-        }}
-      />
+        {hasSidePanel ? (
+          <aside
+            aria-label="Open bill"
+            className="min-w-0 sticky top-22 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl"
+          >
+            <SaleBill
+              detail={history.detail}
+              onRetry={openBill}
+              action={
+                <button
+                  type="button"
+                  onClick={history.closeDetail}
+                  className="shrink-0 min-h-9 rounded px-gutter-sm font-label text-label-lg cursor-pointer hover:bg-cream/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-golden"
+                >
+                  Close
+                </button>
+              }
+            />
+          </aside>
+        ) : null}
+      </div>
+
+      {hasSidePanel ? null : (
+        <SaleDetailModal
+          detail={history.detail}
+          onRetry={openBill}
+          onClose={history.closeDetail}
+        />
+      )}
     </div>
   )
 }

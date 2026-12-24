@@ -45,8 +45,8 @@ export function ProductionDetailsDialog({ client, businessId, run, nameOf, onClo
       isOpen onClose={onClose} size="xl" title={title} eyebrow={formatIndiaTime(run.createdAt)} closeLabel={`Close ${title}`}
       footer={run.reversal ? undefined : (
         <>
-          <Button variant="danger-outline" onClick={onReverse}>Reverse Production</Button>
-          <Button onClick={onCorrect}>Correct Material Use</Button>
+          <Button variant="danger-outline" onClick={onReverse}>Reverse production</Button>
+          <Button onClick={onCorrect}>Correct material use</Button>
         </>
       )}
     >
@@ -117,12 +117,12 @@ export function CorrectProductionDialog({ client, businessId, run, nameOf, onClo
     if (!isSubmitting) onClose()
   }
   return (
-    <Modal isOpen onClose={close} eyebrow={nameOf(run.productId)} title="Correct Material Use" closeLabel="Close Correct Material Use">
+    <Modal isOpen onClose={close} eyebrow={nameOf(run.productId)} title="Correct material use" closeLabel="Close Correct material use">
       {opened === null ? (
         <LoadedContent noun="material use" hasLoaded={false} {...loading}>{null}</LoadedContent>
       ) : (
         <StaffForm
-          submitLabel="Save Correction" error={error} isSubmitting={isSubmitting} onCancel={close}
+          submitLabel="Save correction" error={error} isSubmitting={isSubmitting} onCancel={close}
           onSubmit={() => {
             const checked = checkCorrection(run.id, opened, { actual, reason })
             setErrors(checked.ok ? {} : checked.errors)
@@ -155,9 +155,9 @@ export function ReverseProductionDialog({ client, run, nameOf, onClose, onSaved,
     if (!isSubmitting) onClose()
   }
   return (
-    <Modal isOpen onClose={close} eyebrow={nameOf(run.productId)} title="Reverse Production" closeLabel="Close Reverse Production">
+    <Modal isOpen onClose={close} eyebrow={nameOf(run.productId)} title="Reverse production" closeLabel="Close Reverse production">
       <StaffForm
-        submitLabel="Reverse Production" submitVariant="danger-outline" error={error} isSubmitting={isSubmitting} onCancel={close}
+        submitLabel="Reverse production" submitVariant="danger-outline" error={error} isSubmitting={isSubmitting} onCancel={close}
         onSubmit={() => {
           const checked = checkProductionReason(reason)
           setReasonError(checked.ok ? undefined : checked.error)

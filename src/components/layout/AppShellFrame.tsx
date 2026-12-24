@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth.ts'
 import { useOptionalBusiness } from '../../hooks/useBusiness.ts'
 import type { AppShellConfig } from '../../types/navigation.ts'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
+import { InvestorHeader } from './InvestorHeader.tsx'
 import { MobileDrawer } from './MobileDrawer.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { TopHeader } from './TopHeader.tsx'
@@ -78,7 +79,7 @@ export function AppShellFrame({
 
   const accountSummary = useMemo<ShellAccountSummary>(() => {
     const displayName = loadingAccount
-      ? 'Loading...'
+      ? 'Loading…'
       : profile?.fullName.trim() || user?.email || 'Account User'
 
     const initials = deriveUserInitials(
@@ -88,7 +89,7 @@ export function AppShellFrame({
     )
 
     const organizationTitle = loadingAccount
-      ? 'Loading profile...'
+      ? 'Loading profile…'
       : activeBusiness?.storeName ||
         profile?.organizationName.trim() ||
         (profile?.role === 'investor'
@@ -100,8 +101,8 @@ export function AppShellFrame({
       : profileError
         ? 'Profile unavailable'
         : activeBusiness
-          ? `${activeBusiness.city}, ${activeBusiness.state} • Retailer`
-          : `${profile?.email ?? profile?.phone ?? displayName} • ${
+          ? `${activeBusiness.city}, ${activeBusiness.state}, Retailer`
+          : `${profile?.email ?? profile?.phone ?? displayName}, ${
               profile?.role === 'investor' ? 'Investor' : 'Retailer'
             }`
 
@@ -134,19 +135,25 @@ export function AppShellFrame({
     }
   }, [navigate, signOut])
 
+  // Investors have a dark bar with their links instead of the shop's side menu.
+  const isInvestor = config.persona === 'investor'
+  const Header = isInvestor ? InvestorHeader : TopHeader
+
   return (
     <div className="min-h-screen bg-surface text-on-surface flex">
-      <Sidebar
-        config={config}
-        account={accountSummary}
-        onSignOut={() => {
-          void handleSignOut()
-        }}
-        isSigningOut={isSigningOut}
-      />
+      {isInvestor ? null : (
+        <Sidebar
+          config={config}
+          account={accountSummary}
+          onSignOut={() => {
+            void handleSignOut()
+          }}
+          isSigningOut={isSigningOut}
+        />
+      )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <TopHeader
+        <Header
           pageTitle={pageTitle}
           config={config}
           account={accountSummary}

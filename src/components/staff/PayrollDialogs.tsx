@@ -24,11 +24,11 @@ export function AdjustmentDialog({
   }
   return (
     <Modal
-      isOpen onClose={close} eyebrow={line.employeeCode} title={`Adjust Salary • ${line.employeeName}`} subtitle={formatMonth(month)}
+      isOpen onClose={close} eyebrow={line.employeeCode} title={`Adjust salary, ${line.employeeName}`} subtitle={formatMonth(month)}
       closeLabel="Close adjustment dialog"
     >
       <StaffForm
-        submitLabel="Save Adjustment" error={error} isSubmitting={isSubmitting} onCancel={close}
+        submitLabel="Save adjustment" error={error} isSubmitting={isSubmitting} onCancel={close}
         onSubmit={() => {
           // The salary owed can never drop below what was already paid.
           const amount = checkAmount(form.amount, form.kind === 'reduce' ? owedPaise : null, 'still owed')
@@ -87,8 +87,8 @@ export function PayDetailsDialog({ details, line, balance, onClose, onPay, onAdj
       footer={
         isFinalized && balance ? (
           <>
-            <Button variant="secondary" size="sm" onClick={onAdjust}>Adjust Salary</Button>
-            <Button size="sm" disabled={balance.owedPaise <= 0n} onClick={onPay}>Record Payment</Button>
+            <Button variant="secondary" size="sm" onClick={onAdjust}>Adjust salary</Button>
+            <Button size="sm" disabled={balance.owedPaise <= 0n} onClick={onPay}>Record payment</Button>
           </>
         ) : undefined
       }
@@ -155,7 +155,7 @@ export function ReversalRows({ paymentId, reversals }: { paymentId: string; reve
     .map((r) => (
       <HistoryRow
         key={r.id} muted title={`-${formatPaiseInr(r.amountPaise)}`}
-        details={[`${r.number} • Reversed on ${formatCalendarDate(indiaDay(r.reversedAt))}`, r.reason]}
+        details={[`${r.number}, Reversed on ${formatCalendarDate(indiaDay(r.reversedAt))}`, r.reason]}
       />
     ))
 }

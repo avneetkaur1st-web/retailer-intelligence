@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { DashboardLiveInventorySection } from '../components/dashboard/DashboardLiveInventorySection.tsx'
-import { DashboardLiveSalesSection } from '../components/dashboard/DashboardLiveSalesSection.tsx'
+import {
+  DashboardLiveInventorySection,
+  DashboardLowStockPanel,
+} from '../components/dashboard/DashboardLiveInventorySection.tsx'
+import {
+  DashboardLiveSalesSection,
+  type DashboardReminder,
+} from '../components/dashboard/DashboardLiveSalesSection.tsx'
+import { FigureTile } from '../components/dashboard/FigureTile.tsx'
 import { DEFAULT_INVENTORY_THRESHOLDS } from '../data/inventoryData.ts'
 import { useBusiness } from '../hooks/useBusiness.ts'
 import { useBusinessInventory } from '../hooks/useBusinessInventory.ts'
@@ -13,6 +20,7 @@ import {
   computeSmartReorderRecommendations,
   getTopDeadStockProducts,
 } from '../utils/inventoryAnalytics.ts'
+import { formatInr } from '../utils/formatCurrency.ts'
 import { getEffectiveReorderThreshold } from '../utils/inventoryStatus.ts'
 
 export function RetailerDashboardPage() {
@@ -146,7 +154,7 @@ export function RetailerDashboardPage() {
 
       setReorderFeedback({
         tone: 'success',
-        text: `Queued ${item.productName} (${item.sku}) in Supabase reorder queue (${suggestedQuantity} ${item.unitLabel} suggested).`,
+        text: `Queued ${item.productName} (${item.sku}) for reorder (${suggestedQuantity} ${item.unitLabel} suggested).`,
       })
       return { error: null }
     } finally {
@@ -157,37 +165,88 @@ export function RetailerDashboardPage() {
     }
   }
 
+  const hasInventory =
+    !isInventoryLoading && !inventoryError && products.length > 0
+  const ordersToReceive = reorderItems.filter(
+    (item) => item.status === 'ordered',
+  ).length
+
+  const stockReminders: DashboardReminder[] = []
+  if (hasInventory && overviewStats.deadStockCount > 0) {
+    stockReminders.push({
+      id: 'dead-stock',
+      text: `${formatInr(overviewStats.deadStockValue)} of stock has not sold in ${thresholds.deadStockMinDaysUnsold} days`,
+      actionLabel: 'Review',
+      to: '/inventory',
+    })
+  }
+  if (hasInventory && ordersToReceive > 0) {
+    stockReminders.push({
+      id: 'orders',
+      text:
+        ordersToReceive === 1
+          ? '1 order is waiting to be received'
+          : `${ordersToReceive} orders are waiting to be received`,
+      actionLabel: 'Receive',
+      to: '/inventory',
+    })
+  }
+
   return (
-    <div className="flex flex-col gap-gutter-xl min-w-0">
-      {/* Verified Live Sales & POS Analytics (Stage 9) */}
+    <div className="flex flex-col gap-gutter-lg min-w-0">
       <DashboardLiveSalesSection
         businessId={business?.id ?? null}
-        storeName={business?.storeName}
+        lowStockPanel={
+          <DashboardLowStockPanel
+            storeName={business?.storeName ?? 'Your Store'}
+            products={products}
+            reorderItems={reorderItems}
+            thresholds={thresholds}
+            recommendations={smartRecommendations}
+            isInventoryLoading={isInventoryLoading}
+            inventoryError={inventoryError}
+            onRetryInventory={reloadProducts}
+            queueingProductId={queueingProductId}
+            reorderFeedback={reorderFeedback}
+            onDismissReorderFeedback={() => setReorderFeedback(null)}
+            onQueueReorder={handleQueueReorder}
+          />
+        }
+        stockValueTile={
+          <FigureTile
+            tone="golden"
+            label="Stock, at cost"
+            value={
+              isInventoryLoading || inventoryError
+                ? '—'
+                : formatInr(overviewStats.totalCostValue)
+            }
+            note={
+              isInventoryLoading
+                ? 'Loading your stock'
+                : inventoryError
+                  ? 'Stock could not be loaded'
+                  : `${overviewStats.totalSkus.toLocaleString('en-IN')} active ${overviewStats.totalSkus === 1 ? 'product' : 'products'}`
+            }
+          />
+        }
+        stockReminders={stockReminders}
       />
 
-      {/* Live Store Inventory Intelligence (Stage 8C, Supabase PostgreSQL) */}
-      <DashboardLiveInventorySection
-        storeName={business?.storeName ?? 'Your Store'}
-        products={products}
-        reorderItems={reorderItems}
-        movements={movements}
-        thresholds={thresholds}
-        overview={overviewStats}
-        recommendations={smartRecommendations}
-        topDeadStock={topDeadStock}
-        insights={ruleInsights}
-        movementSummary={movementSummary}
-        isInventoryLoading={isInventoryLoading}
-        inventoryError={inventoryError}
-        isMovementsLoading={isMovementsLoading}
-        movementsError={movementsError}
-        onRetryInventory={reloadProducts}
-        onRetryMovements={reloadMovements}
-        queueingProductId={queueingProductId}
-        reorderFeedback={reorderFeedback}
-        onDismissReorderFeedback={() => setReorderFeedback(null)}
-        onQueueReorder={handleQueueReorder}
-      />
+      {hasInventory ? (
+        <DashboardLiveInventorySection
+          products={products}
+          movements={movements}
+          thresholds={thresholds}
+          overview={overviewStats}
+          topDeadStock={topDeadStock}
+          insights={ruleInsights}
+          movementSummary={movementSummary}
+          isMovementsLoading={isMovementsLoading}
+          movementsError={movementsError}
+          onRetryMovements={reloadMovements}
+        />
+      ) : null}
     </div>
   )
 }

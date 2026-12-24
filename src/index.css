@@ -1,120 +1,202 @@
+/* ---------------------------------------------------------------------------
+   Self-hosted faces (SIL Open Font License 1.1).
+   - Bricolage Grotesque: page headings, section headings, brand wordmark
+   - Manrope: body text, navigation, buttons, forms, tables, labels
+   - Anek Devanagari: Hindi / Devanagari fallback across headings and UI
+   - Red Hat Mono: financial figures, IDs, SKUs and technical metadata
+--------------------------------------------------------------------------- */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/manrope-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Anek Devanagari";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/anek-devanagari.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+}
+
+@font-face {
+  font-family: "Red Hat Mono";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/red-hat-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @import "tailwindcss";
 
 @theme {
-  /* Brand & Core Surface Colors */
-  --color-deep-midnight-navy: #0B1220;
-  --color-dark-indigo: #151F35;
-  --color-electric-blue: #3978F6;
-  --color-cyan-accent: #35D5E8;
-  --color-soft-white: #F8FAFC;
+  /* ── Daylight palette ────────────────────────────────────────────────── */
+  --color-peach: #FFE3D1;
+  --color-cream: #FFF4EC;
+  --color-chocolate: #3A1A16;
+  --color-apricot: #F9B98A;
+  --color-orange: #EE9557;
+  --color-golden: #FFC95C;
+  --color-pink: #E2A5A2;
+  --color-burnt-orange: #8C4322;
 
-  --color-surface: #0B1220;
-  --color-surface-container-low: #101829;
-  --color-surface-container: #151F35;
-  --color-surface-container-high: #1D2A44;
-  --color-surface-container-highest: #2A3040;
+  /* Working surfaces: peach ground, cream cards, near-white fields */
+  --color-surface: #FFE3D1;
+  --color-surface-container-low: #FFFBF8;
+  --color-surface-container: #FFF4EC;
+  --color-surface-container-high: #F8D9C6;
+  --color-surface-container-highest: #EBC7B3;
 
-  --color-on-surface: #F8FAFC;
-  --color-on-surface-variant: #A4ABBE;
-  --color-outline: #585E6F;
-  --color-outline-variant: #2A3040;
+  --color-on-surface: #3A1A16;
+  --color-on-surface-variant: #74463A;
+  --color-outline: #9A6A58;
+  --color-outline-variant: #EBC7B3;
+  --color-overlay: #3A1A16B3;
 
-  /* Interactive & Accent Roles */
-  --color-primary: #2E70EE;
-  --color-on-primary: #060606;
-  --color-primary-container: #002C71;
-  --color-on-primary-container: #DAE2FF;
+  /* Interactive & accent roles. Orange is a fill only: it is too light for text. */
+  --color-primary: #3A1A16;
+  --color-on-primary: #FFF4EC;
+  --color-primary-container: #FCD3B4;
+  --color-on-primary-container: #3A1A16;
 
-  --color-accent: #35D5E8;
-  --color-on-accent: #0B1220;
-  --color-accent-container: #00363C;
-  --color-on-accent-container: #93F1FF;
+  --color-accent: #8C4322;
+  --color-on-accent: #FFF4EC;
+  --color-accent-container: #F9B98A;
+  --color-on-accent-container: #3A1A16;
 
-  /* Semantic Status Colors */
-  --color-success: #10B981;
-  --color-on-success: #042F1E;
-  --color-success-container: #064E3B;
-  --color-on-success-container: #A7F3D0;
+  /* Semantic status: green is good, golden needs attention, red is a problem.
+     Always paired with words, never colour alone. Pink is an accent, not a status. */
+  --color-success: #35622F;
+  --color-on-success: #FFF4EC;
+  --color-success-container: #D3E3BF;
+  --color-on-success-container: #223D1E;
 
-  --color-warning: #F59E0B;
-  --color-on-warning: #271700;
-  --color-warning-container: #451A03;
-  --color-on-warning-container: #FDE68A;
+  --color-warning: #7F4A00;
+  --color-on-warning: #FFF4EC;
+  --color-warning-container: #FFC95C;
+  --color-on-warning-container: #3A1A16;
 
-  --color-error: #FF5449;
-  --color-on-error: #410002;
-  --color-error-container: #690005;
-  --color-on-error-container: #FFDAD6;
+  --color-error: #A52A1A;
+  --color-on-error: #FFF4EC;
+  --color-error-container: #FFD0C2;
+  --color-on-error-container: #7E1D11;
+
+  /* Older name still used by a few cards; same as accent. */
+  --color-electric-blue: #8C4322;
+
+  /* Print tokens */
+  --color-print-paper: #FFFFFF;
+  --color-print-ink: #3A1A16;
+  --color-print-rule: #EBC7B3;
 
   /* Font Families */
-  --font-sans: "Inter", sans-serif;
-  --font-display: "Inter", sans-serif;
-  --font-headline: "Inter", sans-serif;
-  --font-title: "Inter", sans-serif;
-  --font-body: "Inter", sans-serif;
-  --font-label: "Inter", sans-serif;
-  --font-mono: "Red Hat Mono", monospace;
+  --font-sans: "Manrope", "Anek Devanagari", "Segoe UI", sans-serif;
+  --font-headline: "Bricolage Grotesque", "Anek Devanagari", sans-serif;
+  --font-title: "Bricolage Grotesque", "Anek Devanagari", sans-serif;
+  --font-body: "Manrope", "Anek Devanagari", "Segoe UI", sans-serif;
+  --font-label: "Manrope", "Anek Devanagari", "Segoe UI", sans-serif;
+  --font-mono: "Red Hat Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Typography Scale */
-  --text-display-lg: 52px;
-  --text-display-lg--line-height: 60px;
-  --text-display-lg--letter-spacing: -1.25px;
-  --text-display-lg--font-weight: 700;
+  /* Typography Scale: bold, wide headings and calm body text */
+  --text-display-lg: 64px;
+  --text-display-lg--line-height: 1;
+  --text-display-lg--letter-spacing: -0.015em;
+  --text-display-lg--font-weight: 800;
 
-  --text-display-lg-mobile: 32px;
-  --text-display-lg-mobile--line-height: 40px;
-  --text-display-lg-mobile--letter-spacing: -0.5px;
-  --text-display-lg-mobile--font-weight: 700;
+  --text-display-lg-mobile: 40px;
+  --text-display-lg-mobile--line-height: 1.05;
+  --text-display-lg-mobile--letter-spacing: -0.01em;
+  --text-display-lg-mobile--font-weight: 800;
 
-  --text-headline-lg: 36px;
-  --text-headline-lg--line-height: 44px;
-  --text-headline-lg--letter-spacing: -0.75px;
-  --text-headline-lg--font-weight: 700;
+  --text-headline-lg: 40px;
+  --text-headline-lg--line-height: 1.05;
+  --text-headline-lg--letter-spacing: -0.01em;
+  --text-headline-lg--font-weight: 800;
 
-  --text-headline-lg-mobile: 28px;
-  --text-headline-lg-mobile--line-height: 34px;
-  --text-headline-lg-mobile--letter-spacing: -0.5px;
-  --text-headline-lg-mobile--font-weight: 700;
+  --text-headline-lg-mobile: 30px;
+  --text-headline-lg-mobile--line-height: 1.1;
+  --text-headline-lg-mobile--letter-spacing: -0.01em;
+  --text-headline-lg-mobile--font-weight: 800;
 
-  --text-headline-md: 24px;
-  --text-headline-md--line-height: 32px;
-  --text-headline-md--letter-spacing: -0.25px;
-  --text-headline-md--font-weight: 600;
+  --text-headline-md: 28px;
+  --text-headline-md--line-height: 1.1;
+  --text-headline-md--letter-spacing: -0.01em;
+  --text-headline-md--font-weight: 800;
+
+  --text-headline-sm: 22px;
+  --text-headline-sm--line-height: 1.2;
+  --text-headline-sm--letter-spacing: -0.005em;
+  --text-headline-sm--font-weight: 700;
 
   --text-title-lg: 20px;
-  --text-title-lg--line-height: 28px;
-  --text-title-lg--letter-spacing: -0.15px;
-  --text-title-lg--font-weight: 600;
+  --text-title-lg--line-height: 26px;
+  --text-title-lg--letter-spacing: 0;
+  --text-title-lg--font-weight: 700;
 
-  --text-title-md: 16px;
+  --text-title-md: 17px;
   --text-title-md--line-height: 24px;
-  --text-title-md--letter-spacing: 0px;
-  --text-title-md--font-weight: 600;
+  --text-title-md--letter-spacing: 0;
+  --text-title-md--font-weight: 700;
 
-  --text-body-lg: 16px;
-  --text-body-lg--line-height: 26px;
-  --text-body-lg--letter-spacing: 0px;
+  --text-title-sm: 15px;
+  --text-title-sm--line-height: 22px;
+  --text-title-sm--letter-spacing: 0;
+  --text-title-sm--font-weight: 700;
+
+  --text-body-lg: 17px;
+  --text-body-lg--line-height: 27px;
+  --text-body-lg--letter-spacing: 0;
   --text-body-lg--font-weight: 400;
 
-  --text-body-md: 14px;
+  --text-body-md: 15px;
   --text-body-md--line-height: 22px;
-  --text-body-md--letter-spacing: 0px;
+  --text-body-md--letter-spacing: 0;
   --text-body-md--font-weight: 400;
 
-  --text-label-lg: 14px;
-  --text-label-lg--line-height: 20px;
-  --text-label-lg--letter-spacing: 0.1px;
-  --text-label-lg--font-weight: 500;
+  --text-body-sm: 13.5px;
+  --text-body-sm--line-height: 20px;
+  --text-body-sm--letter-spacing: 0;
+  --text-body-sm--font-weight: 400;
 
-  --text-label-sm: 12px;
-  --text-label-sm--line-height: 16px;
-  --text-label-sm--letter-spacing: 0.2px;
-  --text-label-sm--font-weight: 500;
+  --text-label-lg: 15px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0;
+  --text-label-lg--font-weight: 600;
+
+  --text-label-md: 14px;
+  --text-label-md--line-height: 18px;
+  --text-label-md--letter-spacing: 0;
+  --text-label-md--font-weight: 600;
+
+  --text-label-sm: 13px;
+  --text-label-sm--line-height: 17px;
+  --text-label-sm--letter-spacing: 0;
+  --text-label-sm--font-weight: 600;
 
   --text-mono-md: 13px;
   --text-mono-md--line-height: 20px;
-  --text-mono-md--letter-spacing: 0px;
+  --text-mono-md--letter-spacing: 0;
   --text-mono-md--font-weight: 500;
+
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 18px;
+  --text-mono-sm--letter-spacing: 0;
+  --text-mono-sm--font-weight: 500;
 
   /* Spacing Scale (8px base grid with 4px half-step) */
   --spacing-gutter-xs: 4px;
@@ -126,17 +208,17 @@
   --spacing-section: 48px;
   --spacing-section-lg: 80px;
 
-  /* Border Radius */
+  /* Border Radius: soft, rounded Daylight panels */
   --radius-sm: 4px;
-  --radius: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
   --radius-full: 9999px;
 
   /* Motion Timing Functions */
   --ease-state-change: ease-out;
-  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-surface-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
 
   --default-transition-duration: 120ms;
@@ -162,10 +244,13 @@
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     background-color: var(--color-surface);
     color: var(--color-on-surface);
     font-family: var(--font-body);
+    overflow-x: clip;
+    scroll-behavior: smooth;
+    scrollbar-color: var(--color-outline) var(--color-surface-container-low);
   }
 
   body {
@@ -174,8 +259,15 @@
     background-color: var(--color-surface);
     color: var(--color-on-surface);
     font-family: var(--font-body);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    caret-color: var(--color-primary);
+  }
+
+  ::selection {
+    background-color: var(--color-golden);
+    color: var(--color-chocolate);
   }
 
   button,
@@ -186,12 +278,30 @@
     color: inherit;
   }
 
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* On chocolate panels the focus ring switches to golden yellow */
+  .on-board :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline-color: var(--color-golden);
+  }
+
+  :where(button, a[role="button"]):active:not(:disabled) {
+    transform: translateY(0.5px);
+  }
+
   [hidden] {
     display: none !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
@@ -204,8 +314,8 @@
 
 @media print {
   body:has(.pos-receipt-printable) {
-    background: #ffffff !important;
-    color: #111827 !important;
+    background: var(--color-print-paper) !important;
+    color: var(--color-print-ink) !important;
   }
 
   body:has(.pos-receipt-printable) aside,
@@ -222,9 +332,9 @@
 
   .pos-receipt-printable,
   .pos-receipt-printable * {
-    background: #ffffff !important;
-    color: #111827 !important;
-    border-color: #d1d5db !important;
+    background: var(--color-print-paper) !important;
+    color: var(--color-print-ink) !important;
+    border-color: var(--color-print-rule) !important;
     box-shadow: none !important;
   }
 }

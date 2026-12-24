@@ -503,7 +503,7 @@ describe('reproducing a report', () => {
     const digests: Record<string, string> = {}
     for (const type of REPORT_TYPES) digests[type] = (await live(type)).reference!.result_digest.slice(0, 16)
     assert.deepEqual(digests, DIGESTS_V1)
-    assert.deepEqual([...CALCULATION_VERSIONS.keys()], [1, 2])
+    assert.deepEqual([...CALCULATION_VERSIONS.keys()], [1, 2, 3])
   })
 
   // Printed by the app before version 2 of the profit report existed.

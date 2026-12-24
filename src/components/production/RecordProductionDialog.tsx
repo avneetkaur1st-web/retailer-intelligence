@@ -70,8 +70,8 @@ export function RecordProductionDialog({ client, products, recipes, initialProdu
   }
 
   return (
-    <Modal isOpen onClose={close} size="xl" title="Record Production" closeLabel="Close Record Production">
-      <StaffForm submitLabel="Record Production" error={error} isSubmitting={isSubmitting} onCancel={close} onSubmit={onSubmit}>
+    <Modal isOpen onClose={close} size="xl" title="Record production" closeLabel="Close record production">
+      <StaffForm submitLabel="Record production" error={error} isSubmitting={isSubmitting} onCancel={close} onSubmit={onSubmit}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
           <SelectField
             label="Recipe" value={productId} onChange={setProductId} error={errors.product} disabled={isSubmitting}
@@ -97,9 +97,9 @@ export function RecordProductionDialog({ client, products, recipes, initialProdu
               const name = product?.productName ?? 'Unknown material'
               const expected = made.ok ? formatQuantity(expectedUse(recipe, material, made.value)) : null
               return (
-                <div key={id} role="group" aria-label={name} className="rounded-md border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+                <div key={id} role="group" aria-label={name} className="rounded-xl bg-peach p-gutter-md flex flex-col gap-gutter-sm">
                   <div>
-                    <p className="font-body text-body-md text-on-surface break-words">{name}</p>
+                    <p className="font-title text-title-md text-on-surface break-words">{name}</p>
                     <p className="font-body text-body-sm text-on-surface-variant">
                       {expected === null ? 'Enter the quantity made first.' : `Recipe amount: ${expected} ${material.stockUnit}.`}
                       {product ? ` In stock: ${product.currentStock} ${product.unitLabel}.` : ''}

@@ -125,34 +125,34 @@ export function CategoryValuationChart({
               margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
             >
               <CartesianGrid
-                stroke="#2A3040"
+                stroke="var(--color-outline-variant)"
                 strokeDasharray="4 4"
                 vertical={false}
               />
               <XAxis
                 dataKey="shortLabel"
                 tick={{
-                  fill: '#A4ABBE',
+                  fill: 'var(--color-on-surface-variant)',
                   fontSize: 11,
-                  fontFamily: 'Inter, sans-serif',
+                  fontFamily: 'var(--font-body)',
                 }}
-                axisLine={{ stroke: '#2A3040' }}
+                axisLine={{ stroke: 'var(--color-outline-variant)' }}
                 tickLine={false}
                 interval={0}
               />
               <YAxis
                 tickFormatter={formatCompactInrAxis}
                 tick={{
-                  fill: '#A4ABBE',
+                  fill: 'var(--color-on-surface-variant)',
                   fontSize: 11,
-                  fontFamily: 'Inter, sans-serif',
+                  fontFamily: 'var(--font-body)',
                 }}
                 axisLine={false}
                 tickLine={false}
                 width={52}
               />
               <Tooltip
-                cursor={{ fill: '#1D2A44', opacity: 0.45 }}
+                cursor={{ fill: 'var(--color-surface-container-high)', opacity: 0.45 }}
                 content={(tooltipProps) => (
                   <CategoryChartTooltip
                     active={tooltipProps.active}
@@ -167,7 +167,7 @@ export function CategoryValuationChart({
               <Bar
                 dataKey="totalCostValue"
                 name="At Cost"
-                fill="#35D5E8"
+                fill="var(--color-primary)"
                 radius={[4, 4, 0, 0]}
                 maxBarSize={32}
                 isAnimationActive={false}
@@ -175,7 +175,7 @@ export function CategoryValuationChart({
               <Bar
                 dataKey="potentialRetailValue"
                 name="Potential Retail"
-                fill="#3978F6"
+                fill="var(--color-accent)"
                 radius={[4, 4, 0, 0]}
                 maxBarSize={32}
                 isAnimationActive={false}
@@ -186,14 +186,14 @@ export function CategoryValuationChart({
 
         <div className="flex flex-wrap items-center gap-gutter-lg pt-gutter-sm border-t border-outline-variant mt-gutter-sm">
           <div className="flex items-center gap-gutter-xs">
-            <span className="w-3 h-3 rounded-sm bg-accent" aria-hidden="true" />
+            <span className="w-3 h-3 rounded-sm bg-primary" aria-hidden="true" />
             <span className="font-label text-label-sm text-on-surface-variant">
               Stock Value (at Cost)
             </span>
           </div>
           <div className="flex items-center gap-gutter-xs">
             <span
-              className="w-3 h-3 rounded-sm bg-electric-blue"
+              className="w-3 h-3 rounded-sm bg-accent"
               aria-hidden="true"
             />
             <span className="font-label text-label-sm text-on-surface-variant">
@@ -215,8 +215,8 @@ export function CategoryValuationChart({
                 {cat.category}
               </p>
               <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                {cat.skuCount} {cat.skuCount === 1 ? 'SKU' : 'SKUs'} • Cost{' '}
-                {formatInr(cat.totalCostValue)} • Unrealized profit{' '}
+                {cat.skuCount} {cat.skuCount === 1 ? 'SKU' : 'SKUs'}, Cost{' '}
+                {formatInr(cat.totalCostValue)}, Unrealized profit{' '}
                 {formatInr(cat.potentialUnrealizedGrossProfit)}
               </p>
             </div>

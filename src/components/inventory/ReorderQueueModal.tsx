@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
-  ClipboardList,
   Loader2,
   PackageCheck,
   Pencil,
@@ -384,14 +383,13 @@ export function ReorderQueueModal({
     <Modal
       isOpen={isOpen}
       onClose={handleCloseModal}
-      eyebrow={focusProduct ? focusProduct.sku : 'SUPABASE REORDER QUEUE'}
+      eyebrow={focusProduct ? focusProduct.sku : undefined}
       title={
         focusProduct
-          ? `Reorder Entries • ${focusProduct.productName}`
-          : 'Persistent Reorder Queue'
+          ? `Orders for ${focusProduct.productName}`
+          : 'Order list'
       }
-      subtitle="Track queued restocks, active supplier orders, and atomic receipt restocking via Supabase."
-      icon={<ClipboardList className="w-5 h-5" />}
+      subtitle="What to buy, what is on its way, and what has arrived."
       size="xl"
       borderTone="highlighted"
       closeLabel="Close reorder queue"
@@ -404,12 +402,11 @@ export function ReorderQueueModal({
               disabled={busyRowId !== null}
               onClick={onClearFocusProduct}
             >
-              Show All Store Reorders
+              Show all orders
             </Button>
           ) : (
             <span className="font-label text-label-sm text-on-surface-variant">
-              Multiple ordered shipments per SKU are supported; received &amp;
-              cancelled records are immutable.
+              Received and cancelled orders are kept and cannot be changed.
             </span>
           )}
           <Button
@@ -463,7 +460,7 @@ export function ReorderQueueModal({
             aria-hidden="true"
           />
           <span className="font-label text-label-md">
-            Loading reorder queue from Supabase...
+            Loading your orders…
           </span>
         </div>
       ) : error ? (
@@ -490,13 +487,12 @@ export function ReorderQueueModal({
             aria-hidden="true"
           />
           <p className="font-title text-title-md text-on-surface">
-            No {filter === 'history' ? 'completed or cancelled' : filter} reorder
-            entries
+            No {filter === 'history' ? 'finished' : filter} orders
           </p>
           <p className="font-body text-body-md text-on-surface-variant">
             {filter === 'active'
-              ? 'Use the Reorder action on any low-stock product to queue a restock.'
-              : 'Switch status tabs above to view other reorder stages.'}
+              ? 'Use Reorder on a product to add it here.'
+              : 'Choose another status above.'}
           </p>
         </div>
       ) : (
@@ -514,17 +510,17 @@ export function ReorderQueueModal({
             return (
               <article
                 key={item.id}
-                className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm"
+                className="rounded-xl bg-peach p-gutter-md flex flex-col gap-gutter-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-gutter-xs">
                       <span className="font-mono text-mono-md text-accent">
-                        {product?.sku ?? 'MISSING SKU'}
+                        {product?.sku ?? 'No SKU'}
                       </span>
                       <Badge variant={badge.variant}>{badge.label}</Badge>
                       {isArchivedProduct ? (
-                        <Badge variant="neutral">Archived SKU</Badge>
+                        <Badge variant="neutral">Archived</Badge>
                       ) : null}
                     </div>
                     <h4 className="font-title text-title-md text-on-surface mt-gutter-xs">
@@ -560,7 +556,7 @@ export function ReorderQueueModal({
                   <StatusBanner
                     tone="warning"
                     icon={<AlertTriangle className="w-4 h-4 text-warning" />}
-                    description="This SKU is currently archived. Ordering and stock receipt are disabled until you reactivate the SKU or cancel this reorder."
+                    description="This product is archived. Reactivate it to order or receive stock, or cancel this order."
                     actions={
                       product ? (
                         <Button
@@ -572,7 +568,7 @@ export function ReorderQueueModal({
                             void handleReactivate(product, item.id)
                           }}
                         >
-                          Reactivate SKU
+                          Reactivate
                         </Button>
                       ) : null
                     }
@@ -628,7 +624,7 @@ export function ReorderQueueModal({
                         variant="primary"
                         size="sm"
                         isLoading={isRowBusy}
-                        loadingText="Saving..."
+                        loadingText="Saving…"
                         onClick={() => {
                           void handleSaveEdit(item)
                         }}
@@ -693,7 +689,7 @@ export function ReorderQueueModal({
                         variant="primary"
                         size="sm"
                         isLoading={isRowBusy}
-                        loadingText="Receiving & restocking..."
+                        loadingText="Receiving & restocking…"
                         leftIcon={<PackageCheck className="w-3.5 h-3.5" />}
                         onClick={() => {
                           void handleConfirmReceive(item)
@@ -761,7 +757,7 @@ export function ReorderQueueModal({
                   <div className="flex items-center justify-end gap-gutter-xs pt-gutter-xs border-t border-outline-variant font-label text-label-sm text-on-surface-variant">
                     <Archive className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>
-                      Terminal status ({item.status}) — immutable audit record
+                      Finished ({item.status}), kept as a record
                     </span>
                   </div>
                 ) : null}

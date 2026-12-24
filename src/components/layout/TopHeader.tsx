@@ -1,7 +1,7 @@
-import { Calendar, LogOut, Menu } from 'lucide-react'
+import { LogOut, Menu } from 'lucide-react'
 import type { AppShellConfig } from '../../types/navigation.ts'
-import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
+import { getButtonClasses } from '../ui/buttonStyles.ts'
 import type { ShellAccountSummary } from './AppShellFrame.tsx'
 
 export interface TopHeaderProps {
@@ -26,7 +26,7 @@ export function TopHeader({
   isSigningOut = false,
 }: TopHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 h-16 bg-surface/85 backdrop-blur-md border-b border-outline-variant px-gutter-md sm:px-gutter-lg flex items-center justify-between gap-gutter-sm sm:gap-gutter-md">
+    <header className="sticky top-0 z-30 h-16 bg-surface text-on-surface border-b border-outline-variant px-gutter-md sm:px-gutter-lg flex items-center justify-between gap-gutter-sm sm:gap-gutter-md">
       <div className="flex flex-1 items-center gap-gutter-sm min-w-0">
         <Button
           variant="icon"
@@ -38,25 +38,23 @@ export function TopHeader({
         >
           <Menu className="w-5 h-5" />
         </Button>
-        <h1 className="font-title text-title-lg text-on-surface truncate">
+        <h1 className="font-headline text-[19px] max-[360px]:text-[15px] sm:text-headline-md font-extrabold leading-tight text-on-surface line-clamp-2">
           {pageTitle}
         </h1>
       </div>
 
       <div className="flex items-center gap-gutter-sm sm:gap-gutter-md shrink-0">
-        <span className="hidden sm:inline-flex">
-          <Badge
-            variant="neutral"
-            icon={<Calendar className="w-3.5 h-3.5 text-accent" />}
-          >
-            {config.fiscalLabel}
-          </Badge>
+        <span className="hidden sm:inline-flex items-center rounded bg-golden px-2.5 py-1.5 font-label text-label-sm text-on-surface">
+          {config.fiscalLabel}
         </span>
-        <Badge variant="accent">{config.statusBadgeLabel}</Badge>
+        <span className="hidden md:inline-flex items-center gap-1.5 rounded bg-surface-container px-2.5 py-1.5 font-label text-label-sm text-on-surface">
+          <span className="w-1.5 h-1.5 rounded-full bg-orange" aria-hidden="true" />
+          {config.statusBadgeLabel}
+        </span>
         <div className="flex items-center gap-gutter-sm pl-gutter-sm border-l border-outline-variant">
           <span
             aria-hidden="true"
-            className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label text-label-sm shrink-0"
+            className="w-8 h-8 rounded-full bg-pink text-on-surface flex items-center justify-center font-label text-label-sm font-bold shrink-0"
           >
             {account.initials}
           </span>
@@ -77,16 +75,15 @@ export function TopHeader({
           </Button>
         </span>
         <span className="hidden md:inline-flex">
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<LogOut className="w-3.5 h-3.5" />}
-            isLoading={isSigningOut}
-            loadingText="Signing out..."
+          <button
+            type="button"
             onClick={onSignOut}
+            disabled={isSigningOut}
+            aria-busy={isSigningOut || undefined}
+            className={`${getButtonClasses({ variant: 'secondary', size: 'sm' })} font-label text-label-lg`}
           >
-            Sign Out
-          </Button>
+            {isSigningOut ? 'Signing out…' : 'Sign out'}
+          </button>
         </span>
       </div>
     </header>

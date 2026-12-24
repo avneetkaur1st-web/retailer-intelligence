@@ -15,6 +15,10 @@ const RETAILER_ALLOWED_PATHS = new Set([
   '/staff/payroll',
   '/staff/expenses',
   '/staff/reports',
+  '/operating-expenses',
+  '/market/buyers',
+  '/market/competitors',
+  '/market/insights',
   '/schemes',
   '/approvals',
 ])

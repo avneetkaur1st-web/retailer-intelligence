@@ -419,6 +419,7 @@ describe('analytics controller', () => {
     assert.equal(snap.summary?.revenuePaise, 10_000_000_125_034n)
     assert.equal(snap.asOf, NOW())
     assert.equal(snap.message, null)
+    assert.equal(snap.rows.length, monthRows().length)
   })
 
   it('a period with no sales is empty, with zero totals', async () => {
@@ -441,6 +442,7 @@ describe('analytics controller', () => {
     let snap = controller.getSnapshot()
     assert.equal(snap.status, 'incomplete')
     assert.equal(snap.summary, null)
+    assert.deepEqual(snap.rows, [])
     assert.equal(snap.incompleteReason, 'page_error')
     assert.equal(snap.message, ANALYTICS_MESSAGES.page_error)
 

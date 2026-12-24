@@ -24,7 +24,7 @@ export interface ProductionCutoff {
   readonly correctionSeq: number
 }
 
-/** get_report_watermark (migration 012) or get_report_watermark_v2 (019). */
+/** get_report_watermark (012), get_report_watermark_v2 (019), or get_report_watermark_v3. */
 export interface ReportWatermark {
   readonly businessId: string
   readonly salesSeq: number
@@ -35,6 +35,8 @@ export interface ReportWatermark {
   readonly capturedAt: string
   /** Only for reports that show production cost. */
   readonly production?: ProductionCutoff
+  /** Only for reports that include business operating expenses (migration 020). */
+  readonly operatingSeq?: number
 }
 
 /**
@@ -42,8 +44,8 @@ export interface ReportWatermark {
  * approximate past moment on top of the numbers.
  */
 export type ReportCutoff =
-  | { readonly kind: 'sequence'; readonly salesSeq: number; readonly staffSeq: number }
-  | { readonly kind: 'time'; readonly salesSeq: number; readonly staffSeq: number; readonly at: string }
+  | { readonly kind: 'sequence'; readonly salesSeq: number; readonly staffSeq: number; readonly operatingSeq?: number }
+  | { readonly kind: 'time'; readonly salesSeq: number; readonly staffSeq: number; readonly at: string; readonly operatingSeq?: number }
 
 /** When something became true: its ledger number and its recorded time. */
 export interface Recorded {
@@ -178,6 +180,37 @@ export interface ProductionCosts {
   readonly totalPaise: Paise
 }
 
+export interface ReportOperatingExpense {
+  readonly id: string
+  readonly number: string
+  readonly expenseDate: string
+  readonly category: string
+  readonly nature: 'operating' | 'capital'
+  readonly amountPaise: Paise
+  readonly recorded: Recorded
+}
+
+export interface ReportOperatingPayment {
+  readonly id: string
+  readonly expenseId: string
+  readonly amountPaise: Paise
+  readonly paidAt: string
+  readonly recorded: Recorded
+}
+
+export interface ReportOperatingReversal {
+  readonly paymentId: string
+  readonly amountPaise: Paise
+  readonly reversedAt: string
+  readonly recorded: Recorded
+}
+
+export interface ReportOperatingVoid {
+  readonly expenseId: string
+  readonly voidDate: string
+  readonly recorded: Recorded
+}
+
 /** Everything up to the watermark. Sales and attendance: this period only. */
 export interface ReportData {
   readonly sales: readonly ReportSale[]
@@ -194,6 +227,10 @@ export interface ReportData {
   readonly attendance: readonly ReportAttendance[]
   readonly dayMarks: readonly ReportDayMark[]
   readonly production?: ProductionCosts
+  readonly operatingExpenses?: readonly ReportOperatingExpense[]
+  readonly operatingPayments?: readonly ReportOperatingPayment[]
+  readonly operatingReversals?: readonly ReportOperatingReversal[]
+  readonly operatingVoids?: readonly ReportOperatingVoid[]
 }
 
 export type FigureUnit = 'money' | 'count' | 'seconds'
@@ -259,7 +296,15 @@ export interface ReportReferenceV2 extends ReferenceFields {
   readonly correction_seq: number
 }
 
-export type ReportReference = ReportReferenceV1 | ReportReferenceV2
+/** Version 3 reference adding operating_seq for Business Operating Expenses. */
+export interface ReportReferenceV3 extends ReferenceFields {
+  readonly ref_format: 3
+  readonly production_seq: number
+  readonly correction_seq: number
+  readonly operating_seq: number
+}
+
+export type ReportReference = ReportReferenceV1 | ReportReferenceV2 | ReportReferenceV3
 
 export type ReportKind = 'live' | 'reproduced' | 'recalculated' | 'approximate'
 

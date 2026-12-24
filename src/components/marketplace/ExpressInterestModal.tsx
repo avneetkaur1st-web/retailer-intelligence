@@ -1,4 +1,3 @@
-import { Send } from 'lucide-react'
 import { useId, useState } from 'react'
 import type {
   AnonymizedPitchProfile,
@@ -69,15 +68,15 @@ function ExpressInterestFormBody({
 
   return (
     <div className="flex flex-col gap-gutter-md">
-      <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+      <div className="border-t border-outline-variant pt-gutter-md flex flex-col gap-gutter-xs">
         <span className="font-label text-label-sm text-on-surface-variant">
-          DEMO INVESTOR ACCOUNT SENDING REQUEST
+          Demo investor account sending this request
         </span>
         <p className="font-title text-title-md text-on-surface">
-          {investor.contactName} • {investor.firmName}
+          {investor.contactName}, {investor.firmName}
         </p>
         <p className="font-body text-body-md text-on-surface-variant">
-          Target Listing: {pitch.eyebrow} ({pitch.sectorTitle} • {pitch.coarseLocation})
+          Target listing: {pitch.eyebrow} ({pitch.sectorTitle}, {pitch.coarseLocation})
         </p>
       </div>
 
@@ -86,7 +85,7 @@ function ExpressInterestFormBody({
           htmlFor={amountId}
           className="font-label text-label-sm text-on-surface"
         >
-          Proposed Capital / Ticket Size (₹ INR — Illustrative)
+          Proposed capital / ticket size (₹ INR, illustrative)
         </label>
         <input
           id={amountId}
@@ -95,10 +94,10 @@ function ExpressInterestFormBody({
           step={50000}
           value={amountInput}
           onChange={(e) => setAmountInput(e.target.value)}
-          className="w-full h-10 rounded bg-surface-container-low border border-outline-variant px-gutter-md font-mono text-mono-md text-on-surface focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+          className="w-full h-10 rounded bg-surface-container-low border border-outline-variant px-gutter-md font-body text-body-md tabular-nums text-on-surface focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
         />
         {Number.isFinite(Number(amountInput)) && Number(amountInput) > 0 ? (
-          <span className="font-label text-label-sm text-accent tabular-nums">
+          <span className="font-label text-label-sm text-on-surface tabular-nums">
             Formatted: {formatInr(Number(amountInput))} ({pitch.raiseStructureLabel})
           </span>
         ) : null}
@@ -109,7 +108,7 @@ function ExpressInterestFormBody({
           htmlFor={thesisId}
           className="font-label text-label-sm text-on-surface"
         >
-          Investment Thesis &amp; Proposed Terms
+          Investment thesis and proposed terms
         </label>
         <textarea
           id={thesisId}
@@ -127,7 +126,7 @@ function ExpressInterestFormBody({
       ) : null}
 
       <p className="font-label text-label-sm text-on-surface-variant">
-        Simulated Demo Action: Submitting adds this request to local browser state only. The retailer’s identity remains hidden unless the owner explicitly grants consent.
+        Simulated demo action: Submitting adds this request to local browser state only. The retailer’s identity remains hidden unless the owner explicitly grants consent.
       </p>
 
       <div className="pt-gutter-sm border-t border-outline-variant flex flex-wrap items-center justify-end gap-gutter-sm">
@@ -137,10 +136,9 @@ function ExpressInterestFormBody({
         <Button
           variant="primary"
           size="md"
-          leftIcon={<Send className="w-4 h-4" />}
           onClick={handleConfirm}
         >
-          Submit Demo Interest
+          Submit demo interest
         </Button>
       </div>
     </div>
@@ -162,10 +160,10 @@ export function ExpressInterestModal({
       isOpen={Boolean(pitch)}
       onClose={onClose}
       eyebrow={pitch.eyebrow}
-      title="Express Investor Interest"
-      subtitle={`${pitch.sectorTitle} • ${pitch.raiseAmountLabel}`}
+      title="Express investor interest"
+      subtitle={`${pitch.sectorTitle}, ${pitch.raiseAmountLabel}`}
       size="md"
-      borderTone="highlighted"
+      borderTone="default"
       closeLabel={`Cancel expressing interest in ${pitch.eyebrow}`}
     >
       <ExpressInterestFormBody

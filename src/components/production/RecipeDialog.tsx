@@ -33,7 +33,7 @@ export function RecipeDialog({ client, products, recipe, finishedGoods, onClose,
   const product = byId.get(productId)
   const materials = products.filter((p) => p.isActive && p.productClassification === 'raw_material')
   const materialIds = new Set(materials.map((p) => p.id))
-  const title = recipe ? 'Change Recipe' : 'Add Recipe'
+  const title = recipe ? 'Change recipe' : 'Add recipe'
   const close = () => {
     if (!isSubmitting) onClose()
   }
@@ -58,7 +58,7 @@ export function RecipeDialog({ client, products, recipe, finishedGoods, onClose,
 
   return (
     <Modal isOpen onClose={close} size="xl" eyebrow={recipe ? `${product?.productName ?? 'Product'}, now version ${recipe.version}` : undefined} title={title} closeLabel={`Close ${title}`}>
-      <StaffForm submitLabel="Save Recipe" error={error} isSubmitting={isSubmitting} onCancel={close} onSubmit={onSubmit}>
+      <StaffForm submitLabel="Save recipe" error={error} isSubmitting={isSubmitting} onCancel={close} onSubmit={onSubmit}>
         {recipe ? (
           <p className="font-body text-body-md text-on-surface">Saving makes a new version. Earlier productions keep the version they used.</p>
         ) : null}
@@ -80,7 +80,7 @@ export function RecipeDialog({ client, products, recipe, finishedGoods, onClose,
             const material = byId.get(line.productId)
             const unit = line.unit ?? material?.unitLabel
             return (
-              <div key={line.id} className="grid grid-cols-1 sm:grid-cols-[1fr_10rem_auto] gap-gutter-sm items-start">
+              <div key={line.id} className="rounded-xl bg-peach p-gutter-md grid grid-cols-1 sm:grid-cols-[1fr_10rem_auto] gap-gutter-sm items-start">
                 <SelectField
                   label={`Material ${i + 1}`} value={line.productId} error={errors[`material-${line.id}`]} disabled={isSubmitting}
                   // Another material starts again in its own stock unit.
@@ -112,7 +112,7 @@ export function RecipeDialog({ client, products, recipe, finishedGoods, onClose,
               variant="secondary" size="sm" leftIcon={<Plus className="w-4 h-4" />} disabled={isSubmitting || lines.length >= MAX_RECIPE_MATERIALS}
               onClick={() => setLines((previous) => [...previous, { id: Math.max(0, ...previous.map((l) => l.id)) + 1, productId: '', quantity: '', unit: null }])}
             >
-              Add Material
+              Add material
             </Button>
           </div>
         </fieldset>

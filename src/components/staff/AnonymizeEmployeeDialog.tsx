@@ -21,7 +21,7 @@ export function AnonymizeEmployeeDialog({
   return (
     <Modal isOpen onClose={close} eyebrow={employee.employeeCode} title={`Anonymize ${employee.fullName}`} closeLabel="Close anonymize dialog">
       <StaffForm
-        submitLabel="Anonymize Permanently" submitVariant="danger-outline" error={error} isSubmitting={isSubmitting} onCancel={close}
+        submitLabel="Anonymize permanently" submitVariant="danger-outline" error={error} isSubmitting={isSubmitting} onCancel={close}
         onSubmit={() => {
           const matches = code.trim().toUpperCase() === employee.employeeCode.toUpperCase()
           setCodeError(matches ? undefined : `Type ${employee.employeeCode} to confirm.`)

@@ -1,11 +1,10 @@
-import { ArrowRight, Check, Lock } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ANONYMIZED_PITCH_PROFILES } from '../../data/marketplaceData.ts'
 import type {
   AnonymizedPitchProfile,
   InvestorInterestRequest,
 } from '../../types/marketplace.ts'
-import { ActionCard } from '../shared/ActionCard.tsx'
-import { Badge } from '../ui/Badge.tsx'
+import { askingAmount, pitchColour, revenueBand, revenueScaleCrores } from '../../utils/marketplaceDisplay.ts'
 import { Button } from '../ui/Button.tsx'
 import { getButtonClasses } from '../ui/buttonStyles.ts'
 
@@ -15,84 +14,68 @@ export interface PitchProfileCardProps {
   onExpressInterest: (pitch: AnonymizedPitchProfile) => void
 }
 
+/** Every bar uses the same scale, so the shops can be compared. */
+const SCALE_CRORES = revenueScaleCrores(ANONYMIZED_PITCH_PROFILES)
+
 export function PitchProfileCard({
   pitch,
   submittedRequest,
   onExpressInterest,
 }: PitchProfileCardProps) {
+  const band = revenueBand(pitch.annualRevenueRange, SCALE_CRORES)
   return (
-    <ActionCard
-      eyebrow={pitch.eyebrow}
-      title={pitch.sectorTitle}
-      subtitle={pitch.coarseLocation}
-      statusBadge={
-        <Badge variant={pitch.trustBadgeVariant}>
-          {pitch.trustBadgeLabel}
-        </Badge>
-      }
-      metrics={[
-        {
-          label: 'Illustrative Annual Revenue',
-          value: pitch.annualRevenueRange,
-          tone: 'default',
-        },
-        {
-          label: 'Illustrative EBITDA Margin',
-          value: pitch.ebitdaMarginLabel,
-          tone: 'success',
-        },
-      ]}
-      footerLeft={
-        <div className="flex flex-col gap-0.5">
-          <span className="font-title text-title-md text-on-surface tabular-nums">
-            {pitch.raiseAmountLabel}
-          </span>
-          <span className="font-label text-label-sm text-on-surface-variant">
-            {pitch.raiseStructureLabel}
-          </span>
-        </div>
-      }
-      footerActions={
-        submittedRequest ? (
-          <Link
-            to="/marketplace/interests"
-            className={getButtonClasses({
-              variant: 'success-container',
-              size: 'md',
-            })}
-          >
-            <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Sent • View My Interests</span>
-            <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-          </Link>
-        ) : (
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => onExpressInterest(pitch)}
-          >
-            Express Investor Interest
-          </Button>
-        )
-      }
-    >
-      <div className="flex flex-col gap-gutter-sm">
+    <article aria-label={pitch.eyebrow} className="min-w-0 rounded-xl overflow-hidden bg-surface-container text-on-surface grid grid-cols-1 sm:grid-cols-[11rem_minmax(0,1fr)]">
+      <div className={`${pitchColour(pitch.id, ANONYMIZED_PITCH_PROFILES)} text-chocolate p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-md`}>
+        <p className="font-mono text-mono-md font-bold">{pitch.id}</p>
         <div>
-          <span className="font-label text-label-sm text-on-surface-variant block">
-            GROWTH OPPORTUNITY
-          </span>
-          <p className="font-body text-body-md text-on-surface-variant mt-gutter-xs">
-            {pitch.growthOpportunity}
-          </p>
-        </div>
-
-        <div className="rounded bg-surface-container-low border border-outline-variant px-gutter-sm py-gutter-xs flex items-center gap-gutter-xs">
-          <Lock className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
-          <span className="font-label text-label-sm text-on-surface-variant">
-            Identity, owner name &amp; contact details stay concealed until owner grants consent.
-          </span>
+          <p className="font-body text-body-md">Asking for</p>
+          <p className="font-headline text-headline-lg-mobile tabular-nums">{askingAmount(pitch)}</p>
+          <p className="font-body text-body-md">{pitch.raiseStructureLabel}</p>
         </div>
       </div>
-    </ActionCard>
+
+      <div className="min-w-0 p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md">
+        <div>
+          <h3 className="font-headline text-headline-sm break-words">{pitch.sectorTitle}</h3>
+          <p className="font-body text-body-md text-on-surface-variant">{pitch.coarseLocation}</p>
+        </div>
+        <dl className="flex flex-col gap-gutter-sm">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-gutter-md">
+              <dt className="font-body text-body-md">Yearly sales (illustrative)</dt>
+              <dd className="font-label text-label-lg font-bold tabular-nums">{pitch.annualRevenueRange}</dd>
+            </div>
+            {band ? (
+              <div aria-hidden="true" className="pt-gutter-xs">
+                <div className="relative h-2.5 rounded-full bg-outline-variant">
+                  <div className="absolute inset-y-0 rounded-full bg-orange" style={{ left: `${band.left}%`, width: `${band.width}%` }} />
+                </div>
+                <div className="flex justify-between font-body text-body-sm text-on-surface-variant tabular-nums">
+                  <span>₹0</span>
+                  <span>₹{SCALE_CRORES}Cr</span>
+                </div>
+              </div>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-gutter-md">
+            <dt className="font-body text-body-md">EBITDA margin (illustrative)</dt>
+            <dd className="font-label text-label-lg font-bold tabular-nums">{pitch.ebitdaMarginLabel}</dd>
+          </div>
+        </dl>
+        <p className="font-body text-body-md text-on-surface-variant">{pitch.growthOpportunity}</p>
+        <div className="mt-auto flex flex-col gap-gutter-sm">
+          <p className="font-body text-body-sm text-on-surface-variant">{pitch.trustBadgeLabel}</p>
+          {submittedRequest ? (
+            <Link to="/marketplace/interests" className={getButtonClasses({ variant: 'secondary', fullWidth: true })}>
+              Sent, see my interests
+            </Link>
+          ) : (
+            <Button fullWidth aria-label={`I am interested in ${pitch.eyebrow}`} onClick={() => onExpressInterest(pitch)}>
+              I am interested
+            </Button>
+          )}
+        </div>
+      </div>
+    </article>
   )
 }

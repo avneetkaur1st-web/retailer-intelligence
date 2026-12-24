@@ -15,7 +15,7 @@ export function SearchInput({
   onChange,
   onClear,
   label = 'Search',
-  placeholder = 'Search...',
+  placeholder = 'Search…',
   disabled = false,
   id,
   className = '',

@@ -1,4 +1,3 @@
-import { PackagePlus, Pencil } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ProductUpdateResult } from '../../services/inventoryService.ts'
 import type { ProductFormInput, ProductRecord } from '../../types/inventory.ts'
@@ -226,7 +225,7 @@ function ProductFormBody({
       {isEditMode && editingProduct ? (
         <StatusBanner
           tone="info"
-          description="SKU codes are permanent and opening/current stock cannot be edited here. Use Adjust Stock to record stock changes in the audit ledger."
+          description="The SKU cannot change. To change the stock, use Adjust stock, so the reason is kept."
         />
       ) : null}
 
@@ -238,7 +237,7 @@ function ProductFormBody({
             htmlFor={skuId}
             className="font-label text-label-sm text-on-surface"
           >
-            SKU Code
+            SKU
           </label>
           <input
             id={skuId}
@@ -273,8 +272,8 @@ function ProductFormBody({
             placeholder="e.g., Staples & Oils"
             className={INPUT_CLASSES}
           />
-          <label className="flex flex-col gap-gutter-xs">
-            Product classification
+          <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface">
+            Kind of product
             <select className={INPUT_CLASSES} value={form.productClassification} disabled={isSubmitting}
               onChange={(e) => {
                 const value = e.target.value as NonNullable<ProductFormInput['productClassification']>
@@ -302,7 +301,7 @@ function ProductFormBody({
           htmlFor={nameId}
           className="font-label text-label-sm text-on-surface"
         >
-          Product Name
+          Product name
         </label>
         <input
           id={nameId}
@@ -323,7 +322,7 @@ function ProductFormBody({
             htmlFor={costId}
             className="font-label text-label-sm text-on-surface"
           >
-            Unit Cost (₹)
+            Costs you (₹)
           </label>
           <input
             id={costId}
@@ -344,7 +343,7 @@ function ProductFormBody({
             htmlFor={priceId}
             className="font-label text-label-sm text-on-surface"
           >
-            Selling Price (₹)
+            Sells for (₹)
           </label>
           <input
             id={priceId}
@@ -366,7 +365,7 @@ function ProductFormBody({
             htmlFor={unitId}
             className="font-label text-label-sm text-on-surface"
           >
-            Unit Label
+            Unit
           </label>
           <input
             id={unitId}
@@ -388,7 +387,7 @@ function ProductFormBody({
             htmlFor={reasonId}
             className="font-label text-label-sm text-on-surface"
           >
-            Reason for Cost Change
+            Why did the cost change?
           </label>
           <input
             id={reasonId}
@@ -411,8 +410,8 @@ function ProductFormBody({
             className="font-label text-label-sm text-on-surface"
           >
             {isEditMode
-              ? 'Current Stock (Read-only)'
-              : 'Opening Stock (up to 3 decimals)'}
+              ? 'Stock now (cannot change here)'
+              : 'Stock now (up to 3 decimals)'}
           </label>
           <input
             id={stockId}
@@ -434,7 +433,7 @@ function ProductFormBody({
             htmlFor={thresholdId}
             className="font-label text-label-sm text-on-surface"
           >
-            Reorder Threshold (optional)
+            Reorder level (optional)
           </label>
           <input
             id={thresholdId}
@@ -456,7 +455,7 @@ function ProductFormBody({
           htmlFor={tipId}
           className="font-label text-label-sm text-on-surface"
         >
-          Recovery / Merchandising Note (optional)
+          Tip for clearing slow stock (optional)
         </label>
         <input
           id={tipId}
@@ -465,7 +464,7 @@ function ProductFormBody({
           value={form.recoveryTip}
           onChange={(e) => updateField('recoveryTip', e.target.value)}
           disabled={isSubmitting}
-          placeholder="Optional note for slow-moving stock clearance"
+          placeholder="e.g., Bundle with tea"
           className={INPUT_CLASSES}
         />
       </div>
@@ -485,16 +484,9 @@ function ProductFormBody({
           variant="primary"
           size="md"
           isLoading={isSubmitting}
-          loadingText={isEditMode ? 'Saving changes...' : 'Adding SKU...'}
-          leftIcon={
-            isEditMode ? (
-              <Pencil className="w-4 h-4" />
-            ) : (
-              <PackagePlus className="w-4 h-4" />
-            )
-          }
+          loadingText={isEditMode ? 'Saving…' : 'Adding…'}
         >
-          {isEditMode ? 'Save Product Details' : 'Create Product'}
+          {isEditMode ? 'Save details' : 'Add product'}
         </Button>
       </div>
     </form>
@@ -516,13 +508,8 @@ export function ProductFormModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      eyebrow={isEditMode ? editingProduct.sku : 'NEW SKU'}
-      title={isEditMode ? 'Edit Product Details' : 'Add New Product'}
-      subtitle={
-        isEditMode
-          ? 'Update product pricing, category, or reorder point.'
-          : 'Create a new SKU in your store ledger. Opening stock logs automatically as an initial import movement.'
-      }
+      eyebrow={isEditMode ? editingProduct.productName : undefined}
+      title={isEditMode ? 'Edit details' : 'Add product'}
       size="lg"
       borderTone="highlighted"
       closeLabel={isEditMode ? 'Close edit product dialog' : 'Close add product dialog'}

@@ -1,16 +1,18 @@
-import { Loader2, Package, Plus, RefreshCw, SearchX } from 'lucide-react'
+import { Loader2, Plus, RefreshCw } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import type { PosCatalogProduct, PosCatalogStatus } from '../../hooks/usePosCatalog.ts'
 import { formatPaiseInr, parseUnitPriceToPaise } from '../../utils/money.ts'
 import { findLine, quantityText, type PosCart } from '../../utils/posCart.ts'
-import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { SearchInput } from '../ui/SearchInput.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
+import { filterByCategory, listCategories } from './posCategories.ts'
 
 export interface PosProductPickerProps {
   readonly status: PosCatalogStatus
   readonly message: string | null
-  readonly totalProducts: number
+  readonly products: readonly PosCatalogProduct[]
+  /** `products` narrowed by the search text. */
   readonly filteredProducts: readonly PosCatalogProduct[]
   readonly searchQuery: string
   readonly cart: PosCart
@@ -24,13 +26,13 @@ function formatCatalogPrice(rawPrice: number | string | null): string {
   if (rawPrice === null) return 'Price unavailable'
   const parsed = parseUnitPriceToPaise(rawPrice)
   if (!parsed.ok) return 'Price unavailable'
-  return formatPaiseInr(parsed.value, { fixedDecimals: true })
+  return formatPaiseInr(parsed.value)
 }
 
 export function PosProductPicker({
   status,
   message,
-  totalProducts,
+  products,
   filteredProducts,
   searchQuery,
   cart,
@@ -41,50 +43,91 @@ export function PosProductPicker({
 }: PosProductPickerProps) {
   const isInitialLoading = status === 'loading'
   const isRefreshing = status === 'refreshing'
+  const totalProducts = products.length
   const hasProducts = totalProducts > 0
 
+  const [chosenCategory, setChosenCategory] = useState<string | null>(null)
+  const categories = useMemo(() => listCategories(products), [products])
+  // A category that has left the catalogue falls back to everything.
+  const category =
+    chosenCategory !== null && categories.includes(chosenCategory)
+      ? chosenCategory
+      : null
+  const visibleProducts = useMemo(
+    () => filterByCategory(filteredProducts, category),
+    [filteredProducts, category],
+  )
+  const isNarrowed = searchQuery.trim() !== '' || category !== null
+
+  const showEverything = () => {
+    onSearchChange('')
+    setChosenCategory(null)
+  }
+
   return (
-    <section
-      aria-label="Product catalogue"
-      className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-        <div className="flex items-center gap-gutter-sm">
-          <h2 className="font-title text-title-md text-on-surface">
-            Product Catalogue
+    <section aria-label="Product catalogue" className="flex flex-col gap-gutter-md">
+      <div className="flex flex-wrap items-center gap-gutter-sm sm:gap-gutter-md">
+        <div className="mr-auto min-w-0">
+          <h2 className="font-headline text-headline-md text-on-surface">
+            Products
           </h2>
           {hasProducts ? (
-            <Badge variant="neutral">
-              {searchQuery.trim()
-                ? `${filteredProducts.length} of ${totalProducts}`
+            <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+              {isNarrowed
+                ? `${visibleProducts.length} of ${totalProducts}`
                 : `${totalProducts} active`}
-            </Badge>
+            </p>
           ) : null}
         </div>
 
+        <SearchInput
+          value={searchQuery}
+          onChange={onSearchChange}
+          label="Search products"
+          placeholder="Type a name or SKU"
+          disabled={isInitialLoading || status === 'unavailable'}
+          className="order-last sm:order-none basis-full sm:basis-64 max-w-none sm:max-w-md"
+        />
+
         <Button
           variant="secondary"
-          size="sm"
+          size="md"
+          className="px-gutter-md!"
           leftIcon={
             <RefreshCw
-              className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+              className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
             />
           }
           disabled={isInitialLoading || isRefreshing || status === 'unavailable'}
           onClick={onReload}
         >
-          {isRefreshing ? 'Refreshing...' : 'Refresh'}
+          {isRefreshing ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>
 
-      <SearchInput
-        value={searchQuery}
-        onChange={onSearchChange}
-        label="Search products"
-        placeholder="Search by product name or SKU..."
-        disabled={isInitialLoading || status === 'unavailable'}
-        className="max-w-none w-full"
-      />
+      {categories.length > 1 ? (
+        <div
+          role="group"
+          aria-label="Product category"
+          className="flex gap-gutter-sm overflow-x-auto p-0.5 -m-0.5"
+        >
+          {[null, ...categories].map((option) => (
+            <button
+              key={option ?? ''}
+              type="button"
+              aria-pressed={option === category}
+              onClick={() => setChosenCategory(option)}
+              className={`min-h-10 shrink-0 rounded px-gutter-md font-label text-label-lg cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                option === category
+                  ? 'bg-chocolate text-cream'
+                  : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
+              }`}
+            >
+              {option ?? 'Everything'}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {status === 'stale' && message ? (
         <StatusBanner
@@ -120,118 +163,127 @@ export function PosProductPicker({
         <div
           role="status"
           aria-live="polite"
-          className="rounded bg-surface-container border border-outline-variant p-gutter-xl flex items-center justify-center gap-gutter-sm text-on-surface-variant"
+          className="rounded-lg bg-surface-container p-gutter-xl flex items-center justify-center gap-gutter-sm text-on-surface-variant"
         >
           <Loader2
             className="w-5 h-5 animate-spin text-accent shrink-0"
             aria-hidden="true"
           />
           <span className="font-label text-label-lg">
-            Loading store products...
+            Loading store products…
           </span>
         </div>
       ) : status === 'empty' ? (
-        <div className="rounded bg-surface-container border border-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-          <Package
-            className="w-8 h-8 text-on-surface-variant"
-            aria-hidden="true"
-          />
-          <p className="font-title text-title-md text-on-surface">
+        <div className="rounded-lg bg-surface-container p-gutter-xl flex flex-col gap-gutter-xs">
+          <p className="font-title text-title-lg text-on-surface">
             No active products
           </p>
-          <p className="font-body text-body-md text-on-surface-variant max-w-md">
+          <p className="font-body text-body-md text-on-surface-variant">
             Add active products in Inventory Management to sell them at the POS.
           </p>
         </div>
-      ) : hasProducts && filteredProducts.length === 0 ? (
-        <div className="rounded bg-surface-container border border-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-          <SearchX
-            className="w-8 h-8 text-on-surface-variant"
-            aria-hidden="true"
-          />
-          <p className="font-title text-title-md text-on-surface">
+      ) : hasProducts && visibleProducts.length === 0 ? (
+        <div className="rounded-lg bg-surface-container p-gutter-xl flex flex-col items-start gap-gutter-xs">
+          <p className="font-title text-title-lg text-on-surface">
             No matching products
           </p>
-          <p className="font-body text-body-md text-on-surface-variant">
-            No active products match &ldquo;{searchQuery.trim()}&rdquo;.
+          <p className="font-body text-body-md text-on-surface-variant break-words max-w-full">
+            {searchQuery.trim()
+              ? `No active products match “${searchQuery.trim()}”${category !== null ? ` in ${category}` : ''}.`
+              : `No active products in ${category}.`}
           </p>
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => onSearchChange('')}
+            className="mt-gutter-sm"
+            onClick={showEverything}
           >
             Clear Search
           </Button>
         </div>
-      ) : filteredProducts.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm max-h-[36rem] overflow-y-auto pr-gutter-xs">
-          {filteredProducts.map((product) => {
+      ) : visibleProducts.length > 0 ? (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-gutter-sm sm:gap-3 max-lg:max-h-[36rem] max-lg:overflow-y-auto max-lg:p-0.5 max-lg:-m-0.5">
+          {visibleProducts.map((product) => {
             const cartLine = findLine(cart, product.id)
             const outOfStockHint =
               product.stockMilli !== null && product.stockMilli <= 0n
             const stockLabel =
               product.stockMilli === null
                 ? 'Stock unknown'
-                : `${quantityText(product.stockMilli)} ${product.unitLabel}`
+                : outOfStockHint
+                  ? `Out of stock (${quantityText(product.stockMilli)} ${product.unitLabel})`
+                  : `${quantityText(product.stockMilli)} ${product.unitLabel} left`
+            const cartQuantity = cartLine
+              ? cartLine.quantityInput || '?'
+              : null
 
             return (
-              <div
+              <li
                 key={product.id}
-                className="rounded bg-surface-container border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm hover:border-outline transition-colors duration-state-change ease-state-change"
+                className={`min-w-0 min-h-36 rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-md transition-colors duration-state-change ${
+                  cartLine ? 'bg-golden' : 'bg-surface-container'
+                }`}
               >
-                <div className="flex items-start justify-between gap-gutter-sm">
-                  <div className="min-w-0">
-                    <p className="font-title text-title-md text-on-surface break-words">
-                      {product.productName}
-                    </p>
-                    <p className="font-label text-label-sm text-on-surface-variant mt-0.5 break-words">
-                      SKU: <span className="font-mono">{product.sku}</span>
-                      {product.category ? ` • ${product.category}` : ''}
-                    </p>
-                  </div>
-
-                  {cartLine ? (
-                    <Badge variant="accent">
-                      In cart: {cartLine.quantityInput || '?'}
-                    </Badge>
-                  ) : null}
+                <div className="min-w-0">
+                  <p className="font-title text-title-md text-on-surface break-words">
+                    {product.productName}
+                  </p>
+                  <p
+                    className={`font-body text-body-sm tabular-nums ${
+                      outOfStockHint
+                        ? 'font-bold text-on-error-container'
+                        : cartLine
+                          ? 'text-on-surface'
+                          : 'text-on-surface-variant'
+                    }`}
+                  >
+                    {stockLabel}
+                  </p>
+                  <p
+                    className={`font-mono text-mono-sm break-all ${cartLine ? 'text-on-surface' : 'text-on-surface-variant'}`}
+                  >
+                    {product.sku}
+                  </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline-variant">
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-mono tabular-nums text-title-md text-on-surface">
+                <div className="flex items-end justify-between gap-gutter-sm">
+                  <p className="min-w-0 text-on-surface">
+                    <span className="block font-headline text-headline-sm sm:text-[26px] font-extrabold tabular-nums break-words">
                       {formatCatalogPrice(product.catalogPrice)}
-                      <span className="font-label text-label-sm text-on-surface-variant">
-                        {' '}
-                        / {product.unitLabel}
-                      </span>
                     </span>
                     <span
-                      className={`font-label text-label-sm ${
-                        outOfStockHint
-                          ? 'text-warning'
-                          : 'text-on-surface-variant'
-                      }`}
+                      className={`font-body text-body-sm ${cartLine ? 'text-on-surface' : 'text-on-surface-variant'}`}
                     >
-                      {outOfStockHint ? `Out of stock (${stockLabel})` : stockLabel}
+                      per {product.unitLabel}
                     </span>
-                  </div>
+                  </p>
 
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    leftIcon={<Plus className="w-4 h-4" />}
+                  <button
+                    type="button"
                     disabled={disabled}
-                    aria-label={`Add ${product.productName} to cart`}
+                    aria-label={
+                      cartQuantity === null
+                        ? `Add ${product.productName} to cart`
+                        : `Add ${product.productName} to cart, ${cartQuantity} in cart`
+                    }
                     onClick={() => onAddProduct(product.id)}
+                    className={`min-h-11 min-w-11 shrink-0 rounded px-gutter-sm inline-flex items-center justify-center font-label text-label-lg font-bold tabular-nums cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+                      cartQuantity === null
+                        ? 'bg-peach text-chocolate hover:bg-apricot'
+                        : 'bg-chocolate text-cream hover:bg-chocolate/85'
+                    }`}
                   >
-                    Add
-                  </Button>
+                    {cartQuantity === null ? (
+                      <Plus className="w-5 h-5" aria-hidden="true" />
+                    ) : (
+                      `× ${cartQuantity}`
+                    )}
+                  </button>
                 </div>
-              </div>
+              </li>
             )
           })}
-        </div>
+        </ul>
       ) : null}
     </section>
   )

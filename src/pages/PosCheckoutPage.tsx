@@ -284,18 +284,6 @@ export function PosCheckoutPage() {
 
   return (
     <div className="flex flex-col gap-gutter-lg">
-      <div className="pos-print-hidden print:hidden flex flex-col gap-gutter-xs">
-        <p className="font-label text-label-sm uppercase tracking-wider text-accent">
-          POINT OF SALE
-        </p>
-        <h2 className="font-headline text-headline-sm text-on-surface">
-          {business ? `${business.storeName} — Counter Checkout` : 'POS Checkout'}
-        </h2>
-        <p className="font-body text-body-md text-on-surface-variant">
-          Search active products, adjust quantities, choose a payment method, and record sales safely.
-        </p>
-      </div>
-
       <PosCheckoutFeedback
         state={checkout.state}
         notice={checkout.notice}
@@ -326,12 +314,12 @@ export function PosCheckoutPage() {
         }}
       />
 
-      <div className="pos-print-hidden print:hidden grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-        <div className="lg:col-span-7 min-w-0">
+      <div className="pos-print-hidden print:hidden grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_26rem] gap-gutter-lg items-start">
+        <div className="min-w-0">
           <PosProductPicker
             status={catalog.status}
             message={catalog.message}
-            totalProducts={catalog.products.length}
+            products={catalog.products}
             filteredProducts={filteredProducts}
             searchQuery={searchQuery}
             cart={cart}
@@ -344,7 +332,7 @@ export function PosCheckoutPage() {
           />
         </div>
 
-        <div className="lg:col-span-5 min-w-0">
+        <div className="min-w-0 lg:sticky lg:top-22 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto rounded-xl">
           <PosCartPanel
             cart={cart}
             cartEstimate={cartEstimate}

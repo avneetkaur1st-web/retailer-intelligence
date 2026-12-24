@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { definePurchaseUnit, loadPurchaseUnits, type PurchaseUnit } from '../../services/stockReceiptService.ts'
 import type { ProductRecord } from '../../types/inventory.ts'
 import { Button } from '../ui/Button.tsx'
+import { RECEIPT_INPUT_CLASSES, RECEIPT_LABEL_CLASSES } from './stockDisplay.ts'
 
-const inputClass = 'w-full rounded border border-outline-variant bg-surface-container px-3 py-2 text-on-surface'
 const standardUnits = ['units', 'kg', 'g', 'L', 'mL', 'm', 'cm', 'mm']
 
 export function ReceiptPurchaseFields({ product, cost, setCost, unitId, setUnitId, disabled }: {
@@ -37,27 +37,27 @@ export function ReceiptPurchaseFields({ product, cost, setCost, unitId, setUnitI
       setUnits(loaded.units); setError(loaded.error); setAdding(false)
     } catch { setError('Purchase unit save could not be confirmed.') } finally { setSaving(false) }
   }
-  return <div className="grid gap-2">
-    <label>Purchase unit
-      <select className={inputClass} disabled={disabled} value={unitId ?? ''} onChange={e => setUnitId(e.target.value || null)}>
+  return <div className="flex flex-col items-stretch gap-gutter-md">
+    <label className={RECEIPT_LABEL_CLASSES}>Purchase unit
+      <select className={RECEIPT_INPUT_CLASSES} disabled={disabled} value={unitId ?? ''} onChange={e => setUnitId(e.target.value || null)}>
         <option value="">Stock unit ({product.unitLabel})</option>
         {units.map(u => <option key={u.id} value={u.id}>{u.label} (1 = {u.factor} {product.unitLabel})</option>)}
       </select>
     </label>
-    <label>Purchase price (₹ per selected unit)
-      <input className={inputClass} inputMode="decimal" value={cost} onChange={e => setCost(e.target.value)} disabled={disabled} placeholder="Required, 0 for free stock" />
+    <label className={RECEIPT_LABEL_CLASSES}>Purchase price (₹ per selected unit)
+      <input className={RECEIPT_INPUT_CLASSES} inputMode="decimal" value={cost} onChange={e => setCost(e.target.value)} disabled={disabled} placeholder="Required, 0 for free stock" />
     </label>
-    <p className="text-xs text-on-surface-variant">Stock remains in {product.unitLabel}. Weighted-average cost updates when receipt cost changes.</p>
-    <Button variant="secondary" size="sm" disabled={disabled || saving} onClick={() => setAdding(!adding)}>{adding ? 'Cancel conversion' : 'Add purchase unit'}</Button>
-    {adding && <div className="grid gap-2 border border-outline-variant p-3 rounded">
-      <label>Purchase label<input className={inputClass} value={label} onChange={e => setLabel(e.target.value)} maxLength={32} /></label>
-      <label>Conversion kind<select className={inputClass} value={standard} onChange={e => {setStandard(e.target.value); if (e.target.value) setLabel(e.target.value)}}>
-        <option value="">SKU-specific package</option>
+    <p className="font-body text-body-sm text-on-surface-variant">Stock stays in {product.unitLabel}. If the price is different, the product’s cost becomes the average of old and new stock.</p>
+    <Button variant="secondary" size="sm" className="self-start" disabled={disabled || saving} onClick={() => setAdding(!adding)}>{adding ? 'Cancel purchase unit' : 'Add purchase unit'}</Button>
+    {adding && <div className="flex flex-col items-stretch gap-gutter-md rounded-xl bg-peach p-gutter-md">
+      <label className={RECEIPT_LABEL_CLASSES}>Name of the unit<input className={RECEIPT_INPUT_CLASSES} value={label} onChange={e => setLabel(e.target.value)} maxLength={32} /></label>
+      <label className={RECEIPT_LABEL_CLASSES}>Kind of unit<select className={RECEIPT_INPUT_CLASSES} value={standard} onChange={e => {setStandard(e.target.value); if (e.target.value) setLabel(e.target.value)}}>
+        <option value="">A pack of this product</option>
         {standardUnits.map(u => <option key={u} value={u}>Standard: {u}</option>)}
       </select></label>
-      <label>Stock units per purchase unit<input className={inputClass} inputMode="decimal" value={factor} onChange={e => setFactor(e.target.value)} /></label>
-      <Button variant="secondary" size="sm" disabled={saving || disabled} onClick={() => void save()}>Save immutable conversion</Button>
+      <label className={RECEIPT_LABEL_CLASSES}>{product.unitLabel} in one purchase unit<input className={RECEIPT_INPUT_CLASSES} inputMode="decimal" value={factor} onChange={e => setFactor(e.target.value)} /></label>
+      <Button variant="secondary" size="sm" disabled={saving || disabled} onClick={() => void save()}>Save purchase unit</Button>
     </div>}
-    {error && <p role="alert" className="text-sm text-error">{error}</p>}
+    {error && <p role="alert" className="font-body text-body-sm text-error">{error}</p>}
   </div>
 }

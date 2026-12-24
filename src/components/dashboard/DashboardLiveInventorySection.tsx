@@ -1,18 +1,4 @@
-import {
-  Activity,
-  AlertTriangle,
-  ArchiveX,
-  ArrowRight,
-  Banknote,
-  Check,
-  Database,
-  Loader2,
-  Package,
-  PackageSearch,
-  RefreshCw,
-  ShieldAlert,
-  TrendingUp,
-} from 'lucide-react'
+import { Check, RefreshCw } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import type {
@@ -34,29 +20,21 @@ import {
   evaluateStockStatus,
   getEffectiveReorderThreshold,
 } from '../../utils/inventoryStatus.ts'
-import { KpiCard } from '../shared/KpiCard.tsx'
+import { Panel, PANEL_LINK_CLASSES } from '../shared/Panel.tsx'
 import { Badge, type BadgeVariant } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { getButtonClasses } from '../ui/buttonStyles.ts'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
 
-export interface DashboardLiveInventorySectionProps {
+export interface DashboardLowStockPanelProps {
   readonly storeName: string
   readonly products: readonly ProductRecord[]
   readonly reorderItems: readonly ReorderQueueItemRecord[]
-  readonly movements: readonly InventoryMovementRecord[]
   readonly thresholds: InventoryThresholds
-  readonly overview: InventoryOverviewStats
   readonly recommendations: readonly SmartReorderRecommendation[]
-  readonly topDeadStock: readonly DeadStockProductSummary[]
-  readonly insights: readonly InventoryInsightRecord[]
-  readonly movementSummary: InventoryMovementSummary
   readonly isInventoryLoading: boolean
   readonly inventoryError: string | null
-  readonly isMovementsLoading: boolean
-  readonly movementsError: string | null
   readonly onRetryInventory: () => Promise<void>
-  readonly onRetryMovements: () => Promise<void>
   readonly queueingProductId: string | null
   readonly reorderFeedback: {
     readonly tone: 'success' | 'info' | 'error'
@@ -67,6 +45,19 @@ export interface DashboardLiveInventorySectionProps {
     item: ProductRecord,
     suggestedQuantityOverride?: number,
   ) => Promise<{ error: string | null }>
+}
+
+export interface DashboardLiveInventorySectionProps {
+  readonly products: readonly ProductRecord[]
+  readonly movements: readonly InventoryMovementRecord[]
+  readonly thresholds: InventoryThresholds
+  readonly overview: InventoryOverviewStats
+  readonly topDeadStock: readonly DeadStockProductSummary[]
+  readonly insights: readonly InventoryInsightRecord[]
+  readonly movementSummary: InventoryMovementSummary
+  readonly isMovementsLoading: boolean
+  readonly movementsError: string | null
+  readonly onRetryMovements: () => Promise<void>
 }
 
 const INSIGHT_TONE_BADGE: Record<RuleInsightTone, BadgeVariant> = {
@@ -86,20 +77,20 @@ type ProductionMovementType =
 
 const MOVEMENT_TYPE_META: Record<
   FullMovementType | ProductionMovementType,
-  { readonly label: string; readonly variant: BadgeVariant }
+  { readonly label: string }
 > = {
-  initial_import: { label: 'Initial Import', variant: 'neutral' },
-  import_overwrite: { label: 'Import Overwrite', variant: 'neutral' },
-  restock: { label: 'Restock', variant: 'success' },
-  manual_adjustment: { label: 'Adjustment', variant: 'accent' },
-  sale: { label: 'Sale', variant: 'accent' },
-  return: { label: 'Return', variant: 'success' },
-  shrinkage: { label: 'Shrinkage', variant: 'error' },
-  production_output: { label: 'Produced', variant: 'success' },
-  production_consumption: { label: 'Used in Production', variant: 'accent' },
-  production_wastage: { label: 'Wasted in Production', variant: 'warning' },
-  production_correction: { label: 'Production Correction', variant: 'neutral' },
-  production_reversal: { label: 'Production Reversal', variant: 'neutral' },
+  initial_import: { label: 'Initial Import' },
+  import_overwrite: { label: 'Import Overwrite' },
+  restock: { label: 'Restock' },
+  manual_adjustment: { label: 'Adjustment' },
+  sale: { label: 'Sale' },
+  return: { label: 'Return' },
+  shrinkage: { label: 'Shrinkage' },
+  production_output: { label: 'Produced' },
+  production_consumption: { label: 'Used in Production' },
+  production_wastage: { label: 'Wasted in Production' },
+  production_correction: { label: 'Production Correction' },
+  production_reversal: { label: 'Production Reversal' },
 }
 
 function formatAgingSourceLabel(source: ProductRecord['agingSource']): string {
@@ -119,36 +110,21 @@ function formatShortTimestamp(isoString: string): string {
   })
 }
 
-export function DashboardLiveInventorySection({
+/** Products at or below their reorder level, with the reorder action. */
+export function DashboardLowStockPanel({
   storeName,
   products,
   reorderItems,
-  movements,
   thresholds,
-  overview,
   recommendations,
-  topDeadStock,
-  insights,
-  movementSummary,
   isInventoryLoading,
   inventoryError,
-  isMovementsLoading,
-  movementsError,
   onRetryInventory,
-  onRetryMovements,
   queueingProductId,
   reorderFeedback,
   onDismissReorderFeedback,
   onQueueReorder,
-}: DashboardLiveInventorySectionProps) {
-  const productById = useMemo(() => {
-    const map = new Map<string, ProductRecord>()
-    for (const product of products) {
-      map.set(product.id, product)
-    }
-    return map
-  }, [products])
-
+}: DashboardLowStockPanelProps) {
   const recommendationByProductId = useMemo(() => {
     const map = new Map<string, SmartReorderRecommendation>()
     for (const rec of recommendations) {
@@ -201,613 +177,505 @@ export function DashboardLiveInventorySection({
       })
   }, [products, thresholds])
 
-  const recentMovements = useMemo(() => movements.slice(0, 5), [movements])
-
-  return (
-    <section
-      aria-label="Live Store Inventory Intelligence"
-      className="flex flex-col gap-gutter-lg"
-    >
-      <StatusBanner
-        tone="info"
-        icon={<Database className="w-4 h-4 text-accent" />}
-        description={`Live Inventory Intelligence for ${storeName} — valuation, stock health, threshold reorder alerts, rule-based diagnostics, and audited movements come directly from Supabase PostgreSQL.`}
-        badge={<Badge variant="success">Supabase Live</Badge>}
-        actions={
-          <Link
-            to="/inventory"
-            className={getButtonClasses({ variant: 'secondary', size: 'sm' })}
-          >
-            Open Inventory Ledger
-          </Link>
-        }
-      />
-
-      {/* Live Inventory KPI Strip */}
-      <section
-        aria-label="Live Inventory Key Performance Indicators"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch"
-      >
-        <KpiCard
-          label="Inventory Cost Value"
-          value={formatInr(overview.totalCostValue)}
-          delta={`${overview.totalSkus.toLocaleString('en-IN')} active SKUs`}
-          deltaTone="accent"
-          icon={<Banknote className="w-5 h-5" />}
-          iconTone="accent"
-          isLoading={isInventoryLoading}
-        />
-        <KpiCard
-          label="Potential Retail Value"
-          value={formatInr(overview.potentialRetailValue)}
-          delta="Not actual sales"
-          deltaTone="default"
-          icon={<TrendingUp className="w-5 h-5" />}
-          iconTone="electric-blue"
-          isLoading={isInventoryLoading}
-        />
-        <KpiCard
-          label="Low-Stock SKUs"
-          value={overview.lowStockCount.toLocaleString('en-IN')}
-          valueTone="warning"
-          delta={`≤ ${thresholds.defaultReorderThreshold} default`}
-          deltaTone="warning"
-          icon={<AlertTriangle className="w-5 h-5" />}
-          iconTone="warning"
-          isLoading={isInventoryLoading}
-        />
-        <KpiCard
-          label="Dead-Stock SKUs"
-          value={overview.deadStockCount.toLocaleString('en-IN')}
-          valueTone="error"
-          delta={`${formatInr(overview.deadStockValue)} • ${thresholds.deadStockMinDaysUnsold}d+`}
-          deltaTone="error"
-          icon={<ArchiveX className="w-5 h-5" />}
-          iconTone="error"
-          isLoading={isInventoryLoading}
-        />
-      </section>
-
-      {!isInventoryLoading && !inventoryError && products.length > 0 ? (
-        <div className="rounded-md bg-surface-container border border-outline-variant px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
-          <div className="flex flex-wrap items-center gap-gutter-sm">
-            <Badge variant="neutral">Stock Valuation Context</Badge>
-            <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-              Potential Unrealized Gross Profit:{' '}
-              <span
-                className={
-                  overview.potentialUnrealizedGrossProfit < 0
-                    ? 'text-error font-title text-title-md'
-                    : 'text-success font-title text-title-md'
-                }
-              >
-                {formatInr(overview.potentialUnrealizedGrossProfit)}
-              </span>{' '}
-              ({formatMarginPercent(overview.weightedMarginPercent)} weighted
-              margin •{' '}
-              <span className="text-on-surface">not realized sales profit</span>)
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-gutter-xs">
-            <Badge variant="success">{overview.healthyCount} Healthy</Badge>
-            <Badge variant="warning">{overview.lowStockCount} Low</Badge>
-            <Badge variant="error">{overview.deadStockCount} Dead</Badge>
-          </div>
-        </div>
-      ) : null}
-
-      {isInventoryLoading ? (
-        <section
+  if (isInventoryLoading) {
+    return (
+      <Panel title="Running low">
+        <p
           role="status"
           aria-live="polite"
-          className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl flex items-center justify-center gap-gutter-sm text-on-surface-variant"
+          className="pt-gutter-sm font-body text-body-md text-on-surface-variant"
         >
-          <Loader2
-            className="w-5 h-5 animate-spin text-accent shrink-0"
-            aria-hidden="true"
-          />
-          <span className="font-label text-label-lg">
-            Loading live inventory intelligence from Supabase...
-          </span>
-        </section>
-      ) : inventoryError ? (
-        <StatusBanner
-          tone="error"
-          description={inventoryError}
-          actions={
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<RefreshCw className="w-4 h-4" />}
-              onClick={() => {
-                void onRetryInventory()
-              }}
-            >
-              Retry Load
-            </Button>
-          }
-        />
-      ) : products.length === 0 ? (
-        <section className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
-          <div className="w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-accent">
-            <PackageSearch className="w-6 h-6" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col gap-gutter-xs max-w-lg">
-            <h2 className="font-title text-title-lg text-on-surface">
-              No live products in {storeName} yet
-            </h2>
-            <p className="font-body text-body-md text-on-surface-variant">
-              Add your first SKU, upload a Tally/Marg spreadsheet, or load
-              illustrative sample store data in Inventory Management to populate
-              live stock intelligence.
-            </p>
-          </div>
+          Loading your stock…
+        </p>
+      </Panel>
+    )
+  }
+
+  if (inventoryError) {
+    return (
+      <StatusBanner
+        tone="error"
+        description={inventoryError}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<RefreshCw className="w-4 h-4" />}
+            onClick={() => {
+              void onRetryInventory()
+            }}
+          >
+            Retry Load
+          </Button>
+        }
+      />
+    )
+  }
+
+  if (products.length === 0) {
+    return (
+      <Panel title={`No live products in ${storeName} yet`}>
+        <div className="pt-gutter-sm flex flex-col items-start gap-gutter-md">
+          <p className="font-body text-body-md text-on-surface-variant">
+            Add your first product, upload a Tally or Marg spreadsheet, or load
+            illustrative sample store data in Inventory Management.
+          </p>
           <Link
             to="/inventory"
             className={getButtonClasses({ variant: 'primary', size: 'md' })}
           >
             Go to Inventory Management
           </Link>
-        </section>
+        </div>
+      </Panel>
+    )
+  }
+
+  return (
+    <Panel
+      title={
+        lowStockProducts.length === 0
+          ? 'Nothing is running low'
+          : `${lowStockProducts.length} running low`
+      }
+      action={
+        <Link to="/inventory" className={PANEL_LINK_CLASSES}>
+          Open Reorder Queue
+        </Link>
+      }
+    >
+      {reorderFeedback ? (
+        <StatusBanner
+          tone={reorderFeedback.tone}
+          announce
+          description={reorderFeedback.text}
+          className="mt-gutter-sm"
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onDismissReorderFeedback}
+            >
+              Dismiss
+            </Button>
+          }
+        />
+      ) : null}
+
+      {lowStockProducts.length === 0 ? (
+        <p className="pt-gutter-sm font-body text-body-md text-on-surface-variant">
+          All active products that are still selling are above their reorder level.
+        </p>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
-          {/* Left 7 Cols: Dead-Stock Intelligence + Movement Audit Intelligence */}
-          <div className="xl:col-span-7 min-w-0 flex flex-col gap-gutter-lg">
-            {/* Dead-Stock Intelligence */}
-            <section className="rounded-md bg-surface-container border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
-              <header className="flex flex-wrap items-start justify-between gap-gutter-sm">
+        <ul
+          aria-label="Products running low"
+          tabIndex={0}
+          className="divide-y divide-outline-variant max-h-[24rem] overflow-y-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {lowStockProducts.map((item) => {
+            const threshold = getEffectiveReorderThreshold(item, thresholds)
+            const activeReorders = activeReordersByProductId.get(item.id)
+            const queuedEntry = activeReorders?.queuedEntry
+            const orderedCount = activeReorders?.orderedCount ?? 0
+            const orderedQuantity = activeReorders?.orderedQuantity ?? 0
+            const rec = recommendationByProductId.get(item.id)
+            const isOut = item.currentStock <= 0
+            // The mark in the middle of the bar is the reorder level.
+            const fill =
+              threshold > 0
+                ? Math.min(100, Math.max(0, (item.currentStock / threshold) * 50))
+                : 0
+
+            return (
+              <li
+                key={item.id}
+                className="py-gutter-sm grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-x-gutter-md gap-y-gutter-xs"
+              >
                 <div className="min-w-0">
-                  <h2 className="font-title text-title-lg text-on-surface flex items-center gap-gutter-xs">
-                    <ArchiveX
-                      className="w-5 h-5 text-error shrink-0"
-                      aria-hidden="true"
+                  <p className="font-body text-body-md text-on-surface break-words">
+                    {item.productName}
+                  </p>
+                  {orderedCount > 0 ? (
+                    <p className="font-body text-body-sm text-accent tabular-nums">
+                      {orderedQuantity} {item.unitLabel} ordered ({orderedCount})
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="col-start-1 row-start-2 sm:col-start-2 sm:row-start-1 min-w-0 flex flex-col gap-gutter-xs">
+                  <div
+                    aria-hidden="true"
+                    className="relative h-2 rounded-full bg-surface-container-highest"
+                  >
+                    <div
+                      className="h-full rounded-full bg-error"
+                      style={{ width: `${fill}%` }}
                     />
-                    Dead-Stock Intelligence ({thresholds.deadStockMinDaysUnsold}d+)
-                  </h2>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    {overview.deadStockCount > 0
-                      ? `${formatInr(overview.deadStockValue)} cost capital locked (${formatInr(overview.deadStockRetailValue)} potential retail) across ${overview.deadStockCount} active ${overview.deadStockCount === 1 ? 'SKU' : 'SKUs'}`
-                      : `No active SKUs currently exceed the ${thresholds.deadStockMinDaysUnsold}-day aging threshold.`}
+                    <span className="absolute -inset-y-1 left-1/2 w-0.5 bg-chocolate" />
+                  </div>
+                  <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    <span className="font-bold text-on-surface">
+                      {isOut ? 'Out of stock' : `${item.currentStock} ${item.unitLabel} left`}
+                    </span>
+                    , reorder at {threshold}
                   </p>
                 </div>
-                <Link
-                  to="/inventory"
-                  className="inline-flex items-center gap-gutter-xs text-accent font-label text-label-lg hover:underline shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
-                >
-                  <span>View All Inventory</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-              </header>
 
-              <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-on-surface">
-                  Aging Source Transparency ({overview.deadStockCount} Dead /{' '}
-                  {overview.totalSkus} Active SKUs)
-                </span>
-                <div className="flex flex-wrap gap-gutter-xs">
-                  <Badge variant="neutral">
-                    Verified Sales:{' '}
-                    {overview.agingBreakdown.deadStockVerifiedSaleCount}/
-                    {overview.agingBreakdown.verifiedSaleCount}
-                  </Badge>
-                  <Badge variant="neutral">
-                    Imported Estimate:{' '}
-                    {overview.agingBreakdown.deadStockImportedEstimateCount}/
-                    {overview.agingBreakdown.importedEstimateCount}
-                  </Badge>
-                  <Badge variant="neutral">
-                    Stock Baseline:{' '}
-                    {overview.agingBreakdown.deadStockStockBaselineCount}/
-                    {overview.agingBreakdown.stockBaselineCount}
-                  </Badge>
-                </div>
-              </div>
-
-              {topDeadStock.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch">
-                  {topDeadStock.map(
-                    ({ product, lockedCostValue, unrealizedRetailValue }) => (
-                      <article
-                        key={product.id}
-                        className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm"
-                      >
-                        <div className="flex items-start justify-between gap-gutter-sm">
-                          <div className="min-w-0">
-                            <h3 className="font-title text-title-md text-on-surface">
-                              {product.productName}
-                            </h3>
-                            <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                              {product.currentStock} {product.unitLabel} •{' '}
-                              {product.unsoldDays}d (
-                              {formatAgingSourceLabel(product.agingSource)})
-                            </p>
-                          </div>
-                          <Badge variant="error">
-                            {formatInr(lockedCostValue)}
-                          </Badge>
-                        </div>
-                        <p className="font-body text-body-md text-on-surface-variant">
-                          {product.recoveryTip
-                            ? product.recoveryTip
-                            : `Cost locked ${formatInr(lockedCostValue)} (retail ${formatInr(unrealizedRetailValue)}). Review bundle or clearance pricing in Inventory.`}
-                        </p>
-                      </article>
-                    ),
+                <div className="col-start-2 row-span-2 sm:col-start-3 sm:row-span-1 justify-self-end">
+                  {queuedEntry ? (
+                    <Badge
+                      variant="success"
+                      icon={<Check className="w-3.5 h-3.5" />}
+                      ariaLabel={`${item.productName} is in the reorder queue`}
+                    >
+                      Queued
+                    </Badge>
+                  ) : rec ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      isLoading={queueingProductId === item.id}
+                      loadingText="Queueing…"
+                      onClick={() => {
+                        void onQueueReorder(item, rec.suggestedQuantity)
+                      }}
+                      aria-label={`Queue reorder for ${item.productName}`}
+                    >
+                      Reorder ({rec.suggestedQuantity})
+                    </Button>
+                  ) : orderedCount > 0 ? (
+                    <Badge variant="accent">Covered by Order</Badge>
+                  ) : (
+                    <Link
+                      to="/inventory"
+                      className={getButtonClasses({
+                        variant: 'secondary',
+                        size: 'sm',
+                      })}
+                    >
+                      Review
+                    </Link>
                   )}
                 </div>
-              ) : null}
-            </section>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Panel>
+  )
+}
 
-            {/* Stock Movement Audit Intelligence */}
-            <section className="rounded-md bg-surface-container border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
-              <header className="flex flex-wrap items-center justify-between gap-gutter-sm">
+/** Stock figures, slow stock, recent movements and rule-based checks. */
+export function DashboardLiveInventorySection({
+  products,
+  movements,
+  thresholds,
+  overview,
+  topDeadStock,
+  insights,
+  movementSummary,
+  isMovementsLoading,
+  movementsError,
+  onRetryMovements,
+}: DashboardLiveInventorySectionProps) {
+  const productById = useMemo(() => {
+    const map = new Map<string, ProductRecord>()
+    for (const product of products) {
+      map.set(product.id, product)
+    }
+    return map
+  }, [products])
+
+  const recentMovements = useMemo(() => movements.slice(0, 5), [movements])
+
+  const stockFigures = [
+    {
+      label: 'Potential Retail Value',
+      note: 'Not actual sales',
+      value: formatInr(overview.potentialRetailValue),
+    },
+    {
+      label: 'Potential Unrealized Gross Profit',
+      note: `${formatMarginPercent(overview.weightedMarginPercent)} weighted margin, not realized sales profit`,
+      value: formatInr(overview.potentialUnrealizedGrossProfit),
+      tone: overview.potentialUnrealizedGrossProfit < 0 ? 'text-error' : undefined,
+    },
+    {
+      label: 'Healthy products',
+      note: `Of ${overview.totalSkus.toLocaleString('en-IN')} active products`,
+      value: overview.healthyCount.toLocaleString('en-IN'),
+    },
+    {
+      label: 'Low-stock products',
+      note: `Usual reorder level is ${thresholds.defaultReorderThreshold}`,
+      value: overview.lowStockCount.toLocaleString('en-IN'),
+    },
+    {
+      label: 'Dead-stock products',
+      note: `${formatInr(overview.deadStockValue)} at cost, unsold for ${thresholds.deadStockMinDaysUnsold} days or more`,
+      value: overview.deadStockCount.toLocaleString('en-IN'),
+    },
+  ]
+
+  const movementFigures = [
+    {
+      label: 'Events',
+      value: movementSummary.totalMovements.toLocaleString('en-IN'),
+    },
+    {
+      label: 'Restocks',
+      value: `${movementSummary.restockCount} (+${movementSummary.restockUnits})`,
+    },
+    {
+      label: 'Adjustments and imports',
+      value: String(
+        movementSummary.manualAdjustmentCount + movementSummary.importEventCount,
+      ),
+    },
+    movementSummary.shrinkageCount > 0
+      ? {
+          label: 'Shrinkage',
+          value: `${movementSummary.shrinkageCount} (-${movementSummary.shrinkageUnits})`,
+          tone: 'text-error',
+        }
+      : {
+          label: 'Returns',
+          value: `${movementSummary.returnCount} (+${movementSummary.returnUnits})`,
+        },
+  ]
+
+  return (
+    <section
+      aria-label="Stock"
+      className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md items-start"
+    >
+      <div className="min-w-0 flex flex-col gap-gutter-md">
+        <Panel
+          title="Your stock"
+          action={
+            <Link to="/inventory" className={PANEL_LINK_CLASSES}>
+              View All Inventory
+            </Link>
+          }
+        >
+          <ul className="divide-y divide-outline-variant">
+            {stockFigures.map((figure) => (
+              <li
+                key={figure.label}
+                className="py-gutter-sm last:pb-0 flex items-center justify-between gap-gutter-md"
+              >
                 <div className="min-w-0">
-                  <h2 className="font-title text-title-lg text-on-surface flex items-center gap-gutter-xs">
-                    <Activity
-                      className="w-5 h-5 text-accent shrink-0"
-                      aria-hidden="true"
-                    />
-                    Stock Movement Summary
-                  </h2>
-                  <p className="font-label text-label-sm text-on-surface-variant">
-                    Live read-only audit records from Supabase
-                    inventory_movements
+                  <p className="font-label text-label-lg text-on-surface">
+                    {figure.label}
+                  </p>
+                  <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    {figure.note}
                   </p>
                 </div>
+                <p
+                  className={`shrink-0 font-title text-title-md tabular-nums ${figure.tone ?? 'text-on-surface'}`}
+                >
+                  {figure.value}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
+        <Panel
+          title={`Unsold for ${thresholds.deadStockMinDaysUnsold} days or more`}
+          description={
+            overview.deadStockCount > 0
+              ? `${formatInr(overview.deadStockValue)} at cost (${formatInr(overview.deadStockRetailValue)} potential retail) across ${overview.deadStockCount} active ${overview.deadStockCount === 1 ? 'product' : 'products'}.`
+              : 'No active products have been unsold for that long.'
+          }
+        >
+          {topDeadStock.length > 0 ? (
+            <ul className="divide-y divide-outline-variant border-b border-outline-variant">
+              {topDeadStock.map(
+                ({ product, lockedCostValue, unrealizedRetailValue }) => (
+                  <li key={product.id} className="py-gutter-sm">
+                    <div className="flex items-baseline justify-between gap-gutter-md">
+                      <p className="min-w-0 font-title text-title-md text-on-surface break-words">
+                        {product.productName}
+                      </p>
+                      <p className="shrink-0 font-title text-title-md text-on-surface tabular-nums">
+                        {formatInr(lockedCostValue)}
+                      </p>
+                    </div>
+                    <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                      {product.currentStock} {product.unitLabel},{' '}
+                      {product.unsoldDays} days (
+                      {formatAgingSourceLabel(product.agingSource)})
+                    </p>
+                    <p className="font-body text-body-md text-on-surface-variant">
+                      {product.recoveryTip
+                        ? product.recoveryTip
+                        : `Cost locked ${formatInr(lockedCostValue)} (retail ${formatInr(unrealizedRetailValue)}). Review bundle or clearance pricing in Inventory.`}
+                    </p>
+                  </li>
+                ),
+              )}
+            </ul>
+          ) : null}
+          <p className="pt-gutter-sm font-body text-body-sm text-on-surface-variant tabular-nums">
+            Where the ages come from ({overview.deadStockCount} dead of{' '}
+            {overview.totalSkus} active): Verified Sales{' '}
+            {overview.agingBreakdown.deadStockVerifiedSaleCount}/
+            {overview.agingBreakdown.verifiedSaleCount}, Imported Estimate{' '}
+            {overview.agingBreakdown.deadStockImportedEstimateCount}/
+            {overview.agingBreakdown.importedEstimateCount}, Stock Baseline{' '}
+            {overview.agingBreakdown.deadStockStockBaselineCount}/
+            {overview.agingBreakdown.stockBaselineCount}.
+          </p>
+        </Panel>
+      </div>
+
+      <div className="min-w-0 flex flex-col gap-gutter-md">
+        <Panel
+          title="Recent stock movements"
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+              disabled={isMovementsLoading}
+              onClick={() => {
+                void onRetryMovements()
+              }}
+            >
+              Refresh
+            </Button>
+          }
+        >
+          {isMovementsLoading ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="pt-gutter-sm font-body text-body-md text-on-surface-variant"
+            >
+              Loading recent stock movements…
+            </p>
+          ) : movementsError ? (
+            <StatusBanner
+              tone="error"
+              description={movementsError}
+              className="mt-gutter-sm"
+              actions={
                 <Button
                   variant="secondary"
                   size="sm"
-                  leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-                  disabled={isMovementsLoading}
                   onClick={() => {
                     void onRetryMovements()
                   }}
                 >
-                  Refresh
+                  Retry
                 </Button>
-              </header>
-
-              {isMovementsLoading ? (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="flex items-center gap-gutter-sm py-gutter-md text-on-surface-variant"
-                >
-                  <Loader2
-                    className="w-4 h-4 animate-spin text-accent shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="font-label text-label-sm">
-                    Loading recent inventory movements...
-                  </span>
-                </div>
-              ) : movementsError ? (
-                <StatusBanner
-                  tone="error"
-                  description={movementsError}
-                  actions={
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        void onRetryMovements()
-                      }}
+              }
+            />
+          ) : movementSummary.totalMovements === 0 ? (
+            <p className="pt-gutter-sm font-body text-body-md text-on-surface-variant">
+              No stock movements recorded yet. Imports, adjustments, and reorder
+              receipts appear here automatically.
+            </p>
+          ) : (
+            <>
+              <dl className="py-gutter-md grid grid-cols-2 sm:grid-cols-4 gap-gutter-md border-b border-outline-variant">
+                {movementFigures.map((figure) => (
+                  <div key={figure.label} className="min-w-0 flex flex-col justify-between">
+                    <dt className="font-body text-body-sm text-on-surface-variant">
+                      {figure.label}
+                    </dt>
+                    <dd
+                      className={`font-title text-title-md tabular-nums ${figure.tone ?? 'text-on-surface'}`}
                     >
-                      Retry
-                    </Button>
-                  }
-                />
-              ) : movementSummary.totalMovements === 0 ? (
-                <p className="font-body text-body-md text-on-surface-variant">
-                  No stock movements recorded yet. Imports, adjustments, and
-                  reorder receipts appear here automatically.
-                </p>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
-                    <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm">
-                      <span className="font-label text-label-sm text-on-surface-variant block">
-                        Events
-                      </span>
-                      <span className="font-title text-title-md text-on-surface tabular-nums">
-                        {movementSummary.totalMovements.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                    <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm">
-                      <span className="font-label text-label-sm text-on-surface-variant block">
-                        Restocks
-                      </span>
-                      <span className="font-title text-title-md text-success tabular-nums">
-                        {movementSummary.restockCount} (+
-                        {movementSummary.restockUnits})
-                      </span>
-                    </div>
-                    <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm">
-                      <span className="font-label text-label-sm text-on-surface-variant block">
-                        Adjustments & Imports
-                      </span>
-                      <span className="font-title text-title-md text-on-surface tabular-nums">
-                        {movementSummary.manualAdjustmentCount +
-                          movementSummary.importEventCount}
-                      </span>
-                    </div>
-                    {movementSummary.shrinkageCount > 0 ? (
-                      <div className="rounded bg-surface-container-low border border-error/40 p-gutter-sm">
-                        <span className="font-label text-label-sm text-error block">
-                          Shrinkage
-                        </span>
-                        <span className="font-title text-title-md text-error tabular-nums">
-                          {movementSummary.shrinkageCount} (-
-                          {movementSummary.shrinkageUnits})
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm">
-                        <span className="font-label text-label-sm text-on-surface-variant block">
-                          Returns
-                        </span>
-                        <span className="font-title text-title-md text-on-surface tabular-nums">
-                          {movementSummary.returnCount} (+
-                          {movementSummary.returnUnits})
-                        </span>
-                      </div>
-                    )}
+                      {figure.value}
+                    </dd>
                   </div>
+                ))}
+              </dl>
 
-                  <div className="divide-y divide-outline-variant rounded border border-outline-variant bg-surface-container-low">
-                    {recentMovements.map((mv) => {
-                      const product = productById.get(mv.productId)
-                      const meta = MOVEMENT_TYPE_META[mv.movementType]
-                      const deltaPrefix = mv.quantityDelta > 0 ? '+' : ''
-                      return (
-                        <div
-                          key={mv.id}
-                          className="px-gutter-sm py-gutter-xs flex flex-wrap items-center justify-between gap-gutter-sm"
+              <ul className="divide-y divide-outline-variant">
+                {recentMovements.map((mv) => {
+                  const product = productById.get(mv.productId)
+                  const meta = MOVEMENT_TYPE_META[mv.movementType]
+                  const deltaPrefix = mv.quantityDelta > 0 ? '+' : ''
+                  return (
+                    <li
+                      key={mv.id}
+                      className="py-gutter-sm last:pb-0 flex items-start justify-between gap-gutter-md"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-body text-body-md text-on-surface break-words">
+                          {product ? product.productName : 'Product SKU'}
+                        </p>
+                        <p className="font-body text-body-sm text-on-surface-variant">
+                          {meta.label}, {formatShortTimestamp(mv.createdAt)}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right tabular-nums">
+                        <p
+                          className={`font-title text-title-sm ${
+                            mv.quantityDelta < 0 ? 'text-error' : 'text-success'
+                          }`}
                         >
-                          <div className="min-w-0 flex flex-wrap items-center gap-gutter-xs">
-                            <Badge variant={meta.variant}>{meta.label}</Badge>
-                            <span className="font-body text-body-md text-on-surface">
-                              {product ? product.productName : 'Product SKU'}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-gutter-sm font-label text-label-sm tabular-nums shrink-0">
-                            <span
-                              className={
-                                mv.quantityDelta < 0
-                                  ? 'text-error'
-                                  : 'text-success'
-                              }
-                            >
-                              {deltaPrefix}
-                              {mv.quantityDelta} {product?.unitLabel ?? 'units'}
-                            </span>
-                            <span className="text-on-surface-variant">
-                              {mv.stockBefore} → {mv.stockAfter}
-                            </span>
-                            <span className="text-on-surface-variant">
-                              {formatShortTimestamp(mv.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    })}
+                          {deltaPrefix}
+                          {mv.quantityDelta} {product?.unitLabel ?? 'units'}
+                        </p>
+                        <p className="font-body text-body-sm text-on-surface-variant">
+                          {mv.stockBefore} → {mv.stockAfter}
+                        </p>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+        </Panel>
+
+        <Panel
+          title="Worth checking"
+          description="Found by fixed rules on your live stock (reorder levels, age, margins, open orders and recorded movements). These are not AI predictions or sales forecasts."
+          action={
+            <Link to="/copilot" className={PANEL_LINK_CLASSES}>
+              Open Simulated Co-Pilot
+            </Link>
+          }
+        >
+          {insights.length === 0 ? (
+            <p className="pt-gutter-sm font-body text-body-md text-on-surface-variant">
+              No uncovered low stock, dead stock, negative margins or shrinkage
+              found right now.
+            </p>
+          ) : (
+            <ul className="divide-y divide-outline-variant">
+              {insights.map((insight) => (
+                <li
+                  key={insight.id}
+                  className="py-gutter-sm last:pb-0 flex flex-col gap-gutter-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
+                    <h3 className="font-title text-title-md text-on-surface">
+                      {insight.title}
+                    </h3>
+                    <Badge variant={INSIGHT_TONE_BADGE[insight.tone]}>
+                      {insight.metricLabel}
+                    </Badge>
                   </div>
-                </>
-              )}
-            </section>
-          </div>
-
-          {/* Right 5 Cols: Rule-Based Business Insights + Low-Stock Intelligence */}
-          <div className="xl:col-span-5 min-w-0 flex flex-col gap-gutter-lg">
-            {/* Rule-Based Business Insights */}
-            <section className="rounded-md bg-surface-container border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
-              <header className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                <div className="min-w-0 flex items-center gap-gutter-sm">
-                  <ShieldAlert
-                    className="w-5 h-5 text-warning shrink-0"
-                    aria-hidden="true"
-                  />
-                  <h2 className="font-title text-title-lg text-on-surface">
-                    Rule-Based Business Insights
-                  </h2>
-                </div>
-                <Badge variant="neutral">Deterministic • Non-AI</Badge>
-              </header>
-              <p className="font-label text-label-sm text-on-surface-variant">
-                Generated strictly from live inventory rules (thresholds, aging,
-                margins, open orders, and recorded movements) — not AI
-                predictions or sales forecasts.
-              </p>
-
-              {insights.length === 0 ? (
-                <div className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md">
                   <p className="font-body text-body-md text-on-surface-variant">
-                    No uncovered low-stock deficits, dead-stock capital locks,
-                    negative-margin SKUs, or shrinkage events flagged right now.
+                    {insight.summary}
                   </p>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-gutter-sm">
-                  {insights.map((insight) => (
-                    <article
-                      key={insight.id}
-                      className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
-                        <span className="font-label text-label-sm text-on-surface-variant">
-                          {insight.categoryLabel}
-                        </span>
-                        <Badge variant={INSIGHT_TONE_BADGE[insight.tone]}>
-                          {insight.metricLabel}
-                        </Badge>
-                      </div>
-                      <h3 className="font-title text-title-md text-on-surface">
-                        {insight.title}
-                      </h3>
-                      <p className="font-body text-body-md text-on-surface-variant">
-                        {insight.summary}
-                      </p>
-                    </article>
-                  ))}
-                </div>
-              )}
-
-              <div className="pt-gutter-xs border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Need conversational Q&amp;A?
-                </span>
-                <Link
-                  to="/copilot"
-                  className="font-label text-label-sm text-accent hover:underline shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
-                >
-                  Open Simulated Co-Pilot
-                </Link>
-              </div>
-            </section>
-
-            {/* Low-Stock Intelligence & Persistent Reorders */}
-            <section className="rounded-md bg-surface-container border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
-              <header className="flex items-start justify-between gap-gutter-sm">
-                <div className="min-w-0">
-                  <h2 className="font-title text-title-lg text-on-surface flex items-center gap-gutter-xs">
-                    <Package
-                      className="w-5 h-5 text-warning shrink-0"
-                      aria-hidden="true"
-                    />
-                    Low-Stock Intelligence
-                  </h2>
-                  <p className="font-label text-label-sm text-on-surface-variant">
-                    Synced with Supabase reorder queue (threshold-based targets)
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    {insight.categoryLabel}
                   </p>
-                </div>
-                <Badge variant={lowStockProducts.length > 0 ? 'warning' : 'success'}>
-                  {lowStockProducts.length} SKUs
-                </Badge>
-              </header>
-
-              {reorderFeedback ? (
-                <StatusBanner
-                  tone={reorderFeedback.tone}
-                  announce
-                  description={reorderFeedback.text}
-                  actions={
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={onDismissReorderFeedback}
-                    >
-                      Dismiss
-                    </Button>
-                  }
-                />
-              ) : null}
-
-              {lowStockProducts.length === 0 ? (
-                <div className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md">
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    All active non-dead-stock SKUs are above their reorder
-                    thresholds.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-outline-variant">
-                  {lowStockProducts.map((item) => {
-                    const threshold = getEffectiveReorderThreshold(
-                      item,
-                      thresholds,
-                    )
-                    const thresholdDeficit = Math.max(
-                      0,
-                      threshold - item.currentStock,
-                    )
-                    const activeReorders = activeReordersByProductId.get(item.id)
-                    const queuedEntry = activeReorders?.queuedEntry
-                    const orderedCount = activeReorders?.orderedCount ?? 0
-                    const orderedQuantity = activeReorders?.orderedQuantity ?? 0
-                    const rec = recommendationByProductId.get(item.id)
-
-                    return (
-                      <div
-                        key={item.id}
-                        className="py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="font-body text-body-md text-on-surface">
-                            {item.productName}
-                          </p>
-                          <p className="font-label text-label-sm text-warning tabular-nums">
-                            {item.currentStock} {item.unitLabel} on hand •
-                            Threshold {threshold} •{' '}
-                            {item.currentStock <= 0
-                              ? 'Out of stock'
-                              : thresholdDeficit > 0
-                                ? `${thresholdDeficit} below threshold`
-                                : 'At threshold'}
-                          </p>
-                          {orderedCount > 0 ? (
-                            <p className="font-label text-label-sm text-accent tabular-nums">
-                              {orderedQuantity} {item.unitLabel} ordered ({orderedCount})
-                            </p>
-                          ) : null}
-                        </div>
-
-                        <div className="flex items-center gap-gutter-xs shrink-0">
-                          {queuedEntry ? (
-                            <Badge
-                              variant="success"
-                              icon={<Check className="w-3.5 h-3.5" />}
-                              ariaLabel={`${item.productName} queued in Supabase reorder queue`}
-                            >
-                              Queued
-                            </Badge>
-                          ) : rec ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              isLoading={queueingProductId === item.id}
-                              loadingText="Queueing..."
-                              onClick={() => {
-                                void onQueueReorder(item, rec.suggestedQuantity)
-                              }}
-                              aria-label={`Queue reorder for ${item.productName}`}
-                            >
-                              Reorder ({rec.suggestedQuantity})
-                            </Button>
-                          ) : orderedCount > 0 ? (
-                            <Badge variant="accent">Covered by Order</Badge>
-                          ) : (
-                            <Link
-                              to="/inventory"
-                              className={getButtonClasses({
-                                variant: 'secondary',
-                                size: 'sm',
-                              })}
-                            >
-                              Review
-                            </Link>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-
-              <div className="pt-gutter-xs border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Manage ordered shipments &amp; restock receipts
-                </span>
-                <Link
-                  to="/inventory"
-                  className="font-label text-label-sm text-accent hover:underline shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
-                >
-                  Open Reorder Queue
-                </Link>
-              </div>
-            </section>
-          </div>
-        </div>
-      )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
     </section>
   )
 }
