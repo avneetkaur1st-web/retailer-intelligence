@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../hooks/useAuth.ts'
 import type { UserRole } from '../types/auth.ts'
 import type { InvestorInterestRequest } from '../types/marketplace.ts'
+import { getShortDateLabel } from '../utils/dateLabels.ts'
 import { formatInr } from '../utils/formatCurrency.ts'
 import {
   DemoMarketplaceContext,
@@ -56,7 +57,7 @@ function formatSubmissionTimestamp(): string {
     minute: '2-digit',
     hour12: true,
   })
-  return `17 Dec 2026 • ${time} (Demo)`
+  return `${getShortDateLabel()}, ${time} (Demo)`
 }
 
 interface DemoMarketplaceSessionScopeProps {
@@ -140,7 +141,7 @@ function DemoMarketplaceSessionScope({
         investorFirm: CURRENT_DEMO_INVESTOR.firmName,
         investorCity: CURRENT_DEMO_INVESTOR.city,
         proposedAmountInr,
-        proposedTermsSummary: `${formatInr(proposedAmountInr)} • ${pitch.raiseStructureLabel}`,
+        proposedTermsSummary: `${formatInr(proposedAmountInr)}, ${pitch.raiseStructureLabel}`,
         thesis: thesis.trim(),
         submittedAtLabel: formatSubmissionTimestamp(),
         status: 'pending',
@@ -167,7 +168,7 @@ function DemoMarketplaceSessionScope({
             ? {
                 ...req,
                 status: 'approved_disclosure',
-                consentRecordedDateLabel: '17 Dec 2026 (Demo)',
+                consentRecordedDateLabel: `${getShortDateLabel()} (Demo)`,
               }
             : req,
         )

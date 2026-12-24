@@ -150,12 +150,12 @@ export const STOCK_STATUS_FILTER_OPTIONS: readonly FilterOption<StockStatusFilte
 
 export const INVENTORY_SORT_OPTIONS: readonly SelectOption<InventorySortOption>[] = [
   { value: 'default', label: 'Default Order' },
-  { value: 'name-asc', label: 'Product Name (A–Z)' },
-  { value: 'name-desc', label: 'Product Name (Z–A)' },
-  { value: 'stock-asc', label: 'Current Stock (Low–High)' },
-  { value: 'stock-desc', label: 'Current Stock (High–Low)' },
-  { value: 'value-desc', label: 'Inventory Value (High–Low)' },
-  { value: 'margin-desc', label: 'Profit Margin (High–Low)' },
+  { value: 'name-asc', label: 'Product name (A to Z)' },
+  { value: 'name-desc', label: 'Product name (Z to A)' },
+  { value: 'stock-asc', label: 'Current stock (low to high)' },
+  { value: 'stock-desc', label: 'Current stock (high to low)' },
+  { value: 'value-desc', label: 'Inventory value (high to low)' },
+  { value: 'margin-desc', label: 'Profit margin (high to low)' },
 ]
 
 export const SAMPLE_TALLY_IMPORT_CSV = [

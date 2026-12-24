@@ -69,13 +69,13 @@ export function AddEmployeeDialog({
     <Modal
       isOpen
       onClose={close}
-      title="Add Employee"
+      title="Add employee"
       subtitle="An employee code is assigned automatically."
       size="xl"
       closeLabel="Close add employee dialog"
     >
       <StaffForm
-        submitLabel="Add Employee"
+        submitLabel="Add employee"
         error={error}
         isSubmitting={isSubmitting}
         onCancel={close}
@@ -179,12 +179,12 @@ export function EditEmployeeDialog({
       isOpen
       onClose={close}
       eyebrow={employee.employeeCode}
-      title="Edit Employee Details"
+      title="Edit employee details"
       subtitle="Salary is changed separately, so its history is kept."
       closeLabel="Close edit employee dialog"
     >
       <StaffForm
-        submitLabel="Save Details"
+        submitLabel="Save details"
         error={error}
         isSubmitting={isSubmitting}
         onCancel={close}
@@ -258,7 +258,7 @@ export function DeactivateEmployeeDialog({
       closeLabel="Close deactivate employee dialog"
     >
       <StaffForm
-        submitLabel="Deactivate Employee"
+        submitLabel="Deactivate employee"
         submitVariant="danger-outline"
         error={error}
         isSubmitting={isSubmitting}
@@ -338,12 +338,12 @@ export function ChangeSalaryDialog({
       isOpen
       onClose={close}
       eyebrow={employee.employeeCode}
-      title={`Change Salary • ${employee.fullName}`}
+      title={`Change salary, ${employee.fullName}`}
       subtitle="Earlier salaries stay in the history."
       closeLabel="Close change salary dialog"
     >
       <StaffForm
-        submitLabel="Save Salary"
+        submitLabel="Save salary"
         error={error}
         isSubmitting={isSubmitting}
         onCancel={close}
@@ -423,11 +423,11 @@ export function WithdrawSalaryDialog({
       isOpen
       onClose={close}
       eyebrow={employee.employeeCode}
-      title="Withdraw Salary Change"
+      title="Withdraw salary change"
       closeLabel="Close withdraw salary dialog"
     >
       <StaffForm
-        submitLabel="Withdraw Change"
+        submitLabel="Withdraw change"
         submitVariant="danger-outline"
         error={error}
         isSubmitting={isSubmitting}

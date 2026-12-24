@@ -48,7 +48,7 @@ export function asPosCatalogClient(client: SupabaseClient | null): PosCatalogCli
 }
 
 export const POS_CATALOG_COLUMNS =
-  'id, business_id, sku, product_name, category, unit_label, selling_price, current_stock, is_active'
+  'id, business_id, sku, product_name, category, unit_label, selling_price, current_stock, is_active, pos_eligible'
 
 /** Rows requested per page. */
 export const POS_CATALOG_PAGE_SIZE = 1000
@@ -95,7 +95,7 @@ export function parseCatalogRow(row: unknown, businessId: string): RowResult {
   if (typeof r.is_active !== 'boolean') return { kind: 'malformed' }
   if (!nonEmptyText(r.sku) || !nonEmptyText(r.product_name)) return { kind: 'malformed' }
   if (typeof r.category !== 'string' || typeof r.unit_label !== 'string') return { kind: 'malformed' }
-  if (!r.is_active) return { kind: 'inactive' }
+  if (!r.is_active || r.pos_eligible === false) return { kind: 'inactive' }
 
   const price = r.selling_price
   const stock = r.current_stock
@@ -150,6 +150,7 @@ export async function fetchPosCatalog(
         .select(POS_CATALOG_COLUMNS)
         .eq('business_id', businessId)
         .eq('is_active', true)
+        .eq('pos_eligible', true)
         .order('product_name', { ascending: true })
         .order('id', { ascending: true })
         .range(offset, offset + pageSize - 1)

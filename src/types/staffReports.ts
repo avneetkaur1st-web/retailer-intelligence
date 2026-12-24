@@ -18,15 +18,25 @@ export interface ReportPeriod {
   readonly endDateExclusive: string
 }
 
-/** get_report_watermark (migration 012). */
+/** How many productions, and corrections or reversals, a report counts. */
+export interface ProductionCutoff {
+  readonly productionSeq: number
+  readonly correctionSeq: number
+}
+
+/** get_report_watermark (012), get_report_watermark_v2 (019), or get_report_watermark_v3. */
 export interface ReportWatermark {
   readonly businessId: string
   readonly salesSeq: number
   readonly staffSeq: number
   readonly rulesVersion: string
   readonly timezone: string
-  /** UTC, microseconds. Information only; the two numbers are the cutoff. */
+  /** UTC, microseconds. Information only; the numbers are the cutoff. */
   readonly capturedAt: string
+  /** Only for reports that show production cost. */
+  readonly production?: ProductionCutoff
+  /** Only for reports that include business operating expenses (migration 020). */
+  readonly operatingSeq?: number
 }
 
 /**
@@ -34,8 +44,8 @@ export interface ReportWatermark {
  * approximate past moment on top of the numbers.
  */
 export type ReportCutoff =
-  | { readonly kind: 'sequence'; readonly salesSeq: number; readonly staffSeq: number }
-  | { readonly kind: 'time'; readonly salesSeq: number; readonly staffSeq: number; readonly at: string }
+  | { readonly kind: 'sequence'; readonly salesSeq: number; readonly staffSeq: number; readonly operatingSeq?: number }
+  | { readonly kind: 'time'; readonly salesSeq: number; readonly staffSeq: number; readonly at: string; readonly operatingSeq?: number }
 
 /** When something became true: its ledger number and its recorded time. */
 export interface Recorded {
@@ -159,6 +169,48 @@ export interface ReportDayMark {
   readonly recorded: Recorded
 }
 
+/**
+ * get_production_cost_breakdown (migration 019): productions of the period at
+ * their corrected cost, without reversed ones, each rounded to whole paise.
+ */
+export interface ProductionCosts {
+  readonly materialsPaise: Paise
+  readonly wastagePaise: Paise
+  readonly extraPaise: Paise
+  readonly totalPaise: Paise
+}
+
+export interface ReportOperatingExpense {
+  readonly id: string
+  readonly number: string
+  readonly expenseDate: string
+  readonly category: string
+  readonly nature: 'operating' | 'capital'
+  readonly amountPaise: Paise
+  readonly recorded: Recorded
+}
+
+export interface ReportOperatingPayment {
+  readonly id: string
+  readonly expenseId: string
+  readonly amountPaise: Paise
+  readonly paidAt: string
+  readonly recorded: Recorded
+}
+
+export interface ReportOperatingReversal {
+  readonly paymentId: string
+  readonly amountPaise: Paise
+  readonly reversedAt: string
+  readonly recorded: Recorded
+}
+
+export interface ReportOperatingVoid {
+  readonly expenseId: string
+  readonly voidDate: string
+  readonly recorded: Recorded
+}
+
 /** Everything up to the watermark. Sales and attendance: this period only. */
 export interface ReportData {
   readonly sales: readonly ReportSale[]
@@ -174,6 +226,11 @@ export interface ReportData {
   readonly reimbursementReversals: readonly ReportReversal[]
   readonly attendance: readonly ReportAttendance[]
   readonly dayMarks: readonly ReportDayMark[]
+  readonly production?: ProductionCosts
+  readonly operatingExpenses?: readonly ReportOperatingExpense[]
+  readonly operatingPayments?: readonly ReportOperatingPayment[]
+  readonly operatingReversals?: readonly ReportOperatingReversal[]
+  readonly operatingVoids?: readonly ReportOperatingVoid[]
 }
 
 export type FigureUnit = 'money' | 'count' | 'seconds'
@@ -214,9 +271,7 @@ export interface CalculatedReport {
   readonly untrackedMonths: readonly string[]
 }
 
-/** Canonical saved-report reference (1G section B), field order included. */
-export interface ReportReference {
-  readonly ref_format: 1
+interface ReferenceFields {
   readonly report_type: ReportType
   readonly business_id: string
   readonly period: { readonly start_date: string; readonly end_date_exclusive: string }
@@ -228,6 +283,28 @@ export interface ReportReference {
   readonly captured_at: string
   readonly result_digest: string
 }
+
+/** Canonical saved-report reference (1G section B). */
+export interface ReportReferenceV1 extends ReferenceFields {
+  readonly ref_format: 1
+}
+
+/** The same with the two production numbers, for reports that show production cost. */
+export interface ReportReferenceV2 extends ReferenceFields {
+  readonly ref_format: 2
+  readonly production_seq: number
+  readonly correction_seq: number
+}
+
+/** Version 3 reference adding operating_seq for Business Operating Expenses. */
+export interface ReportReferenceV3 extends ReferenceFields {
+  readonly ref_format: 3
+  readonly production_seq: number
+  readonly correction_seq: number
+  readonly operating_seq: number
+}
+
+export type ReportReference = ReportReferenceV1 | ReportReferenceV2 | ReportReferenceV3
 
 export type ReportKind = 'live' | 'reproduced' | 'recalculated' | 'approximate'
 

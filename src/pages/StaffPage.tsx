@@ -1,7 +1,7 @@
-import { Eye, Loader2, RefreshCw, SearchX, UserPlus, Users } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { UserPlus } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { AnonymizeEmployeeDialog } from '../components/staff/AnonymizeEmployeeDialog.tsx'
-import { EmployeeDetailsDialog } from '../components/staff/EmployeeDetailsDialog.tsx'
+import { EmployeeDetails, EmployeeDetailsDialog } from '../components/staff/EmployeeDetailsDialog.tsx'
 import {
   AddEmployeeDialog,
   ChangeSalaryDialog,
@@ -10,29 +10,25 @@ import {
   WithdrawSalaryDialog,
 } from '../components/staff/EmployeeDialogs.tsx'
 import { EmployeeStatusBadge } from '../components/staff/EmployeeStatusBadge.tsx'
-import { DataTable, type DataTableColumn } from '../components/shared/DataTable.tsx'
+import { Avatar, CountTabs, EmptyPanel, StaffPageFrame } from '../components/staff/StaffPageParts.tsx'
+import { Badge } from '../components/ui/Badge.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { SearchInput } from '../components/ui/SearchInput.tsx'
-import { SegmentedToggle, type SegmentedOption } from '../components/ui/SegmentedToggle.tsx'
-import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { useBusiness } from '../hooks/useBusiness.ts'
+import { useMediaQuery } from '../hooks/useMediaQuery.ts'
 import { useEmployees } from '../hooks/useStaff.ts'
+import { useAttendanceDay } from '../hooks/useStaffOperations.ts'
 import { supabase } from '../lib/supabase.ts'
 import type { StaffClient } from '../services/staffService.ts'
 import type { CompensationRecord, EmployeeWithSalary } from '../types/staff.ts'
 import { formatPaiseInr } from '../utils/money.ts'
+import { dayStatus } from '../utils/staffDisplay.ts'
 import {
   filterEmployees,
   totalCurrentSalary,
   type EmployeeStatusFilter,
 } from '../utils/staffRecords.ts'
-import { formatCalendarDate } from '../utils/staffValidation.ts'
-
-const STATUS_OPTIONS: readonly SegmentedOption<EmployeeStatusFilter>[] = [
-  { value: 'active', label: 'Active' },
-  { value: 'inactive', label: 'Inactive' },
-  { value: 'all', label: 'All' },
-]
+import { formatCalendarDate, todayInIndia } from '../utils/staffValidation.ts'
 
 type OpenDialog =
   | { readonly kind: 'add' }
@@ -47,25 +43,6 @@ type OpenDialog =
       readonly employeeId: string
       readonly record: CompensationRecord
     }
-
-function SalaryCell({ employee }: { employee: EmployeeWithSalary }) {
-  const { currentSalary, nextSalary } = employee
-  return (
-    <div className="flex flex-col">
-      <span className="font-mono tabular-nums text-body-md text-on-surface whitespace-nowrap">
-        {currentSalary ? formatPaiseInr(currentSalary.monthlySalaryPaise) : '—'}
-      </span>
-      {employee.status === 'inactive' ? (
-        <span className="font-label text-label-sm text-on-surface-variant">Last salary</span>
-      ) : nextSalary ? (
-        <span className="font-label text-label-sm text-accent whitespace-nowrap">
-          {formatPaiseInr(nextSalary.monthlySalaryPaise)} from{' '}
-          {formatCalendarDate(nextSalary.effectiveFrom)}
-        </span>
-      ) : null}
-    </div>
-  )
-}
 
 export function StaffPage() {
   const { business } = useBusiness()
@@ -89,86 +66,34 @@ interface StaffContentProps {
 
 function StaffContent({ client, businessId, storeName }: StaffContentProps) {
   const { employees, hasLoaded, isLoading, error, reload } = useEmployees(client, businessId)
+  // Only for the "At work now" labels. Without it the list still works.
+  const today = useAttendanceDay(client, businessId, todayInIndia())
+  const isWide = useMediaQuery('(min-width: 1280px)')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<EmployeeStatusFilter>('active')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  /** Counts saves, so the side panel loads the salary history again. */
+  const [saves, setSaves] = useState(0)
 
-  const visible = useMemo(
-    () => filterEmployees(employees, search, status),
-    [employees, search, status],
-  )
+  const visible = filterEmployees(employees, search, status)
   const activeCount = employees.filter((employee) => employee.status === 'active').length
+  const panelEmployee = isWide ? (visible.find((employee) => employee.id === selectedId) ?? visible[0] ?? null) : null
 
-  const open = useCallback((next: OpenDialog) => {
-    setSuccessMessage(null)
+  const open = (next: OpenDialog) => {
+    setMessage(null)
     setDialog(next)
-  }, [])
+  }
+  const reloadAll = () => {
+    reload()
+    today.reload()
+  }
 
-  const columns = useMemo<readonly DataTableColumn<EmployeeWithSalary>[]>(
-    () => [
-      {
-        key: 'employee',
-        header: 'Employee',
-        renderCell: (employee) => (
-          <div className="flex flex-col min-w-0 max-w-60">
-            <span className="font-body text-body-md text-on-surface truncate">
-              {employee.fullName}
-            </span>
-            <span className="font-mono text-label-sm text-on-surface-variant">
-              {employee.employeeCode}
-            </span>
-          </div>
-        ),
-      },
-      {
-        key: 'designation',
-        header: 'Job Title',
-        renderCell: (employee) => (
-          <span className="block max-w-48 truncate font-body text-body-md text-on-surface">
-            {employee.designation}
-          </span>
-        ),
-      },
-      {
-        key: 'joined',
-        header: 'Joined',
-        renderCell: (employee) => (
-          <span className="font-body text-body-sm text-on-surface whitespace-nowrap">
-            {formatCalendarDate(employee.joinedOn)}
-          </span>
-        ),
-      },
-      {
-        key: 'status',
-        header: 'Status',
-        renderCell: (employee) => <EmployeeStatusBadge employee={employee} />,
-      },
-      {
-        key: 'salary',
-        header: 'Monthly Salary',
-        align: 'right',
-        renderCell: (employee) => <SalaryCell employee={employee} />,
-      },
-      {
-        key: 'actions',
-        header: 'Details',
-        align: 'right',
-        renderCell: (employee) => (
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<Eye className="w-3.5 h-3.5" />}
-            aria-label={`View ${employee.fullName}`}
-            onClick={() => open({ kind: 'details', employeeId: employee.id })}
-          >
-            View
-          </Button>
-        ),
-      },
-    ],
-    [open],
-  )
+  const statusOf = (employee: EmployeeWithSalary) => {
+    const now = employee.status === 'active' && today.value ? dayStatus(employee.id, today.value) : null
+    return now ? <Badge variant={now.isWorking ? 'success' : 'neutral'}>{now.label}</Badge> : <EmployeeStatusBadge employee={employee} />
+  }
 
   const selected =
     dialog && dialog.kind !== 'add'
@@ -178,182 +103,120 @@ function StaffContent({ client, businessId, storeName }: StaffContentProps) {
   const formProps = {
     client,
     onStale: reload,
-    onSaved: (message: string) => {
+    onSaved: (text: string) => {
       setDialog(null)
-      setSuccessMessage(message)
+      setMessage(text)
+      setSaves((count) => count + 1)
       reload()
     },
   }
-  const backToDetails = (employeeId: string) => () => setDialog({ kind: 'details', employeeId })
+  const backToDetails = (employeeId: string) => () =>
+    setDialog(isWide ? null : { kind: 'details', employeeId })
+  const detailsFor = (employee: EmployeeWithSalary) => ({
+    client,
+    employee,
+    index: employees.indexOf(employee),
+    status: statusOf(employee),
+    onEdit: () => open({ kind: 'edit', employeeId: employee.id }),
+    onDeactivate: () => open({ kind: 'deactivate', employeeId: employee.id }),
+    onAnonymize: () => open({ kind: 'anonymize', employeeId: employee.id }),
+    onChangeSalary: (latest: CompensationRecord | null) => open({ kind: 'salary', employeeId: employee.id, latest }),
+    onWithdraw: (record: CompensationRecord) => open({ kind: 'withdraw', employeeId: employee.id, record }),
+  })
 
   return (
-    <div className="flex flex-col gap-gutter-lg">
-      <div className="flex flex-wrap items-start justify-between gap-gutter-md">
-        <div className="flex flex-col gap-gutter-xs">
-          <p className="font-label text-label-sm uppercase tracking-wider text-accent">
-            STAFF & PAYROLL
-          </p>
-          <h2 className="font-headline text-headline-sm text-on-surface">
-            {storeName} — Staff
-          </h2>
-          {hasLoaded ? (
-            <p className="font-body text-body-md text-on-surface-variant">
-              {activeCount} active {activeCount === 1 ? 'employee' : 'employees'} •{' '}
-              {formatPaiseInr(totalCurrentSalary(employees))} in current monthly salaries
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-gutter-sm">
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />}
-            disabled={isLoading}
-            onClick={reload}
-          >
-            Refresh
+    <>
+      <StaffPageFrame
+        title={`${storeName} staff`}
+        subtitle={
+          hasLoaded
+            ? `${activeCount} active ${activeCount === 1 ? 'employee' : 'employees'}, ${formatPaiseInr(totalCurrentSalary(employees))} in current monthly salaries`
+            : undefined
+        }
+        message={message}
+        noun="staff"
+        hasLoaded={hasLoaded}
+        isLoading={isLoading}
+        error={error}
+        reload={reloadAll}
+        actions={
+          <Button leftIcon={<UserPlus className="w-4 h-4" />} disabled={!hasLoaded} onClick={() => open({ kind: 'add' })}>
+            Add employee
           </Button>
-          <Button
-            size="sm"
-            leftIcon={<UserPlus className="w-4 h-4" />}
-            disabled={!hasLoaded}
-            onClick={() => open({ kind: 'add' })}
-          >
-            Add Employee
-          </Button>
-        </div>
-      </div>
-
-      {successMessage ? (
-        <StatusBanner tone="success" description={successMessage} announce />
-      ) : null}
-
-      {error ? (
-        <StatusBanner
-          tone="error"
-          title={hasLoaded ? 'Could Not Refresh Staff' : 'Could Not Load Staff'}
-          description={hasLoaded ? `${error} The list below may be out of date.` : error}
-          actions={
-            <Button variant="secondary" size="sm" isLoading={isLoading} onClick={reload}>
-              Try Again
-            </Button>
-          }
-        />
-      ) : null}
-
-      {!hasLoaded ? (
-        error ? null : (
-        <div
-          role="status"
-          className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl flex items-center justify-center gap-gutter-sm text-on-surface-variant"
-        >
-          <Loader2 className="w-5 h-5 animate-spin text-accent shrink-0" aria-hidden="true" />
-          <span className="font-label text-label-lg">Loading staff...</span>
-        </div>
-        )
-      ) : employees.length === 0 ? (
-        <div className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-          <Users className="w-8 h-8 text-on-surface-variant" aria-hidden="true" />
-          <p className="font-title text-title-md text-on-surface">No employees yet</p>
-          <p className="font-body text-body-md text-on-surface-variant max-w-md">
-            Add your first employee with their joining date and monthly salary.
-          </p>
-          <Button size="sm" onClick={() => open({ kind: 'add' })}>
-            Add Employee
-          </Button>
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-            <SearchInput
-              label="Search staff"
-              placeholder="Search name, code, job title or phone"
-              value={search}
-              onChange={setSearch}
-            />
-            <SegmentedToggle
-              ariaLabel="Filter by employment status"
-              options={STATUS_OPTIONS}
-              value={status}
-              onChange={setStatus}
-            />
-          </div>
-
-          {visible.length === 0 ? (
-            <div className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-              <SearchX className="w-8 h-8 text-on-surface-variant" aria-hidden="true" />
-              <p className="font-title text-title-md text-on-surface">No matching employees</p>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setSearch('')
-                  setStatus('all')
-                }}
-              >
-                Show All Staff
-              </Button>
-            </div>
-          ) : (
-            <>
-              <ul className="sm:hidden flex flex-col gap-gutter-sm">
-                {visible.map((employee) => (
-                  <li
-                    key={employee.id}
-                    className="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm"
-                  >
-                    <div className="flex items-start justify-between gap-gutter-sm">
-                      <div className="min-w-0">
-                        <p className="font-body text-body-md text-on-surface break-words">
-                          {employee.fullName}
-                        </p>
-                        <p className="font-body text-body-sm text-on-surface-variant break-words">
-                          {employee.employeeCode} • {employee.designation}
-                        </p>
-                      </div>
-                      <EmployeeStatusBadge employee={employee} />
-                    </div>
-                    <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline-variant">
-                      <SalaryCell employee={employee} />
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        aria-label={`View ${employee.fullName}`}
-                        onClick={() => open({ kind: 'details', employeeId: employee.id })}
-                      >
-                        View
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="hidden sm:block">
-                <DataTable
-                  columns={columns}
-                  rows={visible}
-                  getRowKey={(employee) => employee.id}
-                  caption="Employees"
+        }
+      >
+        {employees.length === 0 ? (
+          <EmptyPanel title="No employees yet">
+            <p>Add your first employee with their joining date and monthly salary.</p>
+            <Button onClick={() => open({ kind: 'add' })}>Add employee</Button>
+          </EmptyPanel>
+        ) : (
+          <div className={`grid items-start gap-gutter-md ${panelEmployee ? 'grid-cols-[minmax(0,1fr)_minmax(320px,360px)]' : 'grid-cols-1'}`}>
+            <div className="min-w-0 flex flex-col gap-gutter-md">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+                <CountTabs
+                  ariaLabel="Filter by employment status"
+                  value={status}
+                  onChange={setStatus}
+                  options={[
+                    { value: 'active', label: 'Active', count: activeCount },
+                    { value: 'inactive', label: 'Inactive', count: employees.length - activeCount },
+                    { value: 'all', label: 'All', count: employees.length },
+                  ]}
                 />
+                <SearchInput label="Search staff" placeholder="Name, job, code or phone" value={search} onChange={setSearch} />
               </div>
-            </>
-          )}
-        </>
-      )}
+
+              {visible.length === 0 ? (
+                <EmptyPanel title="No matching employees">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSearch('')
+                      setStatus('all')
+                    }}
+                  >
+                    Show all staff
+                  </Button>
+                </EmptyPanel>
+              ) : (
+                <ul aria-label="Employees" className="flex flex-col gap-gutter-sm">
+                  {visible.map((employee) => (
+                    <li key={employee.id}>
+                      <EmployeeRow
+                        employee={employee}
+                        index={employees.indexOf(employee)}
+                        status={statusOf(employee)}
+                        isSelected={employee.id === panelEmployee?.id}
+                        onSelect={() => {
+                          setSelectedId(employee.id)
+                          if (!isWide) open({ kind: 'details', employeeId: employee.id })
+                        }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {panelEmployee ? (
+              <aside
+                aria-label="Selected employee"
+                className="min-w-0 sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-xl"
+              >
+                <EmployeeDetails key={`${panelEmployee.id}/${saves}`} {...detailsFor(panelEmployee)} />
+              </aside>
+            ) : null}
+          </div>
+        )}
+      </StaffPageFrame>
 
       {dialog?.kind === 'add' ? (
         <AddEmployeeDialog {...formProps} businessId={businessId} onClose={closeDialog} />
       ) : null}
-      {dialog?.kind === 'details' && selected ? (
-        <EmployeeDetailsDialog
-          client={client}
-          employee={selected}
-          onClose={closeDialog}
-          onEdit={() => open({ kind: 'edit', employeeId: selected.id })}
-          onDeactivate={() => open({ kind: 'deactivate', employeeId: selected.id })}
-          onAnonymize={() => open({ kind: 'anonymize', employeeId: selected.id })}
-          onChangeSalary={(latest) => open({ kind: 'salary', employeeId: selected.id, latest })}
-          onWithdraw={(record) => open({ kind: 'withdraw', employeeId: selected.id, record })}
-        />
+      {dialog?.kind === 'details' && selected && !isWide ? (
+        <EmployeeDetailsDialog {...detailsFor(selected)} onClose={closeDialog} />
       ) : null}
       {dialog?.kind === 'edit' && selected ? (
         <EditEmployeeDialog
@@ -392,6 +255,50 @@ function StaffContent({ client, businessId, storeName }: StaffContentProps) {
           onClose={backToDetails(selected.id)}
         />
       ) : null}
-    </div>
+    </>
+  )
+}
+
+interface EmployeeRowProps {
+  employee: EmployeeWithSalary
+  index: number
+  status: ReactNode
+  isSelected: boolean
+  onSelect: () => void
+}
+
+function EmployeeRow({ employee, index, status, isSelected, onSelect }: EmployeeRowProps) {
+  const { currentSalary, nextSalary } = employee
+  return (
+    <button
+      type="button"
+      aria-current={isSelected ? true : undefined}
+      onClick={onSelect}
+      className={`w-full rounded-xl p-gutter-md grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_minmax(6.5rem,auto)] items-center gap-x-gutter-md gap-y-gutter-sm text-left text-on-surface cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+        isSelected ? 'bg-golden' : 'bg-surface-container hover:bg-surface-container-high'
+      }`}
+    >
+      <span className="sr-only">View </span>
+      <Avatar name={employee.fullName} index={isSelected ? 2 : index} />
+      <span className="min-w-0">
+        <span className="block font-title text-title-md break-words">{employee.fullName}</span>
+        <span className="block font-body text-body-sm break-words">{employee.designation}</span>
+        <span className="sm:hidden block font-body text-body-sm break-words">{employee.phone}</span>
+      </span>
+      <span className="hidden sm:block font-body text-body-sm tabular-nums break-words">{employee.phone}</span>
+      <span className="col-start-2 row-start-2 sm:col-auto sm:row-auto">{status}</span>
+      <span className="col-start-3 row-start-1 sm:col-auto sm:row-auto text-right">
+        <span className="block font-title text-title-md tabular-nums whitespace-nowrap">
+          {currentSalary ? formatPaiseInr(currentSalary.monthlySalaryPaise) : 'Not set'}
+        </span>
+        {employee.status === 'inactive' ? (
+          <span className="block font-body text-body-sm">Last salary</span>
+        ) : nextSalary ? (
+          <span className="block font-body text-body-sm">
+            {formatPaiseInr(nextSalary.monthlySalaryPaise)} from {formatCalendarDate(nextSalary.effectiveFrom)}
+          </span>
+        ) : null}
+      </span>
+    </button>
   )
 }

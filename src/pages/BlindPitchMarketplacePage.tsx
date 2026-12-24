@@ -1,12 +1,11 @@
-import { Info, RotateCcw, SearchX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExpressInterestModal } from '../components/marketplace/ExpressInterestModal.tsx'
 import { PitchProfileCard } from '../components/marketplace/PitchProfileCard.tsx'
-import { Badge } from '../components/ui/Badge.tsx'
+import { EmptyPanel } from '../components/staff/StaffPageParts.tsx'
 import { Button } from '../components/ui/Button.tsx'
-import { FilterPills, type FilterOption } from '../components/ui/FilterPills.tsx'
 import { SearchInput } from '../components/ui/SearchInput.tsx'
+import { SelectInput, type SelectOption } from '../components/ui/SelectInput.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { getButtonClasses } from '../components/ui/buttonStyles.ts'
 import {
@@ -36,16 +35,15 @@ export function BlindPitchMarketplacePage() {
     null,
   )
 
-  const sectorOptionsWithCounts: readonly FilterOption<PitchSector>[] = useMemo(
+  const sectorOptionsWithCounts: readonly SelectOption<PitchSector>[] = useMemo(
     () =>
-      PITCH_SECTOR_OPTIONS.map((option) => ({
-        ...option,
-        count:
-          option.value === 'all'
+      PITCH_SECTOR_OPTIONS.map(({ value, label }) => ({
+        value,
+        label: `${label} (${
+          value === 'all'
             ? ANONYMIZED_PITCH_PROFILES.length
-            : ANONYMIZED_PITCH_PROFILES.filter(
-                (pitch) => pitch.sector === option.value,
-              ).length,
+            : ANONYMIZED_PITCH_PROFILES.filter((pitch) => pitch.sector === value).length
+        })`,
       })),
     [],
   )
@@ -92,12 +90,33 @@ export function BlindPitchMarketplacePage() {
 
   return (
     <div className="flex flex-col gap-gutter-lg min-w-0">
-      <StatusBanner
-        tone="info"
-        icon={<Info className="w-4 h-4 text-accent" />}
-        description={MARKETPLACE_DEMO_NOTICE}
-        badge={<Badge variant="neutral">Simulated Demo</Badge>}
-      />
+      <header className="flex flex-wrap items-end justify-between gap-gutter-md">
+        <div className="min-w-0 flex-1 basis-80">
+          <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-on-surface">Shops looking for funding</h2>
+          <p className="max-w-2xl font-body text-body-md text-on-surface-variant">
+            Store names, contact details and tax IDs stay hidden until the owner agrees. You are browsing as the demo account {currentInvestor.firmName}.
+          </p>
+        </div>
+        <div className="w-full sm:w-auto flex flex-wrap items-center gap-gutter-sm">
+          <SearchInput
+            label="Search blind pitches"
+            placeholder="ID, sector or structure"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            className="w-full sm:w-64 max-w-none!"
+          />
+          <SelectInput<PitchSector>
+            label="Sector"
+            hideLabel
+            options={sectorOptionsWithCounts}
+            value={selectedSector}
+            onChange={setSelectedSector}
+            containerClassName="w-full sm:w-56"
+          />
+        </div>
+      </header>
+
+      <StatusBanner tone="info" title="Demo profiles" description={MARKETPLACE_DEMO_NOTICE} />
 
       {submissionFeedback ? (
         <StatusBanner
@@ -109,102 +128,27 @@ export function BlindPitchMarketplacePage() {
               to="/marketplace/interests"
               className={getButtonClasses({ variant: 'secondary', size: 'sm' })}
             >
-              View My Submitted Interests
+              See my interests
             </Link>
           }
         />
       ) : null}
 
-      {/* Intro & Filter Controls */}
-      <section
-        aria-label="Marketplace filters"
-        className="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
-      >
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-md">
-          <div className="min-w-0">
-            <h2 className="font-headline text-headline-md text-on-surface">
-              Anonymized Retail Investment Opportunities
-            </h2>
-            <p className="font-body text-body-md text-on-surface-variant mt-gutter-xs">
-              Browse blind pitch profiles as demo account{' '}
-              <span className="text-on-surface font-medium">
-                {currentInvestor.firmName}
-              </span>
-              . Store names, contact details, and tax IDs stay hidden prior to owner consent.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center gap-gutter-sm shrink-0">
-            <SearchInput
-              label="Search blind pitches"
-              placeholder="Search #RI ID, sector, or structure..."
-              value={searchQuery}
-              onChange={setSearchQuery}
-              className="min-w-0 w-full sm:w-64"
-            />
-            {hasFilters ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-                onClick={handleResetFilters}
-                className="self-start sm:self-auto"
-              >
-                Reset Filters
-              </Button>
-            ) : null}
-          </div>
+      {hasFilters ? (
+        <div className="flex flex-wrap items-center gap-gutter-md">
+          <p role="status" className="font-body text-body-md text-on-surface-variant tabular-nums">
+            Showing {filteredPitches.length} of {ANONYMIZED_PITCH_PROFILES.length} anonymized profiles
+          </p>
+          <Button variant="secondary" size="sm" onClick={handleResetFilters}>Reset filters</Button>
         </div>
+      ) : null}
 
-        <div className="pt-gutter-sm border-t border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
-          <FilterPills<PitchSector>
-            ariaLabel="Filter anonymized pitches by sector"
-            options={sectorOptionsWithCounts}
-            value={selectedSector}
-            onChange={setSelectedSector}
-            inactiveSurface="low"
-          />
-          <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-            Showing {filteredPitches.length} of{' '}
-            {ANONYMIZED_PITCH_PROFILES.length} anonymized profiles
-          </span>
-        </div>
-      </section>
-
-      {/* Pitch Grid or Empty State */}
       {filteredPitches.length === 0 ? (
-        <section
-          aria-label="No matching pitch profiles"
-          className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl flex flex-col items-center text-center gap-gutter-md"
-        >
-          <span
-            className="w-12 h-12 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center text-on-surface-variant"
-            aria-hidden="true"
-          >
-            <SearchX className="w-5 h-5" />
-          </span>
-          <div className="max-w-md flex flex-col gap-gutter-xs">
-            <h3 className="font-title text-title-lg text-on-surface">
-              No anonymized pitches match your filters
-            </h3>
-            <p className="font-body text-body-md text-on-surface-variant">
-              Clear your search text or switch sector filters to view all illustrative pitch profiles.
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={<RotateCcw className="w-4 h-4" />}
-            onClick={handleResetFilters}
-          >
-            Reset All Filters
-          </Button>
-        </section>
+        <EmptyPanel title="No anonymized pitches match your filters">
+          <p>Clear the search or choose another sector to see every sample profile.</p>
+        </EmptyPanel>
       ) : (
-        <section
-          aria-label="Anonymized business profiles"
-          className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg"
-        >
+        <section aria-label="Anonymized business profiles" className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md">
           {filteredPitches.map((pitch) => (
             <PitchProfileCard
               key={pitch.id}

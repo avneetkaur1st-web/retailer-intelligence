@@ -35,9 +35,9 @@ export function ClockInDialog({ client, employee, onClose, onSaved, onStale }: A
     if (!isSubmitting) onClose()
   }
   return (
-    <Modal isOpen onClose={close} eyebrow={employee.employeeCode} title={`Clock In • ${employee.fullName}`} closeLabel="Close clock in dialog">
+    <Modal isOpen onClose={close} eyebrow={employee.employeeCode} title={`Clock in, ${employee.fullName}`} closeLabel="Close clock in dialog">
       <StaffForm
-        submitLabel="Clock In" error={error} isSubmitting={isSubmitting} onCancel={close}
+        submitLabel="Clock in" error={error} isSubmitting={isSubmitting} onCancel={close}
         onSubmit={() => {
           const startedAt = form.start === '' ? null : indiaDateTime(form.start)
           const label = checkOptional(form.label, MAX_LABEL_LENGTH)
@@ -71,9 +71,9 @@ export function ClockOutDialog({ client, employee, entry, onClose, onSaved, onSt
     if (!isSubmitting) onClose()
   }
   return (
-    <Modal isOpen onClose={close} eyebrow={employee.employeeCode} title={`Clock Out • ${employee.fullName}`} closeLabel="Close clock out dialog">
+    <Modal isOpen onClose={close} eyebrow={employee.employeeCode} title={`Clock out, ${employee.fullName}`} closeLabel="Close clock out dialog">
       <StaffForm
-        submitLabel="Clock Out" error={error} isSubmitting={isSubmitting} onCancel={close}
+        submitLabel="Clock out" error={error} isSubmitting={isSubmitting} onCancel={close}
         onSubmit={() => {
           const now = new Date().toISOString()
           // An empty time means now, which must also give a shift of 24 hours at most.
@@ -116,14 +116,14 @@ export function ShiftDialog({
   const close = () => {
     if (!isSubmitting) onClose()
   }
-  const title = entry ? 'Correct Shift' : 'Add Shift'
+  const title = entry ? 'Correct shift' : 'Add shift'
   return (
     <Modal
-      isOpen onClose={close} eyebrow={employee.employeeCode} title={`${title} • ${employee.fullName}`}
+      isOpen onClose={close} eyebrow={employee.employeeCode} title={`${title}, ${employee.fullName}`}
       subtitle={entry ? 'The old entry stays in the history.' : undefined} closeLabel="Close shift dialog"
     >
       <StaffForm
-        submitLabel={entry ? 'Save Correction' : 'Add Shift'} error={error} isSubmitting={isSubmitting} onCancel={close}
+        submitLabel={entry ? 'Save correction' : 'Add shift'} error={error} isSubmitting={isSubmitting} onCancel={close}
         onSubmit={() => {
           const times = checkShift(form, needsEnd, new Date().toISOString())
           const label = checkOptional(form.label, MAX_LABEL_LENGTH)
@@ -172,11 +172,11 @@ export function DayMarkDialog({
   }
   return (
     <Modal
-      isOpen onClose={close} eyebrow={employee.employeeCode} title={`Mark Day • ${employee.fullName}`}
+      isOpen onClose={close} eyebrow={employee.employeeCode} title={`Mark day, ${employee.fullName}`}
       subtitle={formatCalendarDate(day)} closeLabel="Close day mark dialog"
     >
       <StaffForm
-        submitLabel="Save Mark" error={error} isSubmitting={isSubmitting} onCancel={close}
+        submitLabel="Save mark" error={error} isSubmitting={isSubmitting} onCancel={close}
         onSubmit={() => {
           // The database asks for a reason whenever an existing mark changes.
           const checked = opened ? checkReason(reason) : checkOptional(reason, MAX_REASON_LENGTH)
@@ -189,7 +189,7 @@ export function DayMarkDialog({
         <SelectField
           label="Mark" value={mark} onChange={setMark} error={errors.mark} disabled={isSubmitting}
           options={[
-            ...(opened ? [] : [{ value: '' as const, label: 'Choose...' }]),
+            ...(opened ? [] : [{ value: '' as const, label: 'Choose…' }]),
             ...DAY_MARKS.map((value) => ({ value, label: MARK_LABELS[value] })),
             ...(opened ? [{ value: 'cleared' as const, label: 'Remove the mark' }] : []),
           ]}

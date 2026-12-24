@@ -33,7 +33,7 @@ export function AuthCallbackPage() {
   if (!isConfigured) {
     return (
       <AuthCardLayout
-        eyebrow="CONFIGURATION REQUIRED"
+        eyebrow="Configuration required"
         title="Email Verification Unavailable"
         description="Supabase environment variables are not configured."
       >
@@ -61,7 +61,7 @@ export function AuthCallbackPage() {
   if (urlError) {
     return (
       <AuthCardLayout
-        eyebrow="VERIFICATION FAILED"
+        eyebrow="Verification failed"
         title="Confirmation Link Invalid or Expired"
         description="We could not confirm your email address with this link."
       >
@@ -102,9 +102,12 @@ export function AuthCallbackPage() {
   if (!isSessionInitialized || isLoading) {
     return (
       <AuthCardLayout
-        eyebrow="EMAIL CONFIRMATION"
-        title="Confirming Your Account"
-        description="Completing secure verification and loading your workspace profile."
+        title="Confirming your email"
+        description="We are checking your link and opening your workspace."
+        sidePanel={{
+          title: 'Almost there',
+          text: 'Keep this page open. It moves on by itself.',
+        }}
       >
         <div
           role="status"
@@ -116,7 +119,7 @@ export function AuthCallbackPage() {
             aria-hidden="true"
           />
           <span className="font-label text-label-lg">
-            Verifying email and loading profile...
+            Verifying email and loading profile…
           </span>
         </div>
       </AuthCardLayout>
@@ -130,7 +133,7 @@ export function AuthCallbackPage() {
   if (!session || !user) {
     return (
       <AuthCardLayout
-        eyebrow="VERIFICATION INCOMPLETE"
+        eyebrow="Verification incomplete"
         title="Confirmation Link Invalid or Expired"
         description="No active session was created from this confirmation link."
       >
@@ -170,7 +173,7 @@ export function AuthCallbackPage() {
   if (!profile || !role) {
     return (
       <AuthCardLayout
-        eyebrow="PROFILE ERROR"
+        eyebrow="Profile error"
         title="Unable to Load Account Role"
         description="Your email is confirmed, but we could not load your database profile."
       >

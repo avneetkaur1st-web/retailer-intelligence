@@ -1,130 +1,120 @@
-import { ArrowRight, Info } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { HeroDashboardPreview } from '../components/landing/HeroDashboardPreview.tsx'
 import {
-  LandingCapabilitiesAndRadar,
+  LandingFeatures,
   LandingFinalCta,
   LandingMarketplaceShowcase,
+  LandingStockAndCopilot,
 } from '../components/landing/LandingShowcaseSections.tsx'
-import { Badge } from '../components/ui/Badge.tsx'
-import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { getButtonClasses } from '../components/ui/buttonStyles.ts'
-import {
-  HERO_SAMPLE_METRICS,
-  LANDING_DEMO_DISCLAIMER,
-} from '../data/landingData.ts'
+import { LANDING_DEMO_DISCLAIMER } from '../data/landingData.ts'
+
+const HIGHLIGHTS = [
+  {
+    title: 'Stock that speaks up',
+    description: 'See what is running low, and what has stopped selling.',
+    to: '/#features',
+    markerClassName: 'bg-orange',
+  },
+  {
+    title: 'Ask in English or Hindi',
+    description: 'Questions about sales and stock, with demo answers for now.',
+    to: '/#copilot',
+    markerClassName: 'bg-golden',
+  },
+  {
+    title: 'Schemes that may fit',
+    description: 'Government support to check, with links to the official sites.',
+    to: '/schemes',
+    markerClassName: 'bg-pink',
+  },
+  {
+    title: 'Meet investors',
+    description: 'Your name stays hidden until you say yes. Demo only for now.',
+    to: '/#marketplace',
+    markerClassName: 'bg-surface-container-highest',
+  },
+] as const
 
 export function LandingPage() {
   return (
-    <div className="flex flex-col min-w-0">
-      {/* Top Interactive Demo Banner */}
-      <div className="max-w-7xl w-full mx-auto px-gutter-md sm:px-gutter-lg pt-gutter-md">
-        <StatusBanner
-          tone="info"
-          icon={<Info className="w-4 h-4 text-accent" />}
-          description={LANDING_DEMO_DISCLAIMER}
-          badge={<Badge variant="neutral">Interactive Frontend Demo</Badge>}
-        />
-      </div>
-
-      {/* Hero Section */}
+    <>
       <section
-        aria-label="Retailer Intelligence overview"
-        className="pt-section pb-section-lg"
+        aria-labelledby="landing-title"
+        className="max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-xl lg:px-14 pt-gutter-xl lg:pt-gutter-md pb-section grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-x-section gap-y-section items-center"
       >
-        <div className="max-w-7xl mx-auto px-gutter-md sm:px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
-          {/* Left Pitch & CTAs */}
-          <div className="lg:col-span-6 flex flex-col items-start gap-gutter-lg min-w-0">
-            <Badge variant="accent">
-              Interactive Frontend Demo • Indian Retail OS
-            </Badge>
-
-            <h1 className="font-display text-display-lg-mobile sm:text-display-lg text-on-surface">
-              Inventory Clarity, Bilingual AI &amp; Growth Discovery for Indian Retailers.
-            </h1>
-
-            <p className="font-body text-body-lg text-on-surface-variant max-w-xl">
-              Spot dead stock before it locks up working capital, review store metrics in English or Hindi, explore official government schemes, and preview anonymized investor pitch workflows.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-gutter-sm">
-              <Link
-                to="/auth?mode=signup"
-                className={getButtonClasses({ variant: 'primary', size: 'lg' })}
-              >
-                <span>Get Started</span>
-                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/auth?mode=login"
-                className={getButtonClasses({
-                  variant: 'secondary',
-                  size: 'lg',
-                })}
-              >
-                Log In
-              </Link>
-              <Link
-                to="/dashboard"
-                className={getButtonClasses({
-                  variant: 'secondary',
-                  size: 'lg',
-                })}
-              >
-                Product Demo
-              </Link>
-              <Link
-                to="/#features"
-                className={getButtonClasses({
-                  variant: 'secondary',
-                  size: 'lg',
-                })}
-              >
-                Explore Features
-              </Link>
-            </div>
-
-            {/* 3-Column Illustrative Sample Metrics Bar */}
-            <div className="w-full pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                ILLUSTRATIVE SAMPLE STORE FIGURES (DEMO DATA)
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md pt-gutter-xs">
-                {HERO_SAMPLE_METRICS.map((metric) => (
-                  <div
-                    key={metric.label}
-                    className="rounded bg-surface-container-low border border-outline-variant p-gutter-sm"
-                  >
-                    <p className="font-headline text-headline-md text-accent tabular-nums">
-                      {metric.value}
-                    </p>
-                    <p className="font-label text-label-sm text-on-surface">
-                      {metric.label}
-                    </p>
-                    <p className="font-label text-label-sm text-on-surface-variant">
-                      {metric.helper}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Right Dashboard Preview Mockup */}
-          <div className="lg:col-span-6 min-w-0">
-            <HeroDashboardPreview />
+        <div className="flex flex-col items-start min-w-0">
+          <h1
+            id="landing-title"
+            className="font-headline font-extrabold tracking-[-0.02em] leading-[1.04] text-[clamp(2rem,9vw,4rem)] lg:text-[clamp(3rem,5.1vw,4.9rem)]"
+          >
+            Know what sold, what is low and what to buy.
+          </h1>
+          <p className="mt-gutter-lg max-w-[36ch] font-body text-[18px] sm:text-[21px] leading-[1.5]">
+            Billing, stock, staff and salaries for your shop, in one place you can read
+            at a glance.
+          </p>
+          <div className="mt-gutter-xl flex flex-wrap gap-gutter-md">
+            <Link
+              to="/auth?mode=signup"
+              className={getButtonClasses({
+                variant: 'primary',
+                size: 'lg',
+                className: 'min-h-14! text-[17px]!',
+              })}
+            >
+              Get started
+            </Link>
+            <Link
+              to="/dashboard"
+              className={getButtonClasses({
+                variant: 'secondary',
+                size: 'lg',
+                className: 'min-h-14! text-[17px]!',
+              })}
+            >
+              See the demo
+            </Link>
           </div>
         </div>
+
+        <HeroDashboardPreview />
       </section>
 
-      {/* Feature Pillars, Dead-Stock Radar & AI Co-Pilot Showcase */}
-      <LandingCapabilitiesAndRadar />
+      <nav aria-label="What you can do" className="on-board bg-chocolate text-cream">
+        <ul className="max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-xl lg:px-14 py-section grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-gutter-xl gap-y-10">
+          {HIGHLIGHTS.map((highlight) => (
+            <li key={highlight.title}>
+              <Link to={highlight.to} className="group block rounded-sm">
+                <span
+                  aria-hidden="true"
+                  className={`block h-[11px] w-[60px] rounded-full ${highlight.markerClassName}`}
+                />
+                <span className="mt-gutter-lg block font-headline text-headline-sm group-hover:underline underline-offset-4">
+                  {highlight.title}
+                </span>
+                <span className="mt-gutter-sm block font-body text-body-lg text-apricot">
+                  {highlight.description}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
-      {/* Blind Pitch & Owner Consent Showcase */}
+      <LandingFeatures />
+      <LandingStockAndCopilot />
       <LandingMarketplaceShowcase />
-
-      {/* Final Product Demo CTA */}
       <LandingFinalCta />
-    </div>
+
+      <section
+        aria-label="Demo disclaimer"
+        className="max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-xl lg:px-14 py-gutter-xl"
+      >
+        <p className="max-w-4xl font-body text-body-md text-on-surface-variant">
+          {LANDING_DEMO_DISCLAIMER}
+        </p>
+      </section>
+    </>
   )
 }

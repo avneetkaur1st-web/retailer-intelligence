@@ -21,15 +21,13 @@ const ROLE_OPTIONS: readonly RoleOptionConfig[] = [
   {
     value: 'retailer',
     title: 'Retailer',
-    description:
-      'Store dashboard, inventory intelligence, AI co-pilot, schemes, and owner approvals.',
+    description: 'I run a shop',
     icon: Store,
   },
   {
     value: 'investor',
     title: 'Investor',
-    description:
-      'Anonymized blind pitch deal discovery and tracking your submitted interests.',
+    description: 'I want to fund shops',
     icon: Handshake,
   },
 ]
@@ -38,7 +36,7 @@ export function RoleSelector({
   value,
   onChange,
   disabled = false,
-  label = 'Account Type',
+  label = 'Which one are you?',
   error = null,
 }: RoleSelectorProps) {
   const groupName = useId()
@@ -51,11 +49,11 @@ export function RoleSelector({
       aria-describedby={error ? errorId : undefined}
       className="flex flex-col gap-gutter-xs border-0 p-0 m-0 min-w-0"
     >
-      <legend className="font-label text-label-sm text-on-surface mb-gutter-xs">
+      <legend className="font-body text-body-lg text-on-surface-variant mb-gutter-md">
         {label}
       </legend>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+      <div className="grid grid-cols-2 gap-gutter-sm sm:gap-gutter-md">
         {ROLE_OPTIONS.map((option) => {
           const isSelected = value === option.value
           const Icon = option.icon
@@ -63,39 +61,28 @@ export function RoleSelector({
           return (
             <label
               key={option.value}
-              className={`rounded-md border p-gutter-md flex flex-col gap-gutter-xs transition-colors duration-state-change ease-state-change cursor-pointer focus-within:ring-2 focus-within:ring-accent ${
-                disabled ? 'opacity-50 cursor-not-allowed' : ''
+              className={`min-w-0 rounded-lg border-2 px-gutter-md py-gutter-md sm:px-[18px] flex flex-col items-start transition-colors duration-state-change ease-state-change focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-surface ${
+                disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
               } ${
                 isSelected
-                  ? 'bg-primary-container/55 border-electric-blue text-on-surface'
-                  : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:border-accent/60 hover:text-on-surface'
+                  ? 'bg-golden border-chocolate'
+                  : 'bg-cream border-cream hover:border-outline'
               }`}
             >
-              <div className="flex items-center justify-between gap-gutter-sm">
-                <span className="inline-flex items-center gap-gutter-xs font-title text-title-md text-on-surface">
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      isSelected ? 'text-accent' : 'text-on-surface-variant'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>{option.title}</span>
-                </span>
-
-                <input
-                  type="radio"
-                  name={groupName}
-                  value={option.value}
-                  checked={isSelected}
-                  onChange={() => onChange(option.value)}
-                  disabled={disabled}
-                  className="h-4 w-4 shrink-0 accent-primary cursor-pointer"
-                />
-              </div>
-
-              <span className="font-body text-xs text-on-surface-variant leading-relaxed">
-                {option.description}
+              <input
+                type="radio"
+                name={groupName}
+                value={option.value}
+                checked={isSelected}
+                onChange={() => onChange(option.value)}
+                disabled={disabled}
+                className="sr-only"
+              />
+              <Icon className="w-6 h-6 shrink-0" aria-hidden="true" />
+              <span className="mt-gutter-md font-headline text-[19px] sm:text-headline-sm font-bold">
+                {option.title}
               </span>
+              <span className="font-body text-body-md">{option.description}</span>
             </label>
           )
         })}

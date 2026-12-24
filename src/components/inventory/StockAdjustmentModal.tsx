@@ -1,4 +1,3 @@
-import { ArrowUpDown } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type {
   ProductRecord,
@@ -9,6 +8,7 @@ import {
   STOCK_MOVEMENT_OPTIONS,
   validateStockAdjustment,
 } from '../../utils/productValidation.ts'
+import { createRequestKeys } from '../../utils/requestKey.ts'
 import { Button } from '../ui/Button.tsx'
 import { Modal } from '../ui/Modal.tsx'
 import { SelectInput } from '../ui/SelectInput.tsx'
@@ -22,6 +22,7 @@ export interface StockAdjustmentModalProps {
     quantityDelta: number
     movementType: StockMovementType
     note: string | null
+    requestKey: string
   }) => Promise<{ error: string | null }>
 }
 
@@ -47,6 +48,7 @@ function StockAdjustmentBody({
     quantity: '',
     note: '',
   })
+  const [requestKeys] = useState(() => createRequestKeys())
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -81,11 +83,15 @@ function StockAdjustmentBody({
     setFormError(null)
 
     try {
-      const res = await onSubmitAdjustment({
+      const details = {
         productId: product.id,
         quantityDelta: validation.delta,
         movementType: input.movementType,
         note: validation.note,
+      }
+      const res = await onSubmitAdjustment({
+        ...details,
+        requestKey: requestKeys.keyFor(details),
       })
       if (!isMountedRef.current) return
       if (res.error) {
@@ -109,28 +115,19 @@ function StockAdjustmentBody({
       noValidate
       className="flex flex-col gap-gutter-md"
     >
-      <StatusBanner
-        tone="info"
-        description="Stock adjustments run through the atomic Supabase stock RPC and automatically append an immutable audit record to inventory_movements."
-      />
-
       {formError ? <StatusBanner tone="error" description={formError} /> : null}
 
-      <div className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div className="rounded-xl bg-apricot text-chocolate p-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
         <div>
-          <span className="font-label text-label-sm text-on-surface-variant block">
-            Current Stock
-          </span>
-          <span className="font-title text-title-md text-on-surface tabular-nums">
+          <span className="font-body text-body-sm block">Now</span>
+          <span className="font-headline text-headline-sm tabular-nums">
             {product.currentStock} {product.unitLabel}
           </span>
         </div>
         {previewStock !== null ? (
           <div className="text-right">
-            <span className="font-label text-label-sm text-on-surface-variant block">
-              Resulting Stock
-            </span>
-            <span className="font-title text-title-md text-accent tabular-nums">
+            <span className="font-body text-body-sm block">After this change</span>
+            <span className="font-headline text-headline-sm tabular-nums">
               {previewStock} {product.unitLabel}
             </span>
           </div>
@@ -138,7 +135,7 @@ function StockAdjustmentBody({
       </div>
 
       <SelectInput
-        label="Adjustment Type"
+        label="What happened"
         layout="stacked"
         options={STOCK_MOVEMENT_OPTIONS}
         value={input.movementType}
@@ -154,10 +151,10 @@ function StockAdjustmentBody({
           className="font-label text-label-sm text-on-surface"
         >
           {input.movementType === 'manual_adjustment'
-            ? 'Signed Quantity Delta (e.g., +5 or -3)'
+            ? 'Change, plus or minus (up to 3 decimals)'
             : input.movementType === 'shrinkage'
-              ? 'Units to Remove (up to 3 decimals)'
-              : 'Units to Add (up to 3 decimals)'}
+              ? 'Quantity to remove (up to 3 decimals)'
+              : 'Quantity to add (up to 3 decimals)'}
         </label>
         <input
           id={qtyId}
@@ -181,7 +178,7 @@ function StockAdjustmentBody({
           htmlFor={noteId}
           className="font-label text-label-sm text-on-surface"
         >
-          Audit Note (optional)
+          Note (optional)
         </label>
         <input
           id={noteId}
@@ -192,7 +189,7 @@ function StockAdjustmentBody({
             setInput((prev) => ({ ...prev, note: e.target.value }))
           }
           disabled={isSubmitting}
-          placeholder="e.g., Supplier invoice #408 restock or damaged expiry count"
+          placeholder="e.g., Two packs past their date"
           className={INPUT_CLASSES}
         />
       </div>
@@ -212,10 +209,9 @@ function StockAdjustmentBody({
           variant="primary"
           size="md"
           isLoading={isSubmitting}
-          loadingText="Recording adjustment..."
-          leftIcon={<ArrowUpDown className="w-4 h-4" />}
+          loadingText="Saving…"
         >
-          Apply Stock Adjustment
+          Save change
         </Button>
       </div>
     </form>
@@ -232,8 +228,7 @@ export function StockAdjustmentModal({
       isOpen={Boolean(product)}
       onClose={onClose}
       eyebrow={product?.sku}
-      title={product ? `Adjust Stock • ${product.productName}` : 'Adjust Stock'}
-      subtitle={product?.category}
+      title={product ? `Adjust stock of ${product.productName}` : 'Adjust stock'}
       size="md"
       borderTone="highlighted"
       closeLabel="Close adjust stock dialog"

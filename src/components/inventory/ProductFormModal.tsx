@@ -1,11 +1,14 @@
-import { PackagePlus, Pencil } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import type { ProductUpdateResult } from '../../services/inventoryService.ts'
 import type { ProductFormInput, ProductRecord } from '../../types/inventory.ts'
+import { MAX_COST_REASON_LENGTH } from '../../utils/costChangeReason.ts'
 import {
+  isUnitCostChange,
   validateProductForm,
   type ValidatedProductCreatePayload,
   type ValidatedProductUpdatePayload,
 } from '../../utils/productValidation.ts'
+import { createRequestKeys } from '../../utils/requestKey.ts'
 import { Button } from '../ui/Button.tsx'
 import { Modal } from '../ui/Modal.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
@@ -14,19 +17,23 @@ export interface ProductFormModalProps {
   isOpen: boolean
   editingProduct: ProductRecord | null
   existingCategories: readonly string[]
+  businessModel?: 'trading' | 'manufacturing'
   onClose: () => void
   onCreateProduct: (
     payload: ValidatedProductCreatePayload,
+    requestKey: string,
   ) => Promise<{ error: string | null }>
   onUpdateProduct: (
     productId: string,
     payload: ValidatedProductUpdatePayload,
-  ) => Promise<{ error: string | null }>
+    requestKey: string,
+  ) => Promise<ProductUpdateResult>
 }
 
 interface ProductFormBodyProps {
   editingProduct: ProductRecord | null
   existingCategories: readonly string[]
+  businessModel?: 'trading' | 'manufacturing'
   onClose: () => void
   onCreateProduct: ProductFormModalProps['onCreateProduct']
   onUpdateProduct: ProductFormModalProps['onUpdateProduct']
@@ -38,6 +45,7 @@ function buildInitialFormState(
   if (!editingProduct) {
     return {
       sku: '',
+      productClassification: 'trading_product',
       productName: '',
       category: '',
       unitLabel: 'units',
@@ -46,11 +54,13 @@ function buildInitialFormState(
       initialStock: '0',
       reorderThreshold: '',
       recoveryTip: '',
+      costChangeReason: '',
     }
   }
 
   return {
     sku: editingProduct.sku,
+    productClassification: editingProduct.productClassification ?? 'trading_product',
     productName: editingProduct.productName,
     category: editingProduct.category,
     unitLabel: editingProduct.unitLabel,
@@ -62,6 +72,7 @@ function buildInitialFormState(
         ? String(editingProduct.reorderThreshold)
         : '',
     recoveryTip: editingProduct.recoveryTip ?? '',
+    costChangeReason: '',
   }
 }
 
@@ -71,6 +82,7 @@ const INPUT_CLASSES =
 function ProductFormBody({
   editingProduct,
   existingCategories,
+  businessModel,
   onClose,
   onCreateProduct,
   onUpdateProduct,
@@ -87,10 +99,16 @@ function ProductFormBody({
   const stockId = useId()
   const thresholdId = useId()
   const tipId = useId()
+  const reasonId = useId()
 
   const [form, setForm] = useState<ProductFormInput>(() =>
     buildInitialFormState(editingProduct),
   )
+  // The cost in the database as far as this form knows; null when unknown.
+  const [savedUnitCost, setSavedUnitCost] = useState<number | null>(
+    editingProduct?.unitCost ?? null,
+  )
+  const [requestKeys] = useState(() => createRequestKeys())
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -104,6 +122,9 @@ function ProductFormBody({
     }
   }, [])
 
+  const needsCostReason =
+    isEditMode && isUnitCostChange(form.unitCost, savedUnitCost)
+
   const updateField = <K extends keyof ProductFormInput>(
     field: K,
     value: ProductFormInput[K],
@@ -116,7 +137,11 @@ function ProductFormBody({
     if (isSubmittingRef.current) return
 
     if (isEditMode && editingProduct) {
-      const validation = validateProductForm(form, 'edit')
+      if (needsCostReason && (form.productClassification !== (editingProduct.productClassification ?? 'trading_product') || form.unitLabel !== editingProduct.unitLabel)) {
+        setFormError('Save the classification or stock unit before changing the cost.')
+        return
+      }
+      const validation = validateProductForm(form, 'edit', savedUnitCost)
       if (validation.error !== null) {
         setFormError(validation.error)
         return
@@ -127,8 +152,24 @@ function ProductFormBody({
       setFormError(null)
 
       try {
-        const res = await onUpdateProduct(editingProduct.id, validation.data)
+        const { costChange } = validation.data
+        const res = await onUpdateProduct(
+          editingProduct.id,
+          {
+            ...validation.data,
+            productClassification: form.productClassification !== (editingProduct.productClassification ?? 'trading_product')
+              || form.unitLabel !== editingProduct.unitLabel ? validation.data.productClassification : undefined,
+          },
+          requestKeys.keyFor(costChange),
+        )
         if (!isMountedRef.current) return
+        // Keeps a retry correct after only part of the save went through.
+        if (costChange && res.costState === 'saved') {
+          requestKeys.clear()
+          setSavedUnitCost(costChange.unitCost)
+        } else if (res.costState === 'unconfirmed') {
+          setSavedUnitCost(null)
+        }
         if (res.error) {
           setFormError(res.error)
           return
@@ -154,7 +195,10 @@ function ProductFormBody({
     setFormError(null)
 
     try {
-      const res = await onCreateProduct(validation.data)
+      const res = await onCreateProduct(
+        validation.data,
+        requestKeys.keyFor(validation.data),
+      )
       if (!isMountedRef.current) return
       if (res.error) {
         setFormError(res.error)
@@ -181,7 +225,7 @@ function ProductFormBody({
       {isEditMode && editingProduct ? (
         <StatusBanner
           tone="info"
-          description="SKU codes are permanent and opening/current stock cannot be edited here. Use Adjust Stock to record stock changes in the audit ledger."
+          description="The SKU cannot change. To change the stock, use Adjust stock, so the reason is kept."
         />
       ) : null}
 
@@ -193,7 +237,7 @@ function ProductFormBody({
             htmlFor={skuId}
             className="font-label text-label-sm text-on-surface"
           >
-            SKU Code
+            SKU
           </label>
           <input
             id={skuId}
@@ -228,6 +272,22 @@ function ProductFormBody({
             placeholder="e.g., Staples & Oils"
             className={INPUT_CLASSES}
           />
+          <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface">
+            Kind of product
+            <select className={INPUT_CLASSES} value={form.productClassification} disabled={isSubmitting}
+              onChange={(e) => {
+                const value = e.target.value as NonNullable<ProductFormInput['productClassification']>
+                updateField('productClassification', value)
+                if (value === 'raw_material') updateField('sellingPrice', '0')
+              }}>
+              <option value="trading_product">Trading product</option>
+              {businessModel === 'manufacturing' && <>
+                <option value="raw_material">Raw material (not sellable)</option>
+                <option value="finished_good">Finished goods</option>
+              </>}
+            </select>
+          </label>
+          <datalist id="stage3b-stock-units">{['units', 'kg', 'g', 'L', 'mL', 'm', 'cm', 'mm'].map(unit => <option key={unit} value={unit} />)}</datalist>
           <datalist id={categoryListId}>
             {existingCategories.map((cat) => (
               <option key={cat} value={cat} />
@@ -241,7 +301,7 @@ function ProductFormBody({
           htmlFor={nameId}
           className="font-label text-label-sm text-on-surface"
         >
-          Product Name
+          Product name
         </label>
         <input
           id={nameId}
@@ -262,7 +322,7 @@ function ProductFormBody({
             htmlFor={costId}
             className="font-label text-label-sm text-on-surface"
           >
-            Unit Cost (₹)
+            Costs you (₹)
           </label>
           <input
             id={costId}
@@ -283,7 +343,7 @@ function ProductFormBody({
             htmlFor={priceId}
             className="font-label text-label-sm text-on-surface"
           >
-            Selling Price (₹)
+            Sells for (₹)
           </label>
           <input
             id={priceId}
@@ -292,6 +352,7 @@ function ProductFormBody({
             min="0"
             required
             value={form.sellingPrice}
+            readOnly={form.productClassification === 'raw_material'}
             onChange={(e) => updateField('sellingPrice', e.target.value)}
             disabled={isSubmitting}
             placeholder="0.00"
@@ -304,10 +365,11 @@ function ProductFormBody({
             htmlFor={unitId}
             className="font-label text-label-sm text-on-surface"
           >
-            Unit Label
+            Unit
           </label>
           <input
             id={unitId}
+            list="stage3b-stock-units"
             type="text"
             maxLength={32}
             value={form.unitLabel}
@@ -319,6 +381,28 @@ function ProductFormBody({
         </div>
       </div>
 
+      {needsCostReason ? (
+        <div className="flex flex-col gap-gutter-xs">
+          <label
+            htmlFor={reasonId}
+            className="font-label text-label-sm text-on-surface"
+          >
+            Why did the cost change?
+          </label>
+          <input
+            id={reasonId}
+            type="text"
+            required
+            maxLength={MAX_COST_REASON_LENGTH}
+            value={form.costChangeReason}
+            onChange={(e) => updateField('costChangeReason', e.target.value)}
+            disabled={isSubmitting}
+            placeholder="e.g., Supplier raised the price"
+            className={INPUT_CLASSES}
+          />
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <label
@@ -326,8 +410,8 @@ function ProductFormBody({
             className="font-label text-label-sm text-on-surface"
           >
             {isEditMode
-              ? 'Current Stock (Read-only)'
-              : 'Opening Stock (up to 3 decimals)'}
+              ? 'Stock now (cannot change here)'
+              : 'Stock now (up to 3 decimals)'}
           </label>
           <input
             id={stockId}
@@ -349,7 +433,7 @@ function ProductFormBody({
             htmlFor={thresholdId}
             className="font-label text-label-sm text-on-surface"
           >
-            Reorder Threshold (optional)
+            Reorder level (optional)
           </label>
           <input
             id={thresholdId}
@@ -371,7 +455,7 @@ function ProductFormBody({
           htmlFor={tipId}
           className="font-label text-label-sm text-on-surface"
         >
-          Recovery / Merchandising Note (optional)
+          Tip for clearing slow stock (optional)
         </label>
         <input
           id={tipId}
@@ -380,7 +464,7 @@ function ProductFormBody({
           value={form.recoveryTip}
           onChange={(e) => updateField('recoveryTip', e.target.value)}
           disabled={isSubmitting}
-          placeholder="Optional note for slow-moving stock clearance"
+          placeholder="e.g., Bundle with tea"
           className={INPUT_CLASSES}
         />
       </div>
@@ -400,16 +484,9 @@ function ProductFormBody({
           variant="primary"
           size="md"
           isLoading={isSubmitting}
-          loadingText={isEditMode ? 'Saving changes...' : 'Adding SKU...'}
-          leftIcon={
-            isEditMode ? (
-              <Pencil className="w-4 h-4" />
-            ) : (
-              <PackagePlus className="w-4 h-4" />
-            )
-          }
+          loadingText={isEditMode ? 'Saving…' : 'Adding…'}
         >
-          {isEditMode ? 'Save Product Details' : 'Create Product'}
+          {isEditMode ? 'Save details' : 'Add product'}
         </Button>
       </div>
     </form>
@@ -420,6 +497,7 @@ export function ProductFormModal({
   isOpen,
   editingProduct,
   existingCategories,
+  businessModel,
   onClose,
   onCreateProduct,
   onUpdateProduct,
@@ -430,13 +508,8 @@ export function ProductFormModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      eyebrow={isEditMode ? editingProduct.sku : 'NEW SKU'}
-      title={isEditMode ? 'Edit Product Details' : 'Add New Product'}
-      subtitle={
-        isEditMode
-          ? 'Update product pricing, category, or reorder point.'
-          : 'Create a new SKU in your store ledger. Opening stock logs automatically as an initial import movement.'
-      }
+      eyebrow={isEditMode ? editingProduct.productName : undefined}
+      title={isEditMode ? 'Edit details' : 'Add product'}
       size="lg"
       borderTone="highlighted"
       closeLabel={isEditMode ? 'Close edit product dialog' : 'Close add product dialog'}
@@ -446,6 +519,7 @@ export function ProductFormModal({
           key={editingProduct ? editingProduct.id : 'create-new'}
           editingProduct={editingProduct}
           existingCategories={existingCategories}
+          businessModel={businessModel}
           onClose={onClose}
           onCreateProduct={onCreateProduct}
           onUpdateProduct={onUpdateProduct}

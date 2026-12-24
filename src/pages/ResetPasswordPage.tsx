@@ -1,16 +1,8 @@
-import {
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  LogOut,
-  ShieldAlert,
-} from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { Check, Loader2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthCardLayout } from '../components/auth/AuthCardLayout.tsx'
-import { Badge } from '../components/ui/Badge.tsx'
+import { PasswordField } from '../components/auth/AuthFields.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { getButtonClasses } from '../components/ui/buttonStyles.ts'
@@ -22,6 +14,11 @@ import {
   parseAuthUrlError,
   validateResetPasswordInputs,
 } from '../utils/authValidation.ts'
+
+const LINK_HELP_PANEL = {
+  title: 'Each link works once',
+  text: 'Ask for a new link, then open it in this browser soon after it arrives.',
+} as const
 
 export function ResetPasswordPage() {
   const location = useLocation()
@@ -43,9 +40,6 @@ export function ResetPasswordPage() {
     refreshProfile,
     signOut,
   } = useAuth()
-
-  const passwordId = useId()
-  const confirmPasswordId = useId()
 
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -72,8 +66,8 @@ export function ResetPasswordPage() {
   if (!isConfigured) {
     return (
       <AuthCardLayout
-        eyebrow="CONFIGURATION REQUIRED"
-        title="Password Reset Unavailable"
+        title="Password reset is unavailable"
+        sidePanel={LINK_HELP_PANEL}
         description="Supabase environment variables are not configured."
       >
         <StatusBanner
@@ -91,7 +85,7 @@ export function ResetPasswordPage() {
             fullWidth: true,
           })}
         >
-          Back to Home
+          Back to home page
         </Link>
       </AuthCardLayout>
     )
@@ -100,9 +94,9 @@ export function ResetPasswordPage() {
   if (urlError && !isCompleted) {
     return (
       <AuthCardLayout
-        eyebrow="RECOVERY ERROR"
-        title="Password Reset Link Invalid or Expired"
-        description="Request a fresh password reset email to continue."
+        title="This reset link does not work"
+        description="It may be old, or already used. Ask for a new one."
+        sidePanel={LINK_HELP_PANEL}
       >
         <StatusBanner
           tone="error"
@@ -120,7 +114,7 @@ export function ResetPasswordPage() {
               fullWidth: true,
             })}
           >
-            Request New Reset Link
+            Send a new link
           </Link>
           <Link
             to="/auth?mode=login"
@@ -130,7 +124,7 @@ export function ResetPasswordPage() {
               fullWidth: true,
             })}
           >
-            Back to Sign In
+            Back to log in
           </Link>
         </div>
       </AuthCardLayout>
@@ -140,9 +134,9 @@ export function ResetPasswordPage() {
   if (!isCompleted && (!isSessionInitialized || isLoading)) {
     return (
       <AuthCardLayout
-        eyebrow="PASSWORD RECOVERY"
-        title="Verifying Recovery Link"
-        description="Checking your recovery session before updating your password."
+        title="Checking your link"
+        description="This takes a moment."
+        sidePanel={LINK_HELP_PANEL}
       >
         <div
           role="status"
@@ -154,7 +148,7 @@ export function ResetPasswordPage() {
             aria-hidden="true"
           />
           <span className="font-label text-label-lg">
-            Loading recovery session...
+            Loading recovery session…
           </span>
         </div>
       </AuthCardLayout>
@@ -164,9 +158,9 @@ export function ResetPasswordPage() {
   if (!isCompleted && (!session || !user)) {
     return (
       <AuthCardLayout
-        eyebrow="RECOVERY SESSION MISSING"
-        title="Password Reset Session Expired"
-        description="Open your password reset link from email or request a new one."
+        title="Your reset link has ended"
+        description="Open the link from your email, or ask for a new one."
+        sidePanel={LINK_HELP_PANEL}
       >
         <StatusBanner
           tone="error"
@@ -184,7 +178,7 @@ export function ResetPasswordPage() {
               fullWidth: true,
             })}
           >
-            Request New Reset Link
+            Send a new link
           </Link>
           <Link
             to="/auth?mode=login"
@@ -194,7 +188,7 @@ export function ResetPasswordPage() {
               fullWidth: true,
             })}
           >
-            Back to Sign In
+            Back to log in
           </Link>
         </div>
       </AuthCardLayout>
@@ -234,25 +228,15 @@ export function ResetPasswordPage() {
 
     return (
       <AuthCardLayout
-        eyebrow="RECOVERY VERIFICATION REQUIRED"
-        title="Password Recovery Link Required"
-        description="Use a verified password-reset email link to set a new password."
-        badge={<Badge variant="warning">Recovery Required</Badge>}
+        title="You need a reset link"
+        description="You are already logged in. To change your password, log out and ask for a reset link by email."
+        sidePanel={LINK_HELP_PANEL}
         footer={
-          <div className="flex items-center justify-between gap-gutter-sm font-label text-label-sm text-on-surface-variant">
-            <span>Signed in as {user?.email ?? 'authenticated user'}</span>
-            <Link to={workspacePath} className="text-accent hover:underline">
-              Workspace
-            </Link>
-          </div>
+          <p className="font-body text-body-md text-on-surface-variant break-words">
+            Signed in as {user?.email ?? 'authenticated user'}
+          </p>
         }
       >
-        <StatusBanner
-          tone="warning"
-          icon={<ShieldAlert className="w-4 h-4 text-warning" />}
-          title="Active session is not a recovery session"
-          description="For account security, ordinary signed-in sessions cannot change passwords directly on this page. Sign out and request a password reset link by email."
-        />
         {signOutError ? (
           <StatusBanner tone="error" description={signOutError} />
         ) : null}
@@ -265,7 +249,7 @@ export function ResetPasswordPage() {
               fullWidth: true,
             })}
           >
-            Back to Workspace
+            Back to my workspace
           </Link>
           <Button
             type="button"
@@ -273,13 +257,12 @@ export function ResetPasswordPage() {
             size="md"
             fullWidth
             isLoading={isSigningOut}
-            loadingText="Signing out..."
-            leftIcon={<LogOut className="w-4 h-4" />}
+            loadingText="Signing out…"
             onClick={() => {
               void handleSignOutToReset()
             }}
           >
-            Sign Out to Reset Password
+            Log out and reset password
           </Button>
         </div>
       </AuthCardLayout>
@@ -350,157 +333,113 @@ export function ResetPasswordPage() {
     }
   }
 
-  const inputClasses =
-    'w-full h-10 rounded bg-surface-container-low border border-outline-variant px-gutter-md pr-10 text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed'
+  const isPasswordReady =
+    validateResetPasswordInputs({ password, confirmPassword }) === null
+
+  if (isCompleted) {
+    return (
+      <AuthCardLayout
+        title="Your password is updated"
+        description={profileError ?? 'Use it the next time you log in.'}
+        sidePanel={{
+          title: 'All done',
+          text: 'Your new password is saved.',
+          isDone: true,
+        }}
+      >
+        <Link
+          to={role ? getRoleHomePath(role) : '/auth?mode=login'}
+          className={getButtonClasses({
+            variant: 'primary',
+            size: 'lg',
+            fullWidth: true,
+          })}
+        >
+          {role ? 'Open my workspace' : 'Go to log in'}
+        </Link>
+      </AuthCardLayout>
+    )
+  }
 
   return (
     <AuthCardLayout
-      eyebrow="PASSWORD RECOVERY"
-      title="Set a New Password"
-      description="Choose a strong new password for your Retailer Intelligence account."
-      badge={<Badge variant="accent">Recovery Active</Badge>}
+      title="Set a new password"
+      description="Your reset link worked. Choose something only you know."
+      sidePanel={{
+        title: 'Your link is confirmed',
+        text: 'Save your new password and we will open your workspace.',
+        isDone: true,
+      }}
       footer={
-        <div className="flex items-center justify-between gap-gutter-sm font-label text-label-sm text-on-surface-variant">
-          <span>Signed in as {user?.email ?? 'verified user'}</span>
-          <Link to="/auth?mode=login" className="text-accent hover:underline">
-            Sign In
+        <div className="flex flex-col items-center gap-gutter-md text-center font-body">
+          <Link
+            to="/auth?mode=login"
+            className="text-body-lg font-semibold text-accent hover:underline underline-offset-4 rounded-sm"
+          >
+            Back to log in
           </Link>
+          <p className="max-w-full text-body-md text-on-surface-variant break-words">
+            Signed in as {user?.email ?? 'verified user'}
+          </p>
         </div>
       }
     >
       {formError ? <StatusBanner tone="error" description={formError} /> : null}
 
-      {isCompleted ? (
-        <div className="flex flex-col gap-gutter-md">
-          <StatusBanner
-            tone="success"
-            announce
-            icon={<CheckCircle2 className="w-4 h-4 text-success" />}
-            title="Password Updated"
-            description={
-              profileError ??
-              'Your password has been updated. Continue to your workspace.'
-            }
-          />
-          {role ? (
-            <Link
-              to={getRoleHomePath(role)}
-              className={getButtonClasses({
-                variant: 'primary',
-                size: 'md',
-                fullWidth: true,
-              })}
-            >
-              Continue to Workspace
-            </Link>
-          ) : (
-            <Link
-              to="/auth?mode=login"
-              className={getButtonClasses({
-                variant: 'primary',
-                size: 'md',
-                fullWidth: true,
-              })}
-            >
-              Go to Sign In
-            </Link>
-          )}
-        </div>
-      ) : (
-        <form
-          onSubmit={(e) => {
-            void handleSubmit(e)
-          }}
-          noValidate
-          className="flex flex-col gap-gutter-md"
+      <form
+        onSubmit={(e) => {
+          void handleSubmit(e)
+        }}
+        noValidate
+        className="flex flex-col gap-gutter-lg"
+      >
+        <PasswordField
+          label="New password"
+          required
+          minLength={8}
+          autoComplete="new-password"
+          value={password}
+          onValueChange={setPassword}
+          isVisible={showPassword}
+          onToggleVisible={() => setShowPassword((prev) => !prev)}
+          disabled={isSubmitting}
+        />
+        <PasswordField
+          label="Type it again"
+          toggleName="confirm password"
+          required
+          minLength={8}
+          autoComplete="new-password"
+          value={confirmPassword}
+          onValueChange={setConfirmPassword}
+          isVisible={showConfirmPassword}
+          onToggleVisible={() => setShowConfirmPassword((prev) => !prev)}
+          disabled={isSubmitting}
+        />
+        <p
+          className={`flex items-center gap-gutter-sm font-body text-body-lg ${
+            isPasswordReady ? 'text-success' : 'text-on-surface-variant'
+          }`}
         >
-          <div className="flex flex-col gap-gutter-xs">
-            <label
-              htmlFor={passwordId}
-              className="font-label text-label-sm text-on-surface"
-            >
-              New Password (minimum 8 characters)
-            </label>
-            <div className="relative">
-              <input
-                id={passwordId}
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isSubmitting}
-                placeholder="At least 8 characters"
-                className={inputClasses}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-on-surface-variant hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
-              >
-                {showPassword ? (
-                  <EyeOff className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="w-4 h-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-gutter-xs">
-            <label
-              htmlFor={confirmPasswordId}
-              className="font-label text-label-sm text-on-surface"
-            >
-              Confirm New Password
-            </label>
-            <div className="relative">
-              <input
-                id={confirmPasswordId}
-                type={showConfirmPassword ? 'text' : 'password'}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={isSubmitting}
-                placeholder="Re-enter your new password"
-                className={inputClasses}
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword((prev) => !prev)}
-                aria-label={
-                  showConfirmPassword
-                    ? 'Hide confirm password'
-                    : 'Show confirm password'
-                }
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-on-surface-variant hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
-              >
-                {showConfirmPassword ? (
-                  <EyeOff className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="w-4 h-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          <Button
-            type="submit"
-            variant="primary"
-            size="md"
-            fullWidth
-            isLoading={isSubmitting}
-            loadingText="Updating password..."
-            leftIcon={<KeyRound className="w-4 h-4" />}
-          >
-            Update Password
-          </Button>
-        </form>
-      )}
+          {isPasswordReady ? (
+            <Check className="w-5 h-5 shrink-0" aria-hidden="true" />
+          ) : null}
+          {isPasswordReady
+            ? 'At least 8 characters, and both match'
+            : 'Use at least 8 characters, the same in both'}
+        </p>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          fullWidth
+          className="min-h-14! text-[17px]!"
+          isLoading={isSubmitting}
+          loadingText="Updating password…"
+        >
+          Update password
+        </Button>
+      </form>
     </AuthCardLayout>
   )
 }

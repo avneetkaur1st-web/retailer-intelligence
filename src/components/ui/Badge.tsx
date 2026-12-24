@@ -71,7 +71,7 @@ export function Badge({
     <span
       role={announce ? 'status' : undefined}
       aria-label={ariaLabel}
-      className={`inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm shrink-0 min-w-max tabular-nums ${PILL_VARIANT_CLASSES[variant]} ${className}`.trim()}
+      className={`inline-flex w-fit items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm shrink-0 min-w-max tabular-nums ${PILL_VARIANT_CLASSES[variant]} ${className}`.trim()}
     >
       {icon ? (
         <span className="inline-flex items-center shrink-0" aria-hidden="true">

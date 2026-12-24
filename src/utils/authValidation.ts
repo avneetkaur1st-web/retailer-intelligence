@@ -5,8 +5,20 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const RETAILER_ALLOWED_PATHS = new Set([
   '/business-setup',
   '/dashboard',
+  '/pos',
+  '/sales',
   '/copilot',
   '/inventory',
+  '/production',
+  '/staff',
+  '/staff/attendance',
+  '/staff/payroll',
+  '/staff/expenses',
+  '/staff/reports',
+  '/operating-expenses',
+  '/market/buyers',
+  '/market/competitors',
+  '/market/insights',
   '/schemes',
   '/approvals',
 ])
@@ -204,6 +216,9 @@ export function mapSupabaseAuthError(error: unknown): string {
     lower.includes('rate limit')
   ) {
     return 'Too many email requests were sent recently. Please wait a minute and try again.'
+  }
+  if (code === 'email_address_invalid') {
+    return 'This email address cannot be used. Check it for typing mistakes or try another one.'
   }
   if (code === 'weak_password') {
     return 'Choose a stronger password (at least 8 characters with mixed letters and numbers).'

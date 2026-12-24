@@ -1,5 +1,6 @@
 import { Loader2, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { initialsOf } from '../../utils/staffDisplay.ts'
 import { Button } from '../ui/Button.tsx'
 import { SelectInput, type SelectInputProps } from '../ui/SelectInput.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
@@ -31,7 +32,6 @@ export function StaffPageFrame({
     <div className="flex flex-col gap-gutter-lg">
       <div className="flex flex-wrap items-start justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
-          <p className="font-label text-label-sm uppercase tracking-wider text-accent">STAFF & PAYROLL</p>
           <h2 className="font-headline text-headline-sm text-on-surface">{title}</h2>
           {subtitle ? <p className="font-body text-body-md text-on-surface-variant">{subtitle}</p> : null}
         </div>
@@ -67,7 +67,7 @@ export function LoadedContent({ noun, hasLoaded, isLoading, error, reload, child
           description={hasLoaded ? `${error} What is shown below may be out of date.` : error}
           actions={
             <Button variant="secondary" size="sm" isLoading={isLoading} onClick={reload}>
-              Try Again
+              Try again
             </Button>
           }
         />
@@ -81,7 +81,7 @@ export function LoadingPanel({ text }: { text: string }) {
   return (
     <div
       role="status"
-      className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl flex items-center justify-center gap-gutter-sm text-on-surface-variant"
+      className="rounded-xl bg-surface-container p-gutter-xl flex items-center justify-center gap-gutter-sm text-on-surface-variant"
     >
       <Loader2 className="w-5 h-5 animate-spin text-accent shrink-0" aria-hidden="true" />
       <span className="font-label text-label-lg">{text}</span>
@@ -89,12 +89,59 @@ export function LoadingPanel({ text }: { text: string }) {
   )
 }
 
-export function EmptyPanel({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
+export function EmptyPanel({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm font-body text-body-md text-on-surface-variant">
-      {icon ? <span aria-hidden="true">{icon}</span> : null}
-      <p className="font-title text-title-md text-on-surface">{title}</p>
+    <div className="rounded-xl bg-surface-container p-gutter-lg sm:p-gutter-xl flex flex-col items-start gap-gutter-sm font-body text-body-md text-on-surface-variant">
+      <p className="font-headline text-headline-sm text-on-surface">{title}</p>
       {children}
+    </div>
+  )
+}
+
+const AVATAR_COLOURS = ['bg-orange', 'bg-golden', 'bg-pink', 'bg-apricot', 'bg-surface-container-highest']
+
+/** Initials in a coloured circle. The colour only helps to tell people apart. */
+export function Avatar({ name, index, size = 'md' }: { name: string; index: number; size?: 'md' | 'lg' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`shrink-0 rounded-full flex items-center justify-center font-label font-bold text-chocolate ${AVATAR_COLOURS[index % AVATAR_COLOURS.length]} ${
+        size === 'lg' ? 'w-14 h-14 text-title-md' : 'w-10 h-10 text-label-lg'
+      }`}
+    >
+      {initialsOf(name)}
+    </span>
+  )
+}
+
+export interface CountTab<T extends string> {
+  readonly value: T
+  readonly label: string
+  readonly count: number
+}
+
+/** Filters with their counts. The chosen one is chocolate. */
+export function CountTabs<T extends string>({ ariaLabel, options, value, onChange }: {
+  ariaLabel: string
+  options: readonly CountTab<T>[]
+  value: T
+  onChange: (value: T) => void
+}) {
+  return (
+    <div role="group" aria-label={ariaLabel} className="flex flex-wrap gap-gutter-sm">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          onClick={() => onChange(option.value)}
+          className={`min-h-9 rounded px-gutter-md py-gutter-xs font-label text-label-lg tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+            option.value === value ? 'bg-chocolate text-cream' : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
+          }`}
+        >
+          {option.label} {option.count}
+        </button>
+      ))}
     </div>
   )
 }
@@ -131,7 +178,7 @@ export function HistoryRow({ title, details, muted = false, action }: {
   return (
     <li className="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-md">
       <div className="min-w-0">
-        <p className={`font-mono tabular-nums text-body-md ${muted ? 'text-on-surface-variant' : 'text-on-surface'}`}>{title}</p>
+        <p className={`font-label font-bold tabular-nums text-body-md ${muted ? 'text-on-surface-variant' : 'text-on-surface'}`}>{title}</p>
         {details.filter((d): d is string => Boolean(d)).map((detail, i) => (
           <p key={i} className="font-body text-body-sm text-on-surface-variant break-words">{detail}</p>
         ))}

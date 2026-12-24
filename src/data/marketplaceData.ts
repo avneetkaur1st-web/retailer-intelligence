@@ -78,7 +78,7 @@ export const MY_INTERESTS_DEMO_NOTICE =
   'Simulated Investor View (Bharat Kirana Ventures) — Shows only interests submitted by this demo investor account. Business identities stay hidden unless the owner grants consent. Frontend separation is simulated demo behavior; real access control requires backend authentication and RLS.'
 
 export const OWNER_APPROVALS_DEMO_NOTICE =
-  'Simulated Owner Consent Gate (PROFILE #RI-4821 • Shree Ganesh Supermart) — Shows incoming demo requests targeting RI-4821 only. Granting consent simulates an identity disclosure in local browser state; it does NOT create a legally binding NDA or send real emails/messages.'
+  'Simulated Owner Consent Gate (Profile #RI-4821 • Shree Ganesh Supermart) — Shows incoming demo requests targeting RI-4821 only. Granting consent simulates an identity disclosure in local browser state; it does NOT create a legally binding NDA or send real emails/messages.'
 
 export const PITCH_SECTOR_OPTIONS: readonly FilterOption<PitchSector>[] = [
   { value: 'all', label: 'All Sectors' },
@@ -99,7 +99,7 @@ export const INTEREST_STATUS_FILTER_OPTIONS: readonly FilterOption<InterestStatu
 export const ANONYMIZED_PITCH_PROFILES: readonly AnonymizedPitchProfile[] = [
   {
     id: 'RI-4821',
-    eyebrow: 'PROFILE #RI-4821',
+    eyebrow: 'Profile #RI-4821',
     sector: 'fmcg_kirana',
     sectorTitle: 'FMCG & Kirana Supermart',
     coarseLocation: 'Tier-1 West Metro • 2 Outlets',
@@ -115,7 +115,7 @@ export const ANONYMIZED_PITCH_PROFILES: readonly AnonymizedPitchProfile[] = [
   },
   {
     id: 'RI-3194',
-    eyebrow: 'PROFILE #RI-3194',
+    eyebrow: 'Profile #RI-3194',
     sector: 'pharmacy_wellness',
     sectorTitle: 'Pharmacy & Wellness Chain',
     coarseLocation: 'West India Urban • 3 High-Street Stores',
@@ -131,7 +131,7 @@ export const ANONYMIZED_PITCH_PROFILES: readonly AnonymizedPitchProfile[] = [
   },
   {
     id: 'RI-7052',
-    eyebrow: 'PROFILE #RI-7052',
+    eyebrow: 'Profile #RI-7052',
     sector: 'electronics',
     sectorTitle: 'Consumer Electronics & Audio',
     coarseLocation: 'South India Metro • Flagship Showroom',
@@ -147,7 +147,7 @@ export const ANONYMIZED_PITCH_PROFILES: readonly AnonymizedPitchProfile[] = [
   },
   {
     id: 'RI-2289',
-    eyebrow: 'PROFILE #RI-2289',
+    eyebrow: 'Profile #RI-2289',
     sector: 'apparel',
     sectorTitle: 'Ethnic & Everyday Apparel',
     coarseLocation: 'North-West Retail Hub • Heritage Market',

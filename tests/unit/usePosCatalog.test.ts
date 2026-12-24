@@ -126,6 +126,7 @@ function row(n: number, overrides: Record<string, unknown> = {}): Record<string,
     selling_price: 10,
     current_stock: 5,
     is_active: true,
+    pos_eligible: true,
     ...overrides,
   }
 }
@@ -148,16 +149,17 @@ describe('fetchPosCatalog: query', () => {
     assert.equal(mock.queries.length, 2, 'one page then the empty page')
     for (const query of mock.queries) {
       assert.equal(query.table, 'products')
-      assert.deepEqual(query.ops.slice(0, 5), [
+      assert.deepEqual(query.ops.slice(0, 6), [
         ['select', POS_CATALOG_COLUMNS],
         ['eq', 'business_id', BUSINESS],
         ['eq', 'is_active', true],
+        ['eq', 'pos_eligible', true],
         ['order', 'product_name', { ascending: true }],
         ['order', 'id', { ascending: true }],
       ])
     }
-    assert.deepEqual(mock.queries[0].ops[5], ['range', 0, 999])
-    assert.deepEqual(mock.queries[1].ops[5], ['range', 1, 1000])
+    assert.deepEqual(mock.queries[0].ops[6], ['range', 0, 999])
+    assert.deepEqual(mock.queries[1].ops[6], ['range', 1, 1000])
     assert.deepEqual(mock.writes, [])
   })
 
@@ -247,6 +249,7 @@ describe('parseCatalogRow', () => {
 
   it('inactive rows are dropped', () => {
     assert.deepEqual(parseCatalogRow(row(1, { is_active: false }), BUSINESS), { kind: 'inactive' })
+    assert.deepEqual(parseCatalogRow(row(1, { pos_eligible: false }), BUSINESS), { kind: 'inactive' })
   })
 
   it('rows missing required fields are malformed', () => {

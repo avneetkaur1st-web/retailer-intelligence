@@ -1,23 +1,22 @@
-import { Banknote, Clock, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { ApprovalDetails } from '../components/approvals/ApprovalDetails.tsx'
+import { APPROVAL_STATUS_LABELS } from '../components/approvals/approvalLabels.ts'
 import { ApprovalRequestCard } from '../components/approvals/ApprovalRequestCard.tsx'
 import { IdentityConsentModal } from '../components/approvals/IdentityConsentModal.tsx'
 import { SimulatedDisclosureModal } from '../components/marketplace/SimulatedDisclosureModal.tsx'
-import { KpiCard } from '../components/shared/KpiCard.tsx'
-import { Badge } from '../components/ui/Badge.tsx'
+import { CountTabs, EmptyPanel } from '../components/staff/StaffPageParts.tsx'
 import { Button } from '../components/ui/Button.tsx'
-import { FilterPills, type FilterOption } from '../components/ui/FilterPills.tsx'
+import { Modal } from '../components/ui/Modal.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
-import {
-  INTEREST_STATUS_FILTER_OPTIONS,
-  OWNER_APPROVALS_DEMO_NOTICE,
-} from '../data/marketplaceData.ts'
+import { OWNER_APPROVALS_DEMO_NOTICE } from '../data/marketplaceData.ts'
 import { useDemoMarketplace } from '../hooks/useDemoMarketplace.ts'
+import { useMediaQuery } from '../hooks/useMediaQuery.ts'
 import type {
   InterestStatusFilter,
   InvestorInterestRequest,
 } from '../types/marketplace.ts'
 import { formatInr } from '../utils/formatCurrency.ts'
+import { countByStatus } from '../utils/marketplaceDisplay.ts'
 
 export function OwnerApprovalsPage() {
   const {
@@ -28,6 +27,9 @@ export function OwnerApprovalsPage() {
   } = useDemoMarketplace()
 
   const [statusFilter, setStatusFilter] = useState<InterestStatusFilter>('all')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false)
+  const isWide = useMediaQuery('(min-width: 1280px)')
   const [consentTargetRequest, setConsentTargetRequest] =
     useState<InvestorInterestRequest | null>(null)
   const [disclosureTargetRequest, setDisclosureTargetRequest] =
@@ -64,21 +66,6 @@ export function OwnerApprovalsPage() {
     }
   }, [retailerIncomingRequests])
 
-  const statusOptionsWithCounts: readonly FilterOption<InterestStatusFilter>[] =
-    useMemo(
-      () =>
-        INTEREST_STATUS_FILTER_OPTIONS.map((option) => ({
-          ...option,
-          count:
-            option.value === 'all'
-              ? retailerIncomingRequests.length
-              : retailerIncomingRequests.filter(
-                  (req) => req.status === option.value,
-                ).length,
-        })),
-      [retailerIncomingRequests],
-    )
-
   const filteredRequests = useMemo(
     () =>
       statusFilter === 'all'
@@ -87,7 +74,12 @@ export function OwnerApprovalsPage() {
     [retailerIncomingRequests, statusFilter],
   )
 
+  const selected = filteredRequests.find((r) => r.id === selectedId) ?? null
+  // Beside the list there is always one open; in a dialog only after a click.
+  const shown = isWide ? (selected ?? filteredRequests[0] ?? null) : null
+
   const handleReject = (request: InvestorInterestRequest) => {
+    setIsDetailsOpen(false)
     rejectRequest(request.id)
     setActionFeedback({
       tone: 'info',
@@ -104,18 +96,28 @@ export function OwnerApprovalsPage() {
     })
   }
 
+  const detailActions = {
+    onReject: handleReject,
+    onRequestConsent: (request: InvestorInterestRequest) => {
+      setIsDetailsOpen(false)
+      setConsentTargetRequest(request)
+    },
+    onViewDisclosure: (request: InvestorInterestRequest) => {
+      setIsDetailsOpen(false)
+      setDisclosureTargetRequest(request)
+    },
+  }
+
   return (
     <div className="flex flex-col gap-gutter-lg min-w-0">
-      <StatusBanner
-        tone="privacy"
-        icon={<ShieldCheck className="w-4 h-4 text-accent" />}
-        description={OWNER_APPROVALS_DEMO_NOTICE}
-        badge={
-          <Badge variant="accent">
-            PROFILE #{currentRetailerPitchId} • Demo Only
-          </Badge>
-        }
-      />
+      <header>
+        <h2 className="font-headline text-headline-sm text-on-surface">Nobody sees the shop’s name until you say yes</h2>
+        <p className="font-body text-body-md text-on-surface-variant">
+          Requests for profile #{currentRetailerPitchId}, demo only
+        </p>
+      </header>
+
+      <StatusBanner tone="privacy" title="Demo data" description={OWNER_APPROVALS_DEMO_NOTICE} />
 
       {actionFeedback ? (
         <StatusBanner
@@ -125,103 +127,66 @@ export function OwnerApprovalsPage() {
         />
       ) : null}
 
-      {/* Summary KPI Strip */}
       <section
-        aria-label="Owner approval summary KPIs"
-        className="flex flex-col gap-gutter-xs"
+        aria-label="Owner approval summary"
+        className="min-w-0 rounded-xl bg-surface-container p-gutter-md sm:p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter-md">
-          <KpiCard
-            label="Pending Owner Review"
-            value={`${kpiStats.pendingCount} ${kpiStats.pendingCount === 1 ? 'Request' : 'Requests'}`}
-            delta="Identity Hidden"
-            deltaTone="warning"
-            valueTone="warning"
-            icon={<Clock className="w-4 h-4" />}
-            iconTone="warning"
-            density="compact"
-          />
-          <KpiCard
-            label="Owner Consent Granted"
-            value={`${kpiStats.approvedInvestorsCount} ${kpiStats.approvedInvestorsCount === 1 ? 'Investor' : 'Investors'}`}
-            delta="Simulated disclosure"
-            deltaTone="success"
-            valueTone="success"
-            icon={<ShieldCheck className="w-4 h-4" />}
-            iconTone="success"
-            density="compact"
-          />
-          <KpiCard
-            label="Total Capital Proposed"
-            value={formatInr(kpiStats.totalCapitalProposedInr)}
-            delta={`${kpiStats.nonRejectedInvestorsCount} ${kpiStats.nonRejectedInvestorsCount === 1 ? 'investor' : 'investors'}`}
-            deltaTone="accent"
-            valueTone="accent"
-            icon={<Banknote className="w-4 h-4" />}
-            iconTone="accent"
-            density="compact"
-          />
+        <div>
+          <p className="font-title text-title-md text-on-surface">Total capital proposed</p>
+          <p className="font-headline text-headline-lg-mobile sm:text-headline-lg tabular-nums text-on-surface">{formatInr(kpiStats.totalCapitalProposedInr)}</p>
         </div>
-        <p className="font-label text-label-sm text-on-surface-variant">
-          Total Capital Proposed and active investor counts include distinct investors with pending or owner-consented requests targeting PROFILE #{currentRetailerPitchId}, excluding rejected requests.
+        <p className="min-w-0 flex-1 basis-64 max-w-xl font-body text-body-md text-on-surface-variant">
+          From {kpiStats.nonRejectedInvestorsCount} {kpiStats.nonRejectedInvestorsCount === 1 ? 'investor' : 'investors'}: {kpiStats.pendingCount} waiting for you, {kpiStats.approvedInvestorsCount} approved. Declined requests are not counted.
         </p>
       </section>
 
-      {/* Filter Bar */}
-      <section
-        aria-label="Filter incoming investor requests"
-        className="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md"
-      >
-        <FilterPills<InterestStatusFilter>
-          ariaLabel="Filter incoming requests by approval status"
-          options={statusOptionsWithCounts}
-          value={statusFilter}
-          onChange={setStatusFilter}
-          inactiveSurface="low"
-        />
-        <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-          Showing {filteredRequests.length} of {retailerIncomingRequests.length}{' '}
-          requests for PROFILE #{currentRetailerPitchId}
-        </span>
-      </section>
+      <CountTabs<InterestStatusFilter>
+        ariaLabel="Filter incoming requests by approval status"
+        options={countByStatus(retailerIncomingRequests, APPROVAL_STATUS_LABELS)}
+        value={statusFilter}
+        onChange={setStatusFilter}
+      />
 
-      {/* Incoming Requests List or Empty State */}
       {filteredRequests.length === 0 ? (
-        <section
-          aria-label="No matching approval requests"
-          className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl flex flex-col items-center text-center gap-gutter-md"
-        >
-          <p className="font-title text-title-lg text-on-surface">
-            No investor requests in this status
-          </p>
-          <p className="font-body text-body-md text-on-surface-variant max-w-md">
-            Switch back to All Requests to review pending or approved inquiries for PROFILE #{currentRetailerPitchId}.
-          </p>
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={<RotateCcw className="w-4 h-4" />}
-            onClick={() => setStatusFilter('all')}
-          >
-            Show All Requests
-          </Button>
-        </section>
+        <EmptyPanel title="No investor requests in this status">
+          <p>Switch back to all requests for profile #{currentRetailerPitchId}.</p>
+          <Button onClick={() => setStatusFilter('all')}>Show all requests</Button>
+        </EmptyPanel>
       ) : (
-        <section
-          aria-label="Incoming investor interest requests"
-          className="flex flex-col gap-gutter-md"
-        >
-          {filteredRequests.map((request) => (
-            <ApprovalRequestCard
-              key={request.id}
-              request={request}
-              onReject={handleReject}
-              onRequestConsent={(item) => setConsentTargetRequest(item)}
-              onViewDisclosure={(item) => setDisclosureTargetRequest(item)}
-            />
-          ))}
-        </section>
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-gutter-md">
+          <section aria-label="Incoming investor interest requests" className="min-w-0 flex flex-col gap-gutter-sm">
+            {filteredRequests.map((request) => (
+              <ApprovalRequestCard
+                key={request.id}
+                request={request}
+                isSelected={request.id === shown?.id}
+                onOpen={(item) => {
+                  setSelectedId(item.id)
+                  setIsDetailsOpen(true)
+                }}
+              />
+            ))}
+          </section>
+          {shown ? (
+            <aside aria-label="Selected request" className="min-w-0 sticky top-20">
+              <ApprovalDetails request={shown} {...detailActions} />
+            </aside>
+          ) : null}
+        </div>
       )}
+
+      {!isWide && isDetailsOpen && selected ? (
+        <Modal
+          isOpen
+          onClose={() => setIsDetailsOpen(false)}
+          title="Investor request"
+          size="lg"
+          borderTone="default"
+          closeLabel="Close investor request"
+        >
+          <ApprovalDetails request={selected} {...detailActions} />
+        </Modal>
+      ) : null}
 
       <IdentityConsentModal
         request={consentTargetRequest}

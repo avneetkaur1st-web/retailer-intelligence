@@ -116,7 +116,7 @@ export function MoneyDialog({
             <>
               <SelectField
                 label="Method" value={form.method} onChange={set('method')} error={errors.method} disabled={isSubmitting}
-                options={[{ value: '', label: 'Choose...' }, ...methods.map((m) => ({ value: m, label: METHOD_LABELS[m] }))]}
+                options={[{ value: '', label: 'Choose…' }, ...methods.map((m) => ({ value: m, label: METHOD_LABELS[m] }))]}
               />
               <TextField
                 label="Transaction reference (optional)" value={form.reference} onChange={set('reference')}

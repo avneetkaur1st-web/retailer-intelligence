@@ -9,6 +9,7 @@ import type { StaffResult } from '../types/staff.ts'
 import type {
   ApprovalStatus,
   CalculatedReport,
+  ProductionCosts,
   Recorded,
   ReportCutoff,
   ReportData,
@@ -27,11 +28,15 @@ import {
   shortReference,
   toUtcMicros,
 } from '../utils/reportReference.ts'
+import { costToPaise, parseScaled } from '../utils/production.ts'
 import { mapStaffError, staffError } from '../utils/staffErrors.ts'
 import {
   CALCULATION_VERSIONS,
   CURRENT_CALCULATION_VERSION,
+  currentVersion,
+  OPERATING_CALCULATION_VERSION,
   periodMonths,
+  PRODUCTION_CALCULATION_VERSION,
   ReportDataError,
 } from '../utils/staffReportCalc.ts'
 import {
@@ -47,6 +52,8 @@ import {
 import { moment, money, optionalMoment, seq, signedMoney } from './staffRows.ts'
 
 export const SUPPORTED_RULES = 'stage10-rules-1'
+export const SUPPORTED_PRODUCTION_RULES = 'profit-report-2-rules-1'
+export const SUPPORTED_OPERATING_RULES = 'profit-report-3-rules-1'
 const REPORT_TIMEZONE = 'Asia/Kolkata'
 const RUNS_PER_QUERY = 50
 const FIVE_MINUTES = 300_000_000_000n
@@ -173,6 +180,7 @@ async function loadData(
   const [
     employeeRows, runRows, adjustments, salaryPayments, salaryReversals, expenses, refunds,
     reimbursements, reimbursementReversals, sales, attendance, dayMarks,
+    operatingExpenses, operatingPayments, operatingReversals, operatingVoids,
   ] = await Promise.all([
     employees,
     runs,
@@ -282,6 +290,73 @@ async function loadData(
           recorded: recorded(row),
         }))
       : NO_ROWS,
+    needsSales(type) && w.operatingSeq !== undefined
+      ? readAll(
+          (from, to) =>
+            query('business_operating_expenses', 'id, expense_number, expense_date, category, expense_nature, amount, ledger_seq, created_at')
+              .lte('ledger_seq', w.operatingSeq!)
+              .order('id', { ascending: true })
+              .range(from, to),
+          mine((row) => {
+            const nature = row.expense_nature
+            if (nature !== 'operating' && nature !== 'capital') throw new UnexpectedRowError('expense_nature')
+            return {
+              id: text(row, 'id'),
+              number: text(row, 'expense_number'),
+              expenseDate: date(row, 'expense_date'),
+              category: text(row, 'category'),
+              nature: nature as 'operating' | 'capital',
+              amountPaise: money(row, 'amount'),
+              recorded: recorded(row),
+            }
+          }),
+        )
+      : NO_ROWS,
+    needsSales(type) && w.operatingSeq !== undefined
+      ? readAll(
+          (from, to) =>
+            query('operating_expense_payments', 'id, operating_expense_id, amount, paid_at, ledger_seq, created_at')
+              .lte('ledger_seq', w.operatingSeq!)
+              .order('id', { ascending: true })
+              .range(from, to),
+          mine((row) => ({
+            id: text(row, 'id'),
+            expenseId: text(row, 'operating_expense_id'),
+            amountPaise: money(row, 'amount'),
+            paidAt: moment(row, 'paid_at'),
+            recorded: recorded(row),
+          })),
+        )
+      : NO_ROWS,
+    needsSales(type) && w.operatingSeq !== undefined
+      ? readAll(
+          (from, to) =>
+            query('operating_expense_payment_reversals', 'operating_expense_payment_id, amount, reversed_at, ledger_seq, created_at')
+              .lte('ledger_seq', w.operatingSeq!)
+              .order('id', { ascending: true })
+              .range(from, to),
+          mine((row) => ({
+            paymentId: text(row, 'operating_expense_payment_id'),
+            amountPaise: money(row, 'amount'),
+            reversedAt: moment(row, 'reversed_at'),
+            recorded: recorded(row),
+          })),
+        )
+      : NO_ROWS,
+    needsSales(type) && w.operatingSeq !== undefined
+      ? readAll(
+          (from, to) =>
+            query('operating_expense_voids', 'operating_expense_id, void_date, ledger_seq, created_at')
+              .lte('ledger_seq', w.operatingSeq!)
+              .order('id', { ascending: true })
+              .range(from, to),
+          mine((row) => ({
+            expenseId: text(row, 'operating_expense_id'),
+            voidDate: date(row, 'void_date'),
+            recorded: recorded(row),
+          })),
+        )
+      : NO_ROWS,
   ])
 
   if (!employeeRows.ok) return employeeRows
@@ -296,6 +371,10 @@ async function loadData(
   if (!sales.ok) return sales
   if (!attendance.ok) return attendance
   if (!dayMarks.ok) return dayMarks
+  if (!operatingExpenses.ok) return operatingExpenses
+  if (!operatingPayments.ok) return operatingPayments
+  if (!operatingReversals.ok) return operatingReversals
+  if (!operatingVoids.ok) return operatingVoids
 
   // Lines have no number of their own; the finalized run covers them.
   const ids = runRows.value.map((r) => r.id)
@@ -354,6 +433,14 @@ async function loadData(
       reimbursementReversals: reimbursementReversals.value,
       attendance: attendance.value,
       dayMarks: dayMarks.value,
+      ...(w.operatingSeq !== undefined
+        ? {
+            operatingExpenses: operatingExpenses.value,
+            operatingPayments: operatingPayments.value,
+            operatingReversals: operatingReversals.value,
+            operatingVoids: operatingVoids.value,
+          }
+        : {}),
     },
   }
 }
@@ -362,26 +449,100 @@ async function loadData(
 // Watermark
 // ---------------------------------------------------------------------------
 
+function parseWatermarkRow(
+  businessId: string,
+  row: Row,
+  withProduction: boolean,
+  withOperating: boolean,
+): ReportWatermark {
+  const capturedAt = toUtcMicros(text(row, 'captured_at'))
+  if (row.business_id !== businessId || capturedAt === null) throw new UnexpectedRowError('watermark')
+  return {
+    businessId,
+    salesSeq: seq(row, 'sales_seq'),
+    staffSeq: seq(row, 'staff_seq'),
+    rulesVersion: text(row, 'rules_version'),
+    timezone: text(row, 'timezone'),
+    capturedAt,
+    ...(withProduction || withOperating
+      ? { production: { productionSeq: seq(row, 'production_seq'), correctionSeq: seq(row, 'correction_seq') } }
+      : {}),
+    ...(withOperating ? { operatingSeq: seq(row, 'operating_seq') } : {}),
+  }
+}
+
 export async function fetchReportWatermark(
   client: StaffClient | null,
   businessId: string,
+  withProduction = false,
+  withOperating = false,
 ): Promise<StaffResult<ReportWatermark>> {
   if (!client) return { ok: false, error: NOT_CONFIGURED }
   try {
-    const { data, error, status } = await client.rpc('get_report_watermark', { p_business_id: businessId })
+    const rpcName = withOperating
+      ? 'get_report_watermark_v3'
+      : withProduction
+        ? 'get_report_watermark_v2'
+        : 'get_report_watermark'
+    const { data, error, status } = await client.rpc(rpcName, { p_business_id: businessId })
+    if (error) return { ok: false, error: mapStaffError(error, status, 'read') }
+    return { ok: true, value: parseWatermarkRow(businessId, (data ?? {}) as Row, withProduction, withOperating) }
+  } catch (error: unknown) {
+    if (error instanceof UnexpectedRowError) return { ok: false, error: staffError('unknown', REPORT_MESSAGES.inconsistent) }
+    return { ok: false, error: mapStaffError(error, 0, 'read') }
+  }
+}
+
+const supportsRules = (source: Pick<ReportWatermark, 'rulesVersion' | 'timezone' | 'production' | 'operatingSeq'>) => {
+  const expectedRules =
+    source.operatingSeq !== undefined
+      ? SUPPORTED_OPERATING_RULES
+      : source.production
+        ? SUPPORTED_PRODUCTION_RULES
+        : SUPPORTED_RULES
+  return source.rulesVersion === expectedRules && source.timezone === REPORT_TIMEZONE
+}
+
+/**
+ * What production cost in the period, at the cutoff of the report. The database
+ * adds it up; an answer for another question, or one whose parts do not make
+ * the total, is refused.
+ */
+async function loadProductionCosts(
+  client: StaffClient,
+  period: ReportPeriod,
+  { businessId, production }: ReportWatermark,
+): Promise<StaffResult<ProductionCosts | undefined>> {
+  if (production === undefined) return { ok: true, value: undefined }
+  const asked = {
+    business_id: businessId,
+    start_date: period.startDate,
+    end_date_exclusive: period.endDateExclusive,
+    production_seq: production.productionSeq,
+    correction_seq: production.correctionSeq,
+  }
+  try {
+    const { data, error, status } = await client.rpc(
+      'get_production_cost_breakdown',
+      Object.fromEntries(Object.entries(asked).map(([key, value]) => [`p_${key}`, value])),
+    )
     if (error) return { ok: false, error: mapStaffError(error, status, 'read') }
     const row = (data ?? {}) as Row
-    const capturedAt = toUtcMicros(text(row, 'captured_at'))
-    if (row.business_id !== businessId || capturedAt === null) throw new UnexpectedRowError('watermark')
+    const [materials, wastage, extra, total] = ['materials_cost', 'wastage_cost', 'extra_cost', 'total_cost'].map((key) => {
+      const value = parseScaled(row[key], 5)
+      if (value === null) throw new UnexpectedRowError(key)
+      return value
+    })
+    if (Object.entries(asked).some(([key, value]) => row[key] !== value) || materials + wastage + extra !== total) {
+      throw new UnexpectedRowError('production cost')
+    }
     return {
       ok: true,
       value: {
-        businessId,
-        salesSeq: seq(row, 'sales_seq'),
-        staffSeq: seq(row, 'staff_seq'),
-        rulesVersion: text(row, 'rules_version'),
-        timezone: text(row, 'timezone'),
-        capturedAt,
+        materialsPaise: costToPaise(materials),
+        wastagePaise: costToPaise(wastage),
+        extraPaise: costToPaise(extra),
+        totalPaise: costToPaise(total),
       },
     }
   } catch (error: unknown) {
@@ -389,9 +550,6 @@ export async function fetchReportWatermark(
     return { ok: false, error: mapStaffError(error, 0, 'read') }
   }
 }
-
-const supportsRules = (source: { readonly rulesVersion: string; readonly timezone: string }) =>
-  source.rulesVersion === SUPPORTED_RULES && source.timezone === REPORT_TIMEZONE
 
 // ---------------------------------------------------------------------------
 // Reports
@@ -407,13 +565,16 @@ async function calculate(
 ): Promise<StaffResult<CalculatedReport>> {
   const formula = CALCULATION_VERSIONS.get(version)
   if (formula === undefined) return fail(unsupportedVersion(version))
-  const data = await loadData(client, type, period, source)
+  const [data, production] = await Promise.all([loadData(client, type, period, source), loadProductionCosts(client, period, source)])
   if (!data.ok) return data
-  const { salesSeq, staffSeq } = source
+  if (!production.ok) return production
+  const { salesSeq, staffSeq, operatingSeq } = source
   const cutoff: ReportCutoff =
-    at === null ? { kind: 'sequence', salesSeq, staffSeq } : { kind: 'time', salesSeq, staffSeq, at }
+    at === null
+      ? { kind: 'sequence', salesSeq, staffSeq, ...(operatingSeq !== undefined ? { operatingSeq } : {}) }
+      : { kind: 'time', salesSeq, staffSeq, at, ...(operatingSeq !== undefined ? { operatingSeq } : {}) }
   try {
-    return { ok: true, value: formula(type, data.value, period, cutoff) }
+    return { ok: true, value: formula(type, { ...data.value, production: production.value }, period, cutoff) }
   } catch (error: unknown) {
     if (error instanceof ReportDataError) return { ok: false, error: staffError('unknown', REPORT_MESSAGES.inconsistent) }
     throw error
@@ -442,11 +603,23 @@ interface ReportRequest {
   readonly businessId: string
   readonly type: ReportType
   readonly period: ReportPeriod
+  readonly includeOperatingExpenses?: boolean
 }
 
+const isMissingWatermarkV3 = (error: { readonly code?: string; readonly message?: string } | null, status: number): boolean =>
+  status === 404 ||
+  error?.code === '42883' ||
+  error?.code === 'PGRST202' ||
+  (error?.message?.includes('get_report_watermark_v3') ?? false)
+
 /** The newest watermark, checked against what this app supports. */
-async function currentSource(client: StaffClient | null, businessId: string): Promise<StaffResult<ReportWatermark>> {
-  const source = await fetchReportWatermark(client, businessId)
+async function currentSource(
+  client: StaffClient | null,
+  businessId: string,
+  withProduction = false,
+  withOperating = false,
+): Promise<StaffResult<ReportWatermark>> {
+  const source = await fetchReportWatermark(client, businessId, withProduction, withOperating)
   if (source.ok && !supportsRules(source.value)) return fail(REPORT_MESSAGES.rules)
   return source
 }
@@ -460,17 +633,55 @@ function validPeriod(period: ReportPeriod, capturedAt: string): boolean {
 
 export async function loadLiveReport(
   client: StaffClient | null,
-  { businessId, type, period }: ReportRequest,
+  { businessId, type, period, includeOperatingExpenses }: ReportRequest,
+  version?: number,
 ): Promise<StaffResult<StaffReport>> {
   if (!client) return { ok: false, error: NOT_CONFIGURED }
-  const source = await currentSource(client, businessId)
+  let selectedVersion = version ?? currentVersion(type)
+  let source: StaffResult<ReportWatermark>
+
+  if (version === undefined && type === 'net_operating_profit' && includeOperatingExpenses) {
+    const v3Attempt = await client.rpc('get_report_watermark_v3', { p_business_id: businessId })
+    if (v3Attempt.error && isMissingWatermarkV3(v3Attempt.error, v3Attempt.status)) {
+      source = await currentSource(client, businessId, true, false)
+      selectedVersion = PRODUCTION_CALCULATION_VERSION
+    } else if (v3Attempt.error) {
+      source = { ok: false, error: mapStaffError(v3Attempt.error, v3Attempt.status, 'read') }
+    } else {
+      try {
+        const parsed = parseWatermarkRow(businessId, (v3Attempt.data ?? {}) as Row, true, true)
+        if (!supportsRules(parsed)) {
+          source = fail(REPORT_MESSAGES.rules)
+        } else {
+          source = { ok: true, value: parsed }
+          selectedVersion = OPERATING_CALCULATION_VERSION
+        }
+      } catch (error: unknown) {
+        source =
+          error instanceof UnexpectedRowError
+            ? { ok: false, error: staffError('unknown', REPORT_MESSAGES.inconsistent) }
+            : { ok: false, error: mapStaffError(error, 0, 'read') }
+      }
+    }
+  } else {
+    source = await currentSource(
+      client,
+      businessId,
+      selectedVersion >= PRODUCTION_CALCULATION_VERSION,
+      selectedVersion >= OPERATING_CALCULATION_VERSION,
+    )
+  }
+
   if (!source.ok) return source
   if (!validPeriod(period, source.value.capturedAt)) return fail(REPORT_MESSAGES.period)
-  const report = await calculate(client, type, period, source.value, CURRENT_CALCULATION_VERSION)
+  const report = await calculate(client, type, period, source.value, selectedVersion)
   return report.ok ? { ok: true, value: await finish('live', report.value, source.value) } : report
 }
 
-/** A past moment picked by the owner: 1E time rule, labelled, not repeatable. */
+/**
+ * A past moment picked by the owner: 1E time rule, labelled, not repeatable.
+ * Always version 1: production cost is only known at a cutoff, not at a time.
+ */
 export async function loadApproximateReport(
   client: StaffClient | null,
   { businessId, type, period }: ReportRequest,
@@ -510,9 +721,19 @@ async function sourceOf(
 ): Promise<StaffResult<ReportWatermark>> {
   if (reference === null) return fail(REPORT_MESSAGES.invalidReference)
   if (reference.business_id !== businessId.toLowerCase()) return fail(REPORT_MESSAGES.otherBusiness)
-  const current = await currentSource(client, businessId)
+  const production =
+    reference.ref_format === 2 || reference.ref_format === 3
+      ? { productionSeq: reference.production_seq, correctionSeq: reference.correction_seq }
+      : undefined
+  const operating = reference.ref_format === 3 ? reference.operating_seq : undefined
+  const current = await currentSource(client, businessId, production !== undefined, operating !== undefined)
   if (!current.ok) return current
-  if (reference.sales_seq > current.value.salesSeq || reference.staff_seq > current.value.staffSeq) {
+  const { salesSeq, staffSeq, production: saved, operatingSeq: savedOperating } = current.value
+  if (
+    reference.sales_seq > salesSeq || reference.staff_seq > staffSeq ||
+    (production && saved && (production.productionSeq > saved.productionSeq || production.correctionSeq > saved.correctionSeq)) ||
+    (operating !== undefined && savedOperating !== undefined && operating > savedOperating)
+  ) {
     return fail(REPORT_MESSAGES.aheadOfRecords)
   }
   return {
@@ -522,6 +743,8 @@ async function sourceOf(
       salesSeq: reference.sales_seq,
       staffSeq: reference.staff_seq,
       capturedAt: reference.captured_at,
+      ...(production ? { production } : {}),
+      ...(operating !== undefined ? { operatingSeq: operating } : {}),
     },
   }
 }
@@ -545,7 +768,11 @@ export async function reproduceReport(
   const source = await sourceOf(client, businessId, reference)
   if (!source.ok) return source
   const ref = reference!
-  if (!supportsRules({ rulesVersion: ref.rules_version, timezone: ref.timezone })) return fail(REPORT_MESSAGES.rules)
+  const { production, operatingSeq } = source.value
+  if (!supportsRules({ rulesVersion: ref.rules_version, timezone: ref.timezone, production, operatingSeq })) return fail(REPORT_MESSAGES.rules)
+  // Version 2+ always prints the production numbers; Version 3+ also prints operating_seq.
+  if (production === undefined && ref.calculation_version === PRODUCTION_CALCULATION_VERSION) return fail(REPORT_MESSAGES.invalidReference)
+  if (operatingSeq === undefined && ref.calculation_version === OPERATING_CALCULATION_VERSION) return fail(REPORT_MESSAGES.invalidReference)
   const report = await calculate(client!, ref.report_type, periodOf(ref), source.value, ref.calculation_version)
   if (!report.ok) return report
   if ((await reportDigest(report.value)) !== ref.result_digest) {
@@ -554,7 +781,11 @@ export async function reproduceReport(
   return { ok: true, value: { status: 'reproduced', report: await finish('reproduced', report.value, source.value) } }
 }
 
-/** The same cutoff with today's formulas: a new report, not a reproduction. */
+/**
+ * The same cutoff with today's formulas: a new report, not a reproduction. A
+ * reference without production numbers has no cutoff for production cost, so it
+ * is recalculated without it.
+ */
 export async function recalculateReport(
   client: StaffClient | null,
   businessId: string,
@@ -562,6 +793,12 @@ export async function recalculateReport(
 ): Promise<StaffResult<StaffReport>> {
   const source = await sourceOf(client, businessId, reference)
   if (!source.ok) return source
-  const report = await calculate(client!, reference!.report_type, periodOf(reference!), source.value, CURRENT_CALCULATION_VERSION)
+  const version =
+    source.value.operatingSeq !== undefined
+      ? OPERATING_CALCULATION_VERSION
+      : source.value.production
+        ? currentVersion(reference!.report_type)
+        : CURRENT_CALCULATION_VERSION
+  const report = await calculate(client!, reference!.report_type, periodOf(reference!), source.value, version)
   return report.ok ? { ok: true, value: await finish('recalculated', report.value, source.value) } : report
 }

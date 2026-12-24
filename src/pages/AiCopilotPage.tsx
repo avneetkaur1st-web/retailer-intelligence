@@ -1,10 +1,9 @@
-import { Bot, Info, Mic, MicOff, RotateCcw, Send } from 'lucide-react'
+import { Mic, MicOff } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   ChatMessageBubble,
   TypingIndicatorBubble,
 } from '../components/copilot/ChatMessageBubble.tsx'
-import { Badge } from '../components/ui/Badge.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { Modal } from '../components/ui/Modal.tsx'
 import { SegmentedToggle } from '../components/ui/SegmentedToggle.tsx'
@@ -20,6 +19,10 @@ import {
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition.ts'
 import type { CopilotLanguage, CopilotMessage } from '../types/copilot.ts'
 import { generateSimulatedCopilotReply } from '../utils/copilotEngine.ts'
+
+function createUserMessageId(): string {
+  return `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+}
 
 export function AiCopilotPage() {
   const inputId = useId()
@@ -82,7 +85,7 @@ export function AiCopilotPage() {
     setSimulatedVoiceNotice(null)
 
     const userMessage: CopilotMessage = {
-      id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: createUserMessageId(),
       role: 'user',
       language,
       text: trimmed,
@@ -126,50 +129,38 @@ export function AiCopilotPage() {
     setInputText(sample)
     setSimulatedVoiceNotice(
       language === 'hi'
-        ? 'सिमुलेटेड डेमो वॉइस प्रश्न इनपुट में जोड़ा गया है — समीक्षा करें और "पूछें" दबाएं।'
-        : 'Simulated demo voice query inserted into input — review and press Ask AI to send.',
+        ? 'सिमुलेटेड डेमो वॉइस प्रश्न इनपुट में जोड़ा गया है। समीक्षा करें और "पूछें" दबाएं।'
+        : 'Simulated demo voice query inserted into input. Review and press Ask AI to send.',
     )
     inputRef.current?.focus()
   }
 
   const placeholderText =
     language === 'hi'
-      ? 'डेड स्टॉक, मुनाफा, मार्जिन या रीऑर्डर के बारे में पूछें...'
-      : 'Ask about profits, dead stock, margins, or weekly reorders...'
+      ? 'डेड स्टॉक, मुनाफा, मार्जिन या रीऑर्डर के बारे में पूछें…'
+      : 'Ask about profits, dead stock, margins, or weekly reorders…'
 
   const isVoiceListening = voiceStatus === 'listening'
 
+  const lastQuestion = messages.findLast((m) => m.role === 'user')?.text
+
   return (
     <div className="flex flex-col gap-gutter-lg min-w-0">
-      <StatusBanner
-        tone="info"
-        icon={<Info className="w-4 h-4 text-accent" />}
-        description={COPILOT_DEMO_NOTICE}
-        badge={<Badge variant="neutral">Simulated Demo</Badge>}
-      />
-
-      {/* Page Header & Language Control Bar */}
-      <section className="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-md">
-        <div className="flex items-center gap-gutter-sm min-w-0">
-          <span
-            className="w-9 h-9 rounded-full bg-accent-container text-on-accent-container flex items-center justify-center shrink-0"
-            aria-hidden="true"
-          >
-            <Bot className="w-5 h-5" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="font-title text-title-md text-on-surface">
-              AI Business Co-Pilot
-            </h2>
-            <p className="font-label text-label-sm text-on-surface-variant">
-              {language === 'hi'
-                ? 'अपने स्टोर के व्यवसाय के बारे में प्रश्न पूछें (सिमुलेटेड डेमो उत्तर)'
-                : 'Ask questions about your retail business performance (simulated demo responses)'}
-            </p>
-          </div>
+      <header className="flex flex-wrap items-start justify-between gap-gutter-md">
+        <div className="min-w-0">
+          <h2 className="font-headline text-headline-sm text-on-surface">AI Business Co-Pilot</h2>
+          <p lang={language} className="font-body text-body-md text-on-surface-variant">
+            {language === 'hi'
+              ? 'अपने स्टोर के व्यवसाय के बारे में प्रश्न पूछें (सिमुलेटेड डेमो उत्तर)'
+              : 'Ask questions about your retail business performance (simulated demo responses)'}
+          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          {hasConversationTurns ? (
+            <Button variant="secondary" size="sm" onClick={() => setIsClearModalOpen(true)}>
+              Clear chat
+            </Button>
+          ) : null}
           <SegmentedToggle
             options={COPILOT_LANGUAGE_OPTIONS}
             value={language}
@@ -179,70 +170,67 @@ export function AiCopilotPage() {
             }}
             ariaLabel="Co-Pilot response language"
           />
-
-          {hasConversationTurns ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => setIsClearModalOpen(true)}
-            >
-              Clear Chat
-            </Button>
-          ) : null}
         </div>
-      </section>
+      </header>
 
-      {/* 6 Suggested Business Questions */}
-      <section aria-label="Suggested business questions">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-sm items-stretch">
-          {COPILOT_SUGGESTED_QUESTIONS.map((prompt) => {
-            const promptText = language === 'hi' ? prompt.textHi : prompt.textEn
-            const promptTag = language === 'hi' ? prompt.tagHi : prompt.tagEn
-            return (
-              <button
-                key={prompt.id}
-                type="button"
-                disabled={isReplying}
-                onClick={() => submitQuestion(promptText)}
-                className="text-left h-full rounded-md bg-surface-container border border-outline-variant p-gutter-md hover:border-accent/60 hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors duration-state-change ease-state-change cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex flex-col justify-between gap-gutter-xs min-w-0"
-              >
-                <span className="font-label text-label-lg text-on-surface break-words">
-                  {promptText}
-                </span>
-                <span className="font-label text-label-sm text-accent">
-                  {promptTag}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
+      <StatusBanner tone="info" title="Demo answers" description={COPILOT_DEMO_NOTICE} />
 
-      {/* Conversational Chat Container */}
-      <section
-        aria-label="Conversation"
-        className="rounded-lg bg-surface-container/90 backdrop-blur-md border border-outline-variant p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md min-w-0"
-      >
-        <div
-          ref={threadRef}
-          role="log"
-          aria-live="polite"
-          aria-label="AI Co-Pilot message history"
-          className="h-[420px] sm:h-[460px] overflow-y-auto overflow-x-hidden pr-gutter-xs flex flex-col gap-gutter-md min-w-0"
-        >
-          {messages.map((message) => (
-            <ChatMessageBubble key={message.id} message={message} />
-          ))}
+      <div className="grid grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)] items-start gap-gutter-md lg:gap-gutter-lg">
+        <section aria-label="Suggested business questions" className="min-w-0 flex flex-col gap-gutter-sm">
+          <h3 lang={language} className="font-headline text-headline-sm text-on-surface">
+            {language === 'hi' ? 'यह पूछकर देखें' : 'Try asking'}
+          </h3>
+          {/* A row to swipe on phones, a list from 1024px. */}
+          <ul className="flex lg:flex-col gap-gutter-sm overflow-x-auto lg:overflow-visible p-0.5 -m-0.5">
+            {COPILOT_SUGGESTED_QUESTIONS.map((prompt) => {
+              const promptText = language === 'hi' ? prompt.textHi : prompt.textEn
+              const promptTag = language === 'hi' ? prompt.tagHi : prompt.tagEn
+              return (
+                <li key={prompt.id} className="w-56 shrink-0 lg:w-auto">
+                  <button
+                    type="button"
+                    lang={language}
+                    disabled={isReplying}
+                    onClick={() => submitQuestion(promptText)}
+                    className={`h-full w-full rounded-lg p-gutter-md text-left flex flex-col justify-between gap-0.5 text-on-surface transition-colors duration-state-change ease-state-change cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      promptText === lastQuestion ? 'bg-golden' : 'bg-surface-container hover:bg-surface-container-high'
+                    }`}
+                  >
+                    <span className="font-label text-label-lg break-words">{promptText}</span>
+                    <span className="font-body text-body-sm">{promptTag}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <p lang={language} className="hidden lg:block font-body text-body-sm text-on-surface-variant">
+            {language === 'hi'
+              ? 'सहायक केवल सुझाव देता है। यह खुद कुछ ऑर्डर, बिक्री या भुगतान नहीं करता।'
+              : 'The assistant can suggest, but it never orders, sells or pays by itself.'}
+          </p>
+        </section>
 
-          {isReplying ? <TypingIndicatorBubble language={language} /> : null}
-        </div>
+        <section aria-label="Conversation" className="min-w-0 flex flex-col gap-gutter-md">
+          <div
+            ref={threadRef}
+            role="log"
+            aria-live="polite"
+            aria-label="AI Co-Pilot message history"
+            tabIndex={0}
+            className="h-[420px] sm:h-[460px] lg:h-[max(24rem,calc(100dvh-25.5rem))] overflow-y-auto overflow-x-hidden pr-gutter-xs flex flex-col gap-gutter-md min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {messages.map((message) => (
+              <ChatMessageBubble key={message.id} message={message} />
+            ))}
+
+            {isReplying ? <TypingIndicatorBubble language={language} /> : null}
+          </div>
 
         {/* Input Composer & Voice Controls */}
-        <div className="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-sm min-w-0">
+        <div className="flex flex-col gap-gutter-sm min-w-0">
           <form
             onSubmit={handleFormSubmit}
-            className="flex items-center gap-gutter-sm min-w-0"
+            className="flex items-center gap-gutter-sm min-w-0 rounded-xl bg-surface-container p-gutter-sm"
           >
             <Button
               variant="icon"
@@ -271,10 +259,11 @@ export function AiCopilotPage() {
               ref={inputRef}
               id={inputId}
               type="text"
+              lang={language}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               placeholder={placeholderText}
-              className="min-w-0 flex-1 h-10 rounded bg-surface-container-low border border-outline-variant px-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors duration-state-change ease-state-change"
+              className="min-w-0 flex-1 h-10 rounded bg-transparent px-gutter-sm text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-accent transition-colors duration-state-change ease-state-change"
             />
 
             <Button
@@ -283,8 +272,7 @@ export function AiCopilotPage() {
               size="md"
               disabled={!inputText.trim() || isReplying}
               isLoading={isReplying}
-              loadingText={language === 'hi' ? 'प्रतीक्षा...' : 'Thinking...'}
-              rightIcon={<Send className="w-4 h-4" />}
+              loadingText={language === 'hi' ? 'प्रतीक्षा…' : 'Thinking…'}
               className="shrink-0"
             >
               {language === 'hi' ? 'पूछें' : 'Ask AI'}
@@ -300,10 +288,10 @@ export function AiCopilotPage() {
                   : 'status'
               }
               aria-live="polite"
-              className="flex flex-wrap items-center justify-between gap-gutter-sm rounded bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs"
+              className="flex flex-wrap items-center justify-between gap-gutter-sm rounded-lg bg-surface-container px-gutter-md py-gutter-sm"
             >
               <span
-                className={`font-label text-label-sm ${
+                className={`min-w-0 font-body text-body-sm ${
                   voiceStatus === 'listening'
                     ? 'text-accent'
                     : voiceStatus === 'permission-denied' || voiceStatus === 'error'
@@ -322,20 +310,22 @@ export function AiCopilotPage() {
                   size="sm"
                   onClick={handleInsertSimulatedVoice}
                   disabled={isReplying}
+                  className="whitespace-normal"
                 >
-                  Insert Simulated Voice Query (Demo)
+                  Insert demo voice question
                 </Button>
               ) : null}
             </div>
           ) : null}
         </div>
-      </section>
+        </section>
+      </div>
 
       {/* Clear Chat Confirmation Modal */}
       <Modal
         isOpen={isClearModalOpen}
         onClose={() => setIsClearModalOpen(false)}
-        title="Clear Conversation?"
+        title="Clear conversation?"
         subtitle="Reset AI Business Co-Pilot"
         size="md"
         borderTone="default"
@@ -354,7 +344,7 @@ export function AiCopilotPage() {
               size="md"
               onClick={handleConfirmClearChat}
             >
-              Clear Chat
+              Clear chat
             </Button>
           </>
         }

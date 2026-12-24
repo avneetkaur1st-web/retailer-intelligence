@@ -1,3 +1,5 @@
+export type ProductClassification = 'raw_material' | 'finished_good' | 'trading_product'
+
 export type StockStatus = 'healthy' | 'low_stock' | 'dead_stock'
 
 export type StockStatusFilter = 'all' | StockStatus
@@ -20,7 +22,11 @@ export interface ReorderQueueItemRecord {
   readonly id: string
   readonly businessId: string
   readonly productId: string
+  /** The ordered quantity once the item is ordered; null when none was entered. */
   readonly suggestedQuantity: number | null
+  /** How much has arrived. 0 for reorders that were received before migration 015. */
+  readonly receivedQuantity: number
+  readonly receivedQuantityKnown?: boolean
   readonly status: ReorderStatus
   readonly note: string | null
   readonly queuedBy: string | null
@@ -38,7 +44,12 @@ export interface ReceiveReorderRpcResult {
   readonly movementId: string
   readonly stockBefore: number
   readonly stockAfter: number
-  readonly status: 'received'
+  readonly quantity: number
+  readonly remainingQuantity: number
+  /** 'ordered': part of the quantity is still expected. */
+  readonly status: 'ordered' | 'received'
+  /** True when this request had already been saved; nothing was added again. */
+  readonly replayed: boolean
 }
 
 export interface InventoryThresholds {
@@ -48,6 +59,7 @@ export interface InventoryThresholds {
 }
 
 export interface InventoryItem {
+  productClassification?: ProductClassification
   sku: string
   productName: string
   category: string
@@ -63,6 +75,8 @@ export interface InventoryItem {
 export interface ProductRecord extends InventoryItem {
   readonly id: string
   readonly businessId: string
+  readonly stockUnitCode?: string | null
+  readonly posEligible?: boolean
   readonly isActive: boolean
   readonly isSampleData: boolean
   readonly agingSource: AgingSource
@@ -75,6 +89,7 @@ export interface ProductRecord extends InventoryItem {
 }
 
 export interface ProductFormInput {
+  productClassification?: ProductClassification
   sku: string
   productName: string
   category: string
@@ -84,6 +99,8 @@ export interface ProductFormInput {
   initialStock: string
   reorderThreshold: string
   recoveryTip: string
+  /** Required when an edit changes the unit cost; unused when creating. */
+  costChangeReason: string
 }
 
 export interface StockAdjustmentInput {
@@ -111,6 +128,7 @@ export type ImportTargetField =
   | 'unitLabel'
   | 'reorderThreshold'
   | 'unsoldDays'
+  | 'productClassification'
 
 export type ColumnMapping = Record<ImportTargetField, string>
 

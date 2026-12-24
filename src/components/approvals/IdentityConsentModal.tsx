@@ -1,4 +1,3 @@
-import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useId, useState } from 'react'
 import { DEMO_RETAILER_DISCLOSED_IDENTITIES } from '../../data/marketplaceData.ts'
 import type { InvestorInterestRequest } from '../../types/marketplace.ts'
@@ -30,13 +29,13 @@ function ConsentFormBody({
     <div className="flex flex-col gap-gutter-md">
       <div className="rounded bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
         <span className="font-label text-label-sm text-on-surface-variant">
-          DEMO BUSINESS DETAILS TO BE DISCLOSED TO {request.investorFirm.toUpperCase()}
+          Demo business details to be disclosed to {request.investorFirm}
         </span>
         {disclosed ? (
           <dl className="flex flex-col gap-gutter-xs">
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">
-                Business Name (Demo)
+                Business name (demo)
               </dt>
               <dd className="font-title text-title-md text-on-surface">
                 {disclosed.legalStoreName}
@@ -44,7 +43,7 @@ function ConsentFormBody({
             </div>
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">
-                Owner &amp; Location (Demo)
+                Owner and location (demo)
               </dt>
               <dd className="font-body text-body-md text-on-surface">
                 {disclosed.ownerAndCity}
@@ -52,9 +51,9 @@ function ConsentFormBody({
             </div>
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">
-                Sample Tax Identifier (Fictional Demo Only)
+                Sample tax identifier (fictional demo only)
               </dt>
-              <dd className="font-mono text-mono-md text-accent">
+              <dd className="font-mono text-mono-md text-on-surface break-all">
                 {disclosed.sampleTaxReference}
               </dd>
             </div>
@@ -62,10 +61,9 @@ function ConsentFormBody({
         ) : null}
       </div>
 
-      <div className="rounded bg-warning-container/25 border border-warning/40 p-gutter-md flex items-start gap-gutter-xs">
-        <ShieldAlert className="w-4 h-4 text-warning shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="font-body text-body-md text-on-surface-variant text-xs leading-relaxed">
-          Simulation Disclaimer: Confirming here updates local browser demo state only. It does NOT create, sign, or enforce a legally binding NDA and does NOT send real communications to the investor.
+      <div className="rounded-md bg-golden/60 p-gutter-md">
+        <p className="font-body text-body-md text-on-surface">
+          Simulation disclaimer: Confirming here updates local browser demo state only. It does NOT create, sign, or enforce a legally binding NDA and does NOT send real communications to the investor.
         </p>
       </div>
 
@@ -81,7 +79,7 @@ function ConsentFormBody({
           className="mt-1 h-4 w-4 shrink-0 rounded border-outline-variant bg-surface-container text-primary focus:ring-2 focus:ring-accent cursor-pointer"
         />
         <span className="font-body text-body-md text-on-surface">
-          I explicitly consent to simulate revealing my demo store identity ({disclosed?.legalStoreName ?? `PROFILE #${request.targetPitchId}`}) to{' '}
+          I explicitly consent to simulate revealing my demo store identity ({disclosed?.legalStoreName ?? `profile #${request.targetPitchId}`}) to{' '}
           <strong>
             {request.investorName} ({request.investorFirm})
           </strong>
@@ -99,7 +97,7 @@ function ConsentFormBody({
           disabled={!hasConsented}
           onClick={() => onConfirmConsent(request)}
         >
-          Confirm &amp; Share Identity
+          Confirm and share identity
         </Button>
       </div>
     </div>
@@ -119,12 +117,11 @@ export function IdentityConsentModal({
     <Modal
       isOpen={Boolean(request)}
       onClose={onClose}
-      eyebrow={`${request.id} • PROFILE #${request.targetPitchId}`}
-      title="Confirm Identity Reveal Consent"
-      subtitle={`${request.investorName} • ${request.investorFirm}`}
-      icon={<ShieldCheck className="w-5 h-5" />}
+      eyebrow={`${request.id}, profile #${request.targetPitchId}`}
+      title="Confirm identity reveal consent"
+      subtitle={`${request.investorName}, ${request.investorFirm}`}
       size="md"
-      borderTone="highlighted"
+      borderTone="default"
       closeLabel="Cancel identity reveal consent"
     >
       <ConsentFormBody

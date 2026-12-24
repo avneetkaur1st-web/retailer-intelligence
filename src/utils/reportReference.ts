@@ -11,7 +11,7 @@ import {
 import { timestampNanos } from '../hooks/useSalesHistory.ts'
 import { IST_OFFSET_MS, shiftIstCalendarDate } from './dashboardSalesPeriod.ts'
 import { isUuid } from './saleValidation.ts'
-import { digestLines, periodMonths } from './staffReportCalc.ts'
+import { digestLines, OPERATING_CALCULATION_VERSION, periodMonths, PRODUCTION_CALCULATION_VERSION } from './staffReportCalc.ts'
 
 export const REPORT_TITLES: Readonly<Record<ReportType, string>> = {
   net_operating_profit: 'Net operating profit',
@@ -65,8 +65,8 @@ export async function buildReference(
   report: CalculatedReport,
   source: ReportWatermark,
 ): Promise<ReportReference> {
-  return {
-    ref_format: 1,
+  const { production, operatingSeq } = source
+  const fields = {
     report_type: report.type,
     business_id: source.businessId.toLowerCase(),
     period: { start_date: report.period.startDate, end_date_exclusive: report.period.endDateExclusive },
@@ -78,12 +78,23 @@ export async function buildReference(
     captured_at: source.capturedAt,
     result_digest: await reportDigest(report),
   }
+  if (operatingSeq !== undefined && production !== undefined && report.calculationVersion >= OPERATING_CALCULATION_VERSION) {
+    return {
+      ref_format: 3,
+      ...fields,
+      production_seq: production.productionSeq,
+      correction_seq: production.correctionSeq,
+      operating_seq: operatingSeq,
+    }
+  }
+  if (production === undefined) return { ref_format: 1, ...fields }
+  return { ref_format: 2, ...fields, production_seq: production.productionSeq, correction_seq: production.correctionSeq }
 }
 
 export const serializeReference = (reference: ReportReference): string => JSON.stringify(reference)
 
-export const shortReference = (r: { readonly sales_seq: number; readonly staff_seq: number }): string =>
-  `S-${r.sales_seq}/T-${r.staff_seq}`
+export const shortReference = (r: ReportReference): string =>
+  `S-${r.sales_seq}/T-${r.staff_seq}${r.ref_format === 2 || r.ref_format === 3 ? `/P-${r.production_seq}/C-${r.correction_seq}` : ''}${r.ref_format === 3 ? `/O-${r.operating_seq}` : ''}`
 
 export function describeReference(r: ReportReference): string {
   return [
@@ -102,6 +113,8 @@ const KEYS = [
   'ref_format', 'report_type', 'business_id', 'period', 'timezone', 'sales_seq', 'staff_seq',
   'calculation_version', 'rules_version', 'captured_at', 'result_digest',
 ]
+const KEYS_V2 = [...KEYS, 'production_seq', 'correction_seq']
+const KEYS_V3 = [...KEYS_V2, 'operating_seq']
 
 const hasExactly = (value: unknown, keys: readonly string[]): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value) &&
@@ -118,10 +131,22 @@ export function parseReference(text: string): ReportReference | null {
   } catch {
     return null
   }
-  if (!hasExactly(raw, KEYS) || !hasExactly(raw.period, ['start_date', 'end_date_exclusive'])) return null
+  const isV3 = typeof raw === 'object' && raw !== null && 'operating_seq' in raw
+  const isV2 = !isV3 && typeof raw === 'object' && raw !== null && 'production_seq' in raw
+  const expectedKeys = isV3 ? KEYS_V3 : isV2 ? KEYS_V2 : KEYS
+  if (!hasExactly(raw, expectedKeys) || !hasExactly(raw.period, ['start_date', 'end_date_exclusive'])) return null
   const { start_date, end_date_exclusive } = raw.period
+  const expectedFormat = isV3 ? 3 : isV2 ? 2 : 1
   if (
-    raw.ref_format !== 1 ||
+    raw.ref_format !== expectedFormat ||
+    (isV2 && (
+      raw.report_type !== 'net_operating_profit' || !isWhole(raw.calculation_version, PRODUCTION_CALCULATION_VERSION) ||
+      !isWhole(raw.production_seq, 0) || !isWhole(raw.correction_seq, 0)
+    )) ||
+    (isV3 && (
+      raw.report_type !== 'net_operating_profit' || !isWhole(raw.calculation_version, OPERATING_CALCULATION_VERSION) ||
+      !isWhole(raw.production_seq, 0) || !isWhole(raw.correction_seq, 0) || !isWhole(raw.operating_seq, 0)
+    )) ||
     !REPORT_TYPES.includes(raw.report_type as ReportType) ||
     typeof raw.business_id !== 'string' || !isUuid(raw.business_id) || raw.business_id !== raw.business_id.toLowerCase() ||
     typeof start_date !== 'string' || typeof end_date_exclusive !== 'string' ||

@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import type { BusinessModel } from '../types/business.ts'
 import type {
   ColumnMapping,
   ExistingSkuPolicy,
@@ -8,6 +9,7 @@ import type {
   InventoryThresholds,
   ValidatedImportRow,
 } from '../types/inventory.ts'
+import { downloadFile } from './downloadFile.ts'
 import {
   calculateProfitMarginPercent,
   formatInr,
@@ -38,10 +40,17 @@ export const OPTIONAL_IMPORT_FIELDS: readonly {
   field: ImportTargetField
   label: string
 }[] = [
-  { field: 'unitLabel', label: 'Unit Label (e.g. units, bags)' },
+  { field: 'unitLabel', label: 'Stock Unit Label (e.g. units, kg)' },
+  { field: 'productClassification', label: 'Product classification (trading_product, raw_material, finished_good)' },
   { field: 'reorderThreshold', label: 'Reorder Threshold' },
   { field: 'unsoldDays', label: 'Days Unsold' },
 ]
+
+/** Trading shops have one kind of product, so they are not asked for it. */
+export const optionalImportFields = (businessModel: BusinessModel | undefined) =>
+  businessModel === 'manufacturing'
+    ? OPTIONAL_IMPORT_FIELDS
+    : OPTIONAL_IMPORT_FIELDS.filter(({ field }) => field !== 'productClassification')
 
 const FIELD_HEADER_ALIASES: Record<ImportTargetField, readonly string[]> = {
   sku: ['sku', 'skucode', 'itemcode', 'productcode', 'code'],
@@ -51,6 +60,7 @@ const FIELD_HEADER_ALIASES: Record<ImportTargetField, readonly string[]> = {
   unitCost: ['unitcost', 'cost', 'costprice', 'purchaserate', 'buyprice', 'landingcost'],
   sellingPrice: ['sellingprice', 'price', 'mrp', 'saleprice', 'retailprice', 'rate'],
   unitLabel: ['unit', 'unitlabel', 'uom', 'packunit'],
+  productClassification: ['productclassification', 'producttype'],
   reorderThreshold: ['reorderthreshold', 'reorder', 'reorderlevel', 'minstock', 'minqty'],
   unsoldDays: ['unsolddays', 'daysunsold', 'agingdays', 'ageingdays', 'idleDays', 'idle'],
 }
@@ -69,7 +79,15 @@ export async function readWorkbookFromFile(file: File): Promise<{
   sheetNames: string[]
 }> {
   const buffer = await file.arrayBuffer()
-  const workbook = XLSX.read(buffer, { type: 'array' })
+  if (file.name.toLowerCase().endsWith('.csv')) {
+    try {
+      return readWorkbookFromCsvText(new TextDecoder('utf-8', { fatal: true }).decode(buffer))
+    } catch {
+      // Not UTF-8: let the reader below detect the encoding.
+    }
+  }
+  // raw: CSV cells stay text, so a SKU such as 00123 or 10-12 is not changed.
+  const workbook = XLSX.read(buffer, { type: 'array', raw: true })
   return {
     workbook,
     sheetNames: [...workbook.SheetNames],
@@ -80,7 +98,7 @@ export function readWorkbookFromCsvText(csvText: string): {
   workbook: XLSX.WorkBook
   sheetNames: string[]
 } {
-  const workbook = XLSX.read(csvText, { type: 'string' })
+  const workbook = XLSX.read(csvText, { type: 'string', raw: true })
   return {
     workbook,
     sheetNames: [...workbook.SheetNames],
@@ -133,27 +151,45 @@ export function suggestColumnMapping(headers: readonly string[]): ColumnMapping 
     unitCost: '',
     sellingPrice: '',
     unitLabel: '',
+    productClassification: '',
     reorderThreshold: '',
     unsoldDays: '',
   }
 
   const allFields = [...REQUIRED_IMPORT_FIELDS, ...OPTIONAL_IMPORT_FIELDS]
-  for (const { field } of allFields) {
-    const aliases = FIELD_HEADER_ALIASES[field]
-    const match = headers.find((header) => {
-      if (usedHeaders.has(header)) return false
-      const normalized = normalizeHeaderKey(header)
-      return aliases.some(
-        (alias) => normalized === alias || normalized.includes(alias),
-      )
-    })
-    if (match) {
-      mapping[field] = match
-      usedHeaders.add(match)
+  const assignMatches = (matches: (header: string, alias: string) => boolean) => {
+    for (const { field } of allFields) {
+      if (mapping[field]) continue
+      for (const alias of FIELD_HEADER_ALIASES[field]) {
+        const match = headers.find(
+          (header) =>
+            !usedHeaders.has(header) && matches(normalizeHeaderKey(header), alias),
+        )
+        if (match) {
+          mapping[field] = match
+          usedHeaders.add(match)
+          break
+        }
+      }
     }
   }
+  // Exact names first, so "HSN Code" is not taken as the SKU when "SKU" exists.
+  assignMatches((header, alias) => header === alias)
+  assignMatches((header, alias) => header.includes(alias))
 
   return mapping
+}
+
+/**
+ * The suggested columns for this kind of shop. In a trading shop every product
+ * is an ordinary one, so a column such as "Product Type" is not used.
+ */
+export function suggestColumnMappingFor(
+  headers: readonly string[],
+  businessModel: BusinessModel | undefined,
+): ColumnMapping {
+  const mapping = suggestColumnMapping(headers)
+  return businessModel === 'manufacturing' ? mapping : { ...mapping, productClassification: '' }
 }
 
 function parseNumericCell(raw: string): number | null {
@@ -169,6 +205,7 @@ export function validateImportedRows(
   mapping: ColumnMapping,
   existingItems: readonly InventoryItem[],
   existingPolicy: ExistingSkuPolicy,
+  businessModel: 'trading' | 'manufacturing' = 'trading',
 ): ImportValidationSummary {
   const headerIndex = new Map<string, number>()
   headers.forEach((h, idx) => headerIndex.set(h, idx))
@@ -206,6 +243,10 @@ export function validateImportedRows(
     const rawStock = getCell(row, 'currentStock')
     const rawUnitCost = getCell(row, 'unitCost')
     const rawSellingPrice = getCell(row, 'sellingPrice')
+    const rawClassification = getCell(row, 'productClassification')
+    const classification = rawClassification || existingSkuMap.get(rawSku.toUpperCase())?.productClassification || 'trading_product'
+    if (!['trading_product','raw_material','finished_good'].includes(classification)) errors.push('Invalid product classification')
+    if (businessModel === 'trading' && classification !== 'trading_product') errors.push('Manufacturing product classification requires a manufacturing business')
     const rawUnitLabel = getCell(row, 'unitLabel')
     const rawReorder = getCell(row, 'reorderThreshold')
     const rawUnsold = getCell(row, 'unsoldDays')
@@ -247,7 +288,7 @@ export function validateImportedRows(
       errors.push('Invalid Unit Cost (must be ≥ 0, max 2 decimals)')
     }
 
-    const parsedPrice = parseNumericCell(rawSellingPrice)
+    const parsedPrice = classification === 'raw_material' && !rawSellingPrice ? 0 : parseNumericCell(rawSellingPrice)
     if (
       parsedPrice === null ||
       parsedPrice < 0 ||
@@ -289,6 +330,7 @@ export function validateImportedRows(
     }
 
     const normalizedSku = rawSku.toUpperCase()
+    const existing = existingSkuMap.get(normalizedSku)
     if (normalizedSku) {
       const firstRow = seenFileSkus.get(normalizedSku)
       if (firstRow !== undefined) {
@@ -302,11 +344,17 @@ export function validateImportedRows(
       parsedCost !== null &&
       parsedPrice !== null &&
       parsedCost > 0 &&
-      parsedPrice < parsedCost
+      parsedPrice < parsedCost && classification !== 'raw_material'
     ) {
       warnings.push('Selling price is below unit cost (negative margin)')
     }
 
+    if (existing && existingPolicy === 'overwrite' && rawClassification && rawClassification !== (existing.productClassification ?? 'trading_product')) {
+      errors.push('Import cannot reclassify an existing SKU.')
+    }
+    if (existing && existingPolicy === 'overwrite' && rawUnitLabel && rawUnitLabel !== existing.unitLabel) {
+      errors.push('Stock unit differs from the existing SKU. Use the authoritative stock unit; imports cannot reinterpret it.')
+    }
     if (errors.length > 0) {
       invalidCount += 1
       if (warnings.length > 0) warningCount += 1
@@ -323,17 +371,17 @@ export function validateImportedRows(
 
     const item: InventoryItem = {
       sku: rawSku.toUpperCase(),
+      ...(rawClassification ? { productClassification: classification as InventoryItem['productClassification'] } : {}),
       productName: rawProductName,
       category: rawCategory,
       currentStock: parsedStock ?? 0,
-      unitLabel: rawUnitLabel || 'units',
+      unitLabel: rawUnitLabel || existing?.unitLabel || 'units',
       unitCost: parsedCost ?? 0,
       sellingPrice: parsedPrice ?? 0,
       reorderThreshold: parsedReorder,
       unsoldDays: parsedUnsold,
     }
 
-    const existing = existingSkuMap.get(normalizedSku)
     if (existing) {
       if (existingPolicy === 'skip') {
         skippedExistingCount += 1
@@ -395,19 +443,22 @@ export function validateImportedRows(
   }
 }
 
-export function exportInventoryToCsv(
-  items: readonly InventoryItem[],
+/** The CSV text of the inventory report; starts with a BOM so Excel shows ₹ and Hindi correctly. */
+export function inventoryToCsv(
+  items: readonly (InventoryItem & { readonly isActive?: boolean; readonly posEligible?: boolean })[],
   thresholds: InventoryThresholds,
-  filename = 'retailer-intelligence-inventory.csv',
-): void {
+): string {
   const exportRows = items.map((item) => {
     const status = evaluateStockStatus(item, thresholds)
+    const isSold = item.posEligible !== false
     const statusLabel =
-      status === 'dead_stock'
-        ? `Dead Stock (${item.unsoldDays}d)`
-        : status === 'low_stock'
-          ? 'Low Stock'
-          : 'Healthy'
+      item.isActive === false
+        ? 'Archived'
+        : status === 'dead_stock'
+          ? `Dead Stock (${item.unsoldDays}d)`
+          : status === 'low_stock'
+            ? 'Low Stock'
+            : 'Healthy'
     const margin = calculateProfitMarginPercent(item.unitCost, item.sellingPrice)
 
     return {
@@ -416,23 +467,21 @@ export function exportInventoryToCsv(
       Category: item.category,
       'Current Stock': `${item.currentStock} ${item.unitLabel}`,
       'Unit Cost': formatInr(item.unitCost),
-      'Selling Price': formatInr(item.sellingPrice),
-      'Profit Margin': formatMarginPercent(margin),
+      'Selling Price': isSold ? formatInr(item.sellingPrice) : 'N/A',
+      'Profit Margin': isSold ? formatMarginPercent(margin) : 'N/A',
       'Stock Status': statusLabel,
       'Stock Value (Cost)': formatInr(item.currentStock * item.unitCost),
     }
   })
 
   const worksheet = XLSX.utils.json_to_sheet(exportRows)
-  const csvContent = XLSX.utils.sheet_to_csv(worksheet)
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
+  return `\uFEFF${XLSX.utils.sheet_to_csv(worksheet)}`
+}
 
-  const link = document.createElement('a')
-  link.href = url
-  link.setAttribute('download', filename)
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
+export function exportInventoryToCsv(
+  items: readonly InventoryItem[],
+  thresholds: InventoryThresholds,
+  filename = 'retailer-intelligence-inventory.csv',
+): void {
+  downloadFile(filename, inventoryToCsv(items, thresholds), 'text/csv;charset=utf-8;')
 }

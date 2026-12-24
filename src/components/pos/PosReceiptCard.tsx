@@ -73,7 +73,7 @@ export function PosReceiptCard({
       aria-label={`Invoice ${invoiceNumber}`}
       className="flex flex-col gap-gutter-md"
     >
-      <div className="pos-receipt-printable rounded-md bg-surface-container-low border border-outline-variant p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md">
+      <div className="pos-receipt-printable rounded-xl bg-surface-container p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md">
         <div className="pos-print-hidden print:hidden flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
           <div className="flex items-center gap-gutter-sm text-success">
             <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -101,9 +101,6 @@ export function PosReceiptCard({
 
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
           <div className="flex flex-col gap-gutter-xs min-w-0">
-            <p className="font-label text-label-sm uppercase tracking-wider text-accent">
-              RETAIL INVOICE
-            </p>
             <h3 className="font-headline text-headline-md text-on-surface font-mono tracking-tight">
               {invoiceNumber}
             </h3>
@@ -132,7 +129,7 @@ export function PosReceiptCard({
                   <p className="font-body text-body-sm text-on-surface-variant sm:text-right break-words">
                     {[businessInfo.contactPhone, businessInfo.contactEmail]
                       .filter(Boolean)
-                      .join(' • ')}
+                      .join(', ')}
                   </p>
                 ) : null}
               </>
@@ -141,7 +138,7 @@ export function PosReceiptCard({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-          <div className="rounded bg-surface-container border border-outline-variant p-gutter-sm sm:p-gutter-md flex flex-col gap-gutter-xs">
+          <div className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-sm text-on-surface-variant">
               Payment Details
             </span>
@@ -161,7 +158,7 @@ export function PosReceiptCard({
             </div>
             {financials.isCredit || financials.isUnpaid ? (
               <p className="font-body text-body-sm text-warning">
-                Credit (Khata) sale — payment pending from customer.
+                Credit (Khata) sale, payment pending from customer.
               </p>
             ) : (
               <p className="font-body text-body-sm text-on-surface-variant">
@@ -170,7 +167,7 @@ export function PosReceiptCard({
             )}
           </div>
 
-          <div className="rounded bg-surface-container border border-outline-variant p-gutter-sm sm:p-gutter-md flex flex-col gap-gutter-xs">
+          <div className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-sm text-on-surface-variant">
               Customer &amp; Notes
             </span>
@@ -201,7 +198,7 @@ export function PosReceiptCard({
             ) : (
               <p className="font-body text-body-sm text-on-surface-variant">
                 {detailState.status === 'loading'
-                  ? 'Loading customer details...'
+                  ? 'Loading customer details…'
                   : `${lineCount} ${lineCount === 1 ? 'item' : 'items'} recorded`}
               </p>
             )}
@@ -229,7 +226,7 @@ export function PosReceiptCard({
                 aria-hidden="true"
               />
               <span className="font-body text-body-sm">
-                Loading authoritative invoice line items...
+                Loading invoice line items…
               </span>
             </div>
           ) : detailState.status === 'error' ? (
@@ -252,10 +249,10 @@ export function PosReceiptCard({
               />
             </div>
           ) : (
-            <div className="overflow-x-auto rounded border border-outline-variant">
+            <div className="overflow-x-auto border-y border-outline-variant">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-surface-container border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
+                  <tr className="border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
                     <th scope="col" className="py-2 px-3">
                       #
                     </th>
@@ -273,7 +270,7 @@ export function PosReceiptCard({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-outline-variant bg-surface-container-low text-body-sm">
+                <tbody className="divide-y divide-outline-variant text-body-sm">
                   {items.map((item) => (
                     <tr key={item.id}>
                       <td className="py-2 px-3 font-mono text-on-surface-variant">
@@ -311,7 +308,7 @@ export function PosReceiptCard({
           )}
         </div>
 
-        <div className="rounded bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs sm:ml-auto sm:min-w-72">
+        <div className="flex flex-col gap-gutter-xs sm:ml-auto sm:min-w-72">
           <div className="flex items-center justify-between gap-gutter-md">
             <span className="font-label text-label-md text-on-surface-variant">
               Invoice Total
@@ -362,7 +359,7 @@ export function PosReceiptCard({
       financials.retailerProfitPaise !== null ? (
         <div
           aria-label="Retailer margin summary"
-          className="pos-print-hidden print:hidden rounded bg-surface-container border border-outline-variant px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md"
+          className="pos-print-hidden print:hidden rounded-lg bg-surface-container px-gutter-md sm:px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md"
         >
           <span className="font-label text-label-sm text-on-surface-variant">
             Retailer Summary (hidden on printed customer receipt)

@@ -96,8 +96,8 @@ export function AddExpenseDialog({
   }
 
   return (
-    <Modal isOpen onClose={close} eyebrow="STAFF EXPENSE" title="Add Expense" closeLabel="Close add expense dialog">
-      <StaffForm submitLabel={isClaim ? 'Record Claim' : 'Record Expense'} error={error} isSubmitting={isSubmitting} onCancel={close} onSubmit={onSubmit}>
+    <Modal isOpen onClose={close} eyebrow="Staff expense" title="Add expense" closeLabel="Close add expense dialog">
+      <StaffForm submitLabel={isClaim ? 'Record claim' : 'Record expense'} error={error} isSubmitting={isSubmitting} onCancel={close} onSubmit={onSubmit}>
         <div className="flex flex-col items-start gap-gutter-xs">
           <SegmentedToggle ariaLabel="Who paid" options={FUNDING_OPTIONS} value={form.funding} onChange={(funding) => { if (!isSubmitting) setForm((p) => ({ ...p, funding })) }} />
           <p className="font-body text-body-sm text-on-surface-variant">
@@ -107,12 +107,12 @@ export function AddExpenseDialog({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
           <SelectField
             label="Category" value={form.category} onChange={set('category')} error={errors.category} disabled={isSubmitting}
-            options={[{ value: '', label: 'Choose...' }, ...EXPENSE_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))]}
+            options={[{ value: '', label: 'Choose…' }, ...EXPENSE_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))]}
           />
           <SelectField
             label={isClaim ? 'Employee' : 'Employee (optional)'} value={form.employeeId} onChange={set('employeeId')} error={errors.employeeId} disabled={isSubmitting}
             options={[
-              { value: '', label: isClaim ? 'Choose...' : 'No one in particular' },
+              { value: '', label: isClaim ? 'Choose…' : 'No one in particular' },
               ...employees.filter((e) => !e.isAnonymized).map((e) => ({ value: e.id, label: `${e.fullName} (${e.employeeCode})` })),
             ]}
           />
@@ -123,7 +123,7 @@ export function AddExpenseDialog({
               <TextField label="Paid on" type="date" value={form.paidDay} max={today} onChange={set('paidDay')} error={errors.paidDay} disabled={isSubmitting} />
               <SelectField
                 label="Method" value={form.method} onChange={set('method')} error={errors.method} disabled={isSubmitting}
-                options={[{ value: '', label: 'Choose...' }, ...EXPENSE_METHODS.map((m) => ({ value: m, label: METHOD_LABELS[m] }))]}
+                options={[{ value: '', label: 'Choose…' }, ...EXPENSE_METHODS.map((m) => ({ value: m, label: METHOD_LABELS[m] }))]}
               />
             </>
           )}
@@ -136,9 +136,9 @@ export function AddExpenseDialog({
 }
 
 export function DecideClaimDialog({
-  client, expense, employeeName, onClose, onSaved, onStale,
-}: ActionDialogProps & { client: StaffClient | null; expense: StaffExpense; employeeName: string }) {
-  const [form, setForm] = useState({ decision: 'approve' as 'approve' | 'reject', amount: paiseToDecimalString(expense.amountPaise), note: '' })
+  client, expense, employeeName, decision = 'approve', onClose, onSaved, onStale,
+}: ActionDialogProps & { client: StaffClient | null; expense: StaffExpense; employeeName: string; decision?: 'approve' | 'reject' }) {
+  const [form, setForm] = useState({ decision, amount: paiseToDecimalString(expense.amountPaise), note: '' })
   const [errors, setErrors] = useState<{ amount?: string; note?: string }>({})
   const isApproval = form.decision === 'approve'
   const { submit, error, isSubmitting } = useStaffSubmit(
@@ -148,9 +148,9 @@ export function DecideClaimDialog({
     if (!isSubmitting) onClose()
   }
   return (
-    <Modal isOpen onClose={close} eyebrow={expense.number} title="Decide Claim" closeLabel="Close claim decision dialog">
+    <Modal isOpen onClose={close} eyebrow={expense.number} title="Decide claim" closeLabel="Close claim decision dialog">
       <StaffForm
-        submitLabel={isApproval ? 'Approve Claim' : 'Reject Claim'} submitVariant={isApproval ? 'primary' : 'danger-outline'}
+        submitLabel={isApproval ? 'Approve claim' : 'Reject claim'} submitVariant={isApproval ? 'primary' : 'danger-outline'}
         error={error} isSubmitting={isSubmitting} onCancel={close}
         onSubmit={() => {
           const amount = isApproval ? checkAmount(form.amount, expense.amountPaise, 'claimed') : ({ ok: true, value: null } as const)
@@ -183,10 +183,10 @@ export function DecideClaimDialog({
 }
 
 const ACTION_LABELS: Readonly<Record<ExpenseAction, string>> = {
-  decide: 'Decide Claim',
-  withdraw: 'Withdraw Claim',
-  reimburse: 'Pay Back',
-  refund: 'Record Refund',
+  decide: 'Decide claim',
+  withdraw: 'Withdraw claim',
+  reimburse: 'Pay back',
+  refund: 'Record refund',
   void: 'Void',
 }
 
@@ -234,7 +234,7 @@ export function ExpenseDetailsDialog({ client, businessId, expense, employeeName
           ['Employee', employeeName],
           ...(expense.receiptRef ? ([['Receipt', expense.receiptRef]] as const) : []),
           ...(expense.businessPaidAt
-            ? ([['Paid by the business', `${formatCalendarDate(indiaDay(expense.businessPaidAt))} • ${METHOD_LABELS[expense.businessMethod ?? ''] ?? ''}`]] as const)
+            ? ([['Paid by the business', `${formatCalendarDate(indiaDay(expense.businessPaidAt))}, ${METHOD_LABELS[expense.businessMethod ?? ''] ?? ''}`]] as const)
             : []),
           ...(expense.approvedPaise !== null
             ? ([['Approved', formatPaiseInr(expense.approvedPaise)], ['Still to pay back', formatPaiseInr(expense.owedPaise)]] as const)

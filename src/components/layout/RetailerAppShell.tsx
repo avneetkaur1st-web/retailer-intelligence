@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { RETAILER_SHELL_CONFIG } from '../../data/navigation.ts'
+import { retailerShellConfig } from '../../data/navigation.ts'
+import { useOptionalBusiness } from '../../hooks/useBusiness.ts'
 import { AppShellFrame, type AppShellMaxWidth } from './AppShellFrame.tsx'
 
 export interface RetailerAppShellProps {
@@ -13,9 +14,10 @@ export function RetailerAppShell({
   maxWidth = '1440',
   children,
 }: RetailerAppShellProps) {
+  const businessModel = useOptionalBusiness()?.business?.businessModel
   return (
     <AppShellFrame
-      config={RETAILER_SHELL_CONFIG}
+      config={retailerShellConfig(businessModel)}
       pageTitle={pageTitle}
       maxWidth={maxWidth}
     >

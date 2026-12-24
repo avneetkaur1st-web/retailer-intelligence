@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
-  ClipboardList,
   Loader2,
   PackageCheck,
   Pencil,
@@ -23,6 +22,10 @@ import {
   validateReceiveReorderInputs,
   validateReorderEditInputs,
 } from '../../utils/productValidation.ts'
+import { remainingReorderQuantity } from '../../utils/inventoryAnalytics.ts'
+import { createRequestKeys } from '../../utils/requestKey.ts'
+import { ReceiptPurchaseFields } from './ReceiptPurchaseFields.tsx'
+import { validPurchaseCost } from '../../utils/productValidation.ts'
 import { Badge, type BadgeVariant } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { FilterPills, type FilterOption } from '../ui/FilterPills.tsx'
@@ -49,8 +52,11 @@ export interface ReorderQueueModalProps {
     nextStatus: 'ordered' | 'cancelled'
   }) => Promise<{ error: string | null; isConflict?: boolean }>
   onReceiveReorder: (params: {
+    requestKey: string
     reorderId: string
     receivedQuantity: number
+    purchaseUnitId?: string | null
+    purchaseUnitCost?: number
     note: string | null
   }) => Promise<{ result: ReceiveReorderRpcResult | null; error: string | null }>
   onReactivateProduct: (
@@ -105,7 +111,10 @@ export function ReorderQueueModal({
 
   const [receivingId, setReceivingId] = useState<string | null>(null)
   const [receiveQty, setReceiveQty] = useState('')
+  const [receiveCost, setReceiveCost] = useState('')
+  const [receiveUnitId, setReceiveUnitId] = useState<string | null>(null)
   const [receiveNote, setReceiveNote] = useState('')
+  const [receiptKeys] = useState(() => createRequestKeys())
 
   const [busyRowId, setBusyRowId] = useState<string | null>(null)
   const [actionFeedback, setActionFeedback] = useState<{
@@ -194,9 +203,9 @@ export function ReorderQueueModal({
     setEditingId(null)
     setActionFeedback(null)
     setReceivingId(item.id)
-    setReceiveQty(
-      item.suggestedQuantity !== null ? String(item.suggestedQuantity) : '',
-    )
+    setReceiveQty(String(remainingReorderQuantity(item) ?? ''))
+    setReceiveCost('')
+    setReceiveUnitId(null)
     setReceiveNote(item.note ?? '')
   }
 
@@ -287,6 +296,10 @@ export function ReorderQueueModal({
 
   const handleConfirmReceive = async (item: ReorderQueueProductView) => {
     if (busyRef.current || item.status !== 'ordered') return
+    if (!validPurchaseCost(receiveCost)) {
+      setActionFeedback({ tone: 'error', text: 'Enter the purchase price per selected unit (zero is allowed).' })
+      return
+    }
 
     const validation = validateReceiveReorderInputs({
       receivedQuantity: receiveQty,
@@ -302,22 +315,40 @@ export function ReorderQueueModal({
     setActionFeedback(null)
 
     try {
-      const res = await onReceiveReorder({
+      const details = {
         reorderId: item.id,
         receivedQuantity: validation.receivedQuantity,
+        purchaseUnitId: receiveUnitId,
+        purchaseUnitCost: Number(receiveCost),
         note: validation.note,
+      }
+      const { result, error: receiveError } = await onReceiveReorder({
+        ...details,
+        requestKey: receiptKeys.keyFor(details),
       })
+      // Saved: an equal delivery later is a new receipt, so it needs a new key.
+      if (result) receiptKeys.clear()
       if (!isMountedRef.current) return
-      if (res.error) {
-        setActionFeedback({ tone: 'error', text: res.error })
+      if (!result) {
+        setActionFeedback({
+          tone: 'error',
+          text: receiveError ?? 'The receipt was not saved.',
+        })
         return
       }
       setReceivingId(null)
+      const unit = item.product?.unitLabel ?? 'units'
+      const name = item.product?.productName ?? 'SKU'
+      const saved = result.replayed
+        ? `This receipt of ${result.quantity} ${unit} for ${name} was already saved. Nothing was added again.`
+        : `Received ${result.quantity} ${unit} for ${name} (stock updated ${result.stockBefore} → ${result.stockAfter}).`
+      const rest =
+        result.status === 'ordered'
+          ? ` ${result.remainingQuantity} ${unit} still expected.`
+          : ''
       setActionFeedback({
-        tone: 'success',
-        text: res.result
-          ? `Received ${validation.receivedQuantity} ${item.product?.unitLabel ?? 'units'} for ${item.product?.productName ?? 'SKU'} (stock updated ${res.result.stockBefore} → ${res.result.stockAfter}).`
-          : `Marked ${item.product?.productName ?? 'SKU'} as Received.`,
+        tone: receiveError ? 'error' : 'success',
+        text: `${saved}${rest}${receiveError ? ` The list could not be refreshed: ${receiveError}` : ''}`,
       })
     } finally {
       busyRef.current = false
@@ -352,14 +383,13 @@ export function ReorderQueueModal({
     <Modal
       isOpen={isOpen}
       onClose={handleCloseModal}
-      eyebrow={focusProduct ? focusProduct.sku : 'SUPABASE REORDER QUEUE'}
+      eyebrow={focusProduct ? focusProduct.sku : undefined}
       title={
         focusProduct
-          ? `Reorder Entries • ${focusProduct.productName}`
-          : 'Persistent Reorder Queue'
+          ? `Orders for ${focusProduct.productName}`
+          : 'Order list'
       }
-      subtitle="Track queued restocks, active supplier orders, and atomic receipt restocking via Supabase."
-      icon={<ClipboardList className="w-5 h-5" />}
+      subtitle="What to buy, what is on its way, and what has arrived."
       size="xl"
       borderTone="highlighted"
       closeLabel="Close reorder queue"
@@ -372,12 +402,11 @@ export function ReorderQueueModal({
               disabled={busyRowId !== null}
               onClick={onClearFocusProduct}
             >
-              Show All Store Reorders
+              Show all orders
             </Button>
           ) : (
             <span className="font-label text-label-sm text-on-surface-variant">
-              Multiple ordered shipments per SKU are supported; received &amp;
-              cancelled records are immutable.
+              Received and cancelled orders are kept and cannot be changed.
             </span>
           )}
           <Button
@@ -431,7 +460,7 @@ export function ReorderQueueModal({
             aria-hidden="true"
           />
           <span className="font-label text-label-md">
-            Loading reorder queue from Supabase...
+            Loading your orders…
           </span>
         </div>
       ) : error ? (
@@ -458,13 +487,12 @@ export function ReorderQueueModal({
             aria-hidden="true"
           />
           <p className="font-title text-title-md text-on-surface">
-            No {filter === 'history' ? 'completed or cancelled' : filter} reorder
-            entries
+            No {filter === 'history' ? 'finished' : filter} orders
           </p>
           <p className="font-body text-body-md text-on-surface-variant">
             {filter === 'active'
-              ? 'Use the Reorder action on any low-stock product to queue a restock.'
-              : 'Switch status tabs above to view other reorder stages.'}
+              ? 'Use Reorder on a product to add it here.'
+              : 'Choose another status above.'}
           </p>
         </div>
       ) : (
@@ -482,33 +510,40 @@ export function ReorderQueueModal({
             return (
               <article
                 key={item.id}
-                className="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm"
+                className="rounded-xl bg-peach p-gutter-md flex flex-col gap-gutter-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-gutter-xs">
                       <span className="font-mono text-mono-md text-accent">
-                        {product?.sku ?? 'MISSING SKU'}
+                        {product?.sku ?? 'No SKU'}
                       </span>
                       <Badge variant={badge.variant}>{badge.label}</Badge>
                       {isArchivedProduct ? (
-                        <Badge variant="neutral">Archived SKU</Badge>
+                        <Badge variant="neutral">Archived</Badge>
                       ) : null}
                     </div>
                     <h4 className="font-title text-title-md text-on-surface mt-gutter-xs">
                       {product?.productName ?? 'Unavailable product'}
                     </h4>
-                    <p className="font-label text-label-sm text-on-surface-variant mt-gutter-xs tabular-nums">
-                      Current stock:{' '}
-                      {product
-                        ? `${product.currentStock} ${product.unitLabel}`
-                        : '—'}{' '}
-                      • Suggested qty:{' '}
-                      {item.suggestedQuantity !== null
-                        ? `${item.suggestedQuantity} ${product?.unitLabel ?? 'units'}`
-                        : 'Not set'}{' '}
-                      • Updated {formatTimestamp(item.updatedAt)}
-                    </p>
+                    <div className="mt-gutter-xs flex flex-wrap gap-x-gutter-md gap-y-gutter-xs font-label text-label-sm text-on-surface-variant tabular-nums">
+                      <span>
+                        Current stock:{' '}
+                        {product ? `${product.currentStock} ${product.unitLabel}` : '—'}
+                      </span>
+                      <span>
+                        Suggested qty:{' '}
+                        {item.suggestedQuantity !== null
+                          ? `${item.suggestedQuantity} ${product?.unitLabel ?? 'units'}`
+                          : 'Not set'}
+                      </span>
+                      {item.receivedQuantityKnown === false ? <span>Historical receipt quantity unknown</span> : item.receivedQuantity > 0 ? (
+                        <span>
+                          Received: {item.receivedQuantity} {product?.unitLabel ?? 'units'}
+                        </span>
+                      ) : null}
+                      <span>Updated {formatTimestamp(item.updatedAt)}</span>
+                    </div>
                     {item.note && !isRowEditing && !isRowReceiving ? (
                       <p className="font-body text-body-md text-on-surface-variant mt-gutter-xs break-words">
                         Note: {item.note}
@@ -521,7 +556,7 @@ export function ReorderQueueModal({
                   <StatusBanner
                     tone="warning"
                     icon={<AlertTriangle className="w-4 h-4 text-warning" />}
-                    description="This SKU is currently archived. Ordering and stock receipt are disabled until you reactivate the SKU or cancel this reorder."
+                    description="This product is archived. Reactivate it to order or receive stock, or cancel this order."
                     actions={
                       product ? (
                         <Button
@@ -533,7 +568,7 @@ export function ReorderQueueModal({
                             void handleReactivate(product, item.id)
                           }}
                         >
-                          Reactivate SKU
+                          Reactivate
                         </Button>
                       ) : null
                     }
@@ -545,14 +580,16 @@ export function ReorderQueueModal({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                       <label className="flex flex-col gap-gutter-xs">
                         <span className="font-label text-label-sm text-on-surface">
-                          Suggested Quantity (optional, max 3 decimals)
+                          {item.receivedQuantity > 0
+                            ? 'Quantity (fixed after the first delivery)'
+                            : 'Suggested Quantity (optional, max 3 decimals)'}
                         </span>
                         <input
                           type="number"
                           step="0.001"
                           min="0.001"
                           value={editQty}
-                          disabled={isRowBusy}
+                          disabled={isRowBusy || item.receivedQuantity > 0}
                           onChange={(e) => setEditQty(e.target.value)}
                           placeholder="e.g., 25"
                           className={INPUT_CLASSES}
@@ -587,7 +624,7 @@ export function ReorderQueueModal({
                         variant="primary"
                         size="sm"
                         isLoading={isRowBusy}
-                        loadingText="Saving..."
+                        loadingText="Saving…"
                         onClick={() => {
                           void handleSaveEdit(item)
                         }}
@@ -601,13 +638,13 @@ export function ReorderQueueModal({
                 {isRowReceiving ? (
                   <div className="rounded bg-surface-container border border-accent/40 p-gutter-sm flex flex-col gap-gutter-sm">
                     <p className="font-label text-label-sm text-accent">
-                      Confirm Received Stock (calls atomic receive_reorder_item
-                      RPC + restock movement)
+                      Confirm Received Stock. If only part of the order arrived,
+                      enter that quantity; the reorder stays open for the rest.
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                       <label className="flex flex-col gap-gutter-xs">
                         <span className="font-label text-label-sm text-on-surface">
-                          Received Quantity ({product?.unitLabel ?? 'units'})
+                          Received quantity (selected purchase unit)
                         </span>
                         <input
                           type="number"
@@ -637,6 +674,8 @@ export function ReorderQueueModal({
                         />
                       </label>
                     </div>
+                    {product && <ReceiptPurchaseFields key={product.id} product={product} cost={receiveCost} setCost={setReceiveCost}
+                      unitId={receiveUnitId} setUnitId={setReceiveUnitId} disabled={isRowBusy} />}
                     <div className="flex flex-wrap justify-end gap-gutter-xs">
                       <Button
                         variant="secondary"
@@ -650,7 +689,7 @@ export function ReorderQueueModal({
                         variant="primary"
                         size="sm"
                         isLoading={isRowBusy}
-                        loadingText="Receiving & restocking..."
+                        loadingText="Receiving & restocking…"
                         leftIcon={<PackageCheck className="w-3.5 h-3.5" />}
                         onClick={() => {
                           void handleConfirmReceive(item)
@@ -709,14 +748,16 @@ export function ReorderQueueModal({
                         void handleTransition(item, 'cancelled')
                       }}
                     >
-                      Cancel Reorder
+                      {item.receivedQuantity > 0
+                        ? 'Cancel Remaining'
+                        : 'Cancel Reorder'}
                     </Button>
                   </div>
                 ) : !isEditable ? (
                   <div className="flex items-center justify-end gap-gutter-xs pt-gutter-xs border-t border-outline-variant font-label text-label-sm text-on-surface-variant">
                     <Archive className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>
-                      Terminal status ({item.status}) — immutable audit record
+                      Finished ({item.status}), kept as a record
                     </span>
                   </div>
                 ) : null}

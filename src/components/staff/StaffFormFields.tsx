@@ -109,7 +109,7 @@ export function StaffForm({
           type="submit"
           variant={submitVariant}
           isLoading={isSubmitting}
-          loadingText="Saving..."
+          loadingText="Saving…"
         >
           {submitLabel}
         </Button>

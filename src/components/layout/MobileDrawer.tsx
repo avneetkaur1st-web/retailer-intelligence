@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog.ts'
 import type { AppShellConfig } from '../../types/navigation.ts'
 import type { ShellAccountSummary } from './AppShellFrame.tsx'
+import { getButtonClasses } from '../ui/buttonStyles.ts'
 import { BrandLogo } from './BrandLogo.tsx'
 import { SidebarContent } from './SidebarContent.tsx'
 
@@ -47,7 +48,7 @@ export function MobileDrawer({
           onClose()
         }
       }}
-      className="fixed inset-0 z-50 lg:hidden flex bg-surface/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 lg:hidden flex bg-overlay"
     >
       <div
         ref={panelRef}
@@ -55,23 +56,24 @@ export function MobileDrawer({
         aria-modal="true"
         aria-label={config.mobileNavAriaLabel}
         tabIndex={-1}
-        className="relative z-10 w-64 min-h-screen bg-surface-container-low border-r border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-lg overflow-y-auto focus:outline-none"
+        className="relative z-10 w-72 max-w-[85vw] h-dvh bg-surface text-on-surface p-gutter-md flex flex-col justify-between gap-gutter-lg overflow-y-auto focus:outline-none"
       >
         <div className="flex flex-col gap-gutter-lg flex-1">
-          <div className="flex items-center justify-between gap-gutter-sm">
+          <div className="flex items-center justify-between gap-gutter-sm pl-gutter-sm">
             <Link
               to="/"
               onClick={onClose}
-              className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <BrandLogo size="sm" />
+              {/* The name wraps here, so the close button stays inside the menu on phones. */}
+              <BrandLogo size="sm" className="[&>span:last-child]:whitespace-normal" />
             </Link>
             <button
               ref={closeButtonRef}
               type="button"
               onClick={onClose}
               aria-label="Close navigation menu"
-              className="p-gutter-xs rounded text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer shrink-0"
+              className={getButtonClasses({ variant: 'icon', size: 'sm', className: 'shrink-0' })}
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>

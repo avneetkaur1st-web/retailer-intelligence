@@ -1,16 +1,4 @@
-import {
-  AlertTriangle,
-  Calendar,
-  Clock,
-  CreditCard,
-  IndianRupee,
-  ReceiptText,
-  RefreshCw,
-  ShieldAlert,
-  ShoppingBag,
-  TrendingUp,
-  Wallet,
-} from 'lucide-react'
+import { AlertTriangle, RefreshCw, ShieldAlert } from 'lucide-react'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -18,24 +6,35 @@ import {
   type SalesAnalyticsDeps,
 } from '../../hooks/useSalesAnalytics.ts'
 import { supabase } from '../../lib/supabase.ts'
-import { asSalesAnalyticsClient } from '../../services/salesAnalyticsService.ts'
+import { asSalesAnalyticsClient, dayRange } from '../../services/salesAnalyticsService.ts'
 import {
   DASHBOARD_SALES_PERIOD_OPTIONS,
   DEFAULT_DASHBOARD_SALES_PRESET,
   getIstDateString,
   getPresetCalendarBounds,
   getPresetSalesRange,
+  IST_UTC_OFFSET,
   MAX_CUSTOM_RANGE_DAYS,
+  shiftIstCalendarDate,
   validateCustomDateRange,
   type DashboardSalesFixedPreset,
   type DashboardSalesPeriodPreset,
 } from '../../utils/dashboardSalesPeriod.ts'
-import { KpiCard } from '../shared/KpiCard.tsx'
-import { Badge } from '../ui/Badge.tsx'
+import { formatPaiseInr } from '../../utils/money.ts'
+import { SalesDial } from '../landing/SalesDial.tsx'
+import { Panel, PANEL_LINK_CLASSES } from '../shared/Panel.tsx'
 import { Button } from '../ui/Button.tsx'
 import { getButtonClasses } from '../ui/buttonStyles.ts'
 import { SegmentedToggle } from '../ui/SegmentedToggle.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
+import { DailySalesBars } from './DailySalesBars.tsx'
+import { FigureTile } from './FigureTile.tsx'
+import {
+  buildHourlyDial,
+  formatHour,
+  groupSalesByDay,
+  groupSalesByHour,
+} from './dashboardCharts.ts'
 import {
   buildPaymentBreakdownRows,
   buildPaymentStatusRows,
@@ -44,20 +43,31 @@ import {
   formatAsOfTimestamp,
   normalizeDashboardBusinessId,
   resolveSalesAnalyticsDisplayState,
-  type SalesKpiModel,
 } from './dashboardLiveSalesHelpers.ts'
 
 export interface DashboardLiveSalesSectionProps {
   readonly businessId: string | null
-  readonly storeName?: string
   readonly analyticsDeps?: SalesAnalyticsDeps
+  /** Stock panels shown beside the sales chart. */
+  readonly lowStockPanel: ReactNode
+  readonly stockValueTile: ReactNode
+  /** Stock lines for "Before you lock up". */
+  readonly stockReminders: readonly DashboardReminder[]
 }
 
-interface DashboardLiveSalesContentProps {
-  readonly businessId: string | null
-  readonly storeName?: string
+export interface DashboardReminder {
+  readonly id: string
+  readonly text: string
+  readonly actionLabel: string
+  readonly to: string
+}
+
+interface DashboardLiveSalesContentProps
+  extends Omit<DashboardLiveSalesSectionProps, 'analyticsDeps'> {
   readonly analyticsDeps: SalesAnalyticsDeps
 }
+
+const RECENT_DAYS = 14
 
 const DEFAULT_FIXED_PRESET: DashboardSalesFixedPreset =
   DEFAULT_DASHBOARD_SALES_PRESET === 'custom' ? '30d' : DEFAULT_DASHBOARD_SALES_PRESET
@@ -65,17 +75,10 @@ const DEFAULT_FIXED_PRESET: DashboardSalesFixedPreset =
 const DATE_INPUT_CLASSES =
   'h-9 rounded bg-surface-container-low border border-outline-variant px-gutter-sm font-body text-body-sm text-on-surface focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors duration-state-change ease-state-change'
 
-const KPI_ICONS: Readonly<Record<SalesKpiModel['id'], ReactNode>> = {
-  revenue: <IndianRupee className="w-5 h-5" />,
-  collected: <Wallet className="w-5 h-5" />,
-  khata: <Clock className="w-5 h-5" />,
-  profit: <TrendingUp className="w-5 h-5" />,
-}
-
 export function DashboardLiveSalesSection({
   businessId,
-  storeName,
   analyticsDeps,
+  ...stockPanels
 }: DashboardLiveSalesSectionProps) {
   const normalizedBusinessId = normalizeDashboardBusinessId(businessId)
   const [defaultDeps] = useState<SalesAnalyticsDeps>(() => ({
@@ -87,16 +90,18 @@ export function DashboardLiveSalesSection({
     <DashboardLiveSalesContent
       key={normalizedBusinessId ?? 'none'}
       businessId={normalizedBusinessId}
-      storeName={storeName}
       analyticsDeps={resolvedDeps}
+      {...stockPanels}
     />
   )
 }
 
 function DashboardLiveSalesContent({
   businessId,
-  storeName,
   analyticsDeps,
+  lowStockPanel,
+  stockValueTile,
+  stockReminders,
 }: DashboardLiveSalesContentProps) {
   const fromDateId = useId()
   const toDateId = useId()
@@ -150,6 +155,18 @@ function DashboardLiveSalesContent({
 
   const analytics = useSalesAnalytics(businessId, expectedRange, analyticsDeps)
 
+  // The 14-day chart always ends today, whatever period is chosen above it.
+  const recentRange = useMemo(
+    () =>
+      dayRange(
+        shiftIstCalendarDate(istToday, 1 - RECENT_DAYS) ?? '',
+        RECENT_DAYS,
+        IST_UTC_OFFSET,
+      ),
+    [istToday],
+  )
+  const recent = useSalesAnalytics(businessId, recentRange, analyticsDeps)
+
   const display = resolveSalesAnalyticsDisplayState({
     businessId,
     expectedRange,
@@ -183,6 +200,7 @@ function DashboardLiveSalesContent({
       return
     }
     void analytics.refresh()
+    void recent.refresh()
   }
 
   const kpis =
@@ -198,405 +216,389 @@ function DashboardLiveSalesContent({
       ? buildPaymentStatusRows(display.summary)
       : []
 
-  const storeSuffix = storeName ? ` for ${storeName}` : ''
+  const isLoaded = display.status === 'loaded' && display.summary !== null
+  const isComplete = isLoaded || display.status === 'empty'
+  const dialRows = isLoaded ? analytics.rows : null
+  const hours = useMemo(() => groupSalesByHour(dialRows ?? []), [dialRows])
+  const dial = useMemo(() => buildHourlyDial(hours), [hours])
+  const recentDays = useMemo(
+    () => groupSalesByDay(recent.rows, istToday, RECENT_DAYS),
+    [recent.rows, istToday],
+  )
+
+  const profit = kpis.find((kpi) => kpi.id === 'profit')
+  const unpaid = isLoaded ? display.summary.byStatus.unpaid : null
+  const reminders: readonly DashboardReminder[] = [
+    ...stockReminders,
+    ...(isLoaded && display.summary.unpaidKhataPaise > 0n && unpaid
+      ? [
+          {
+            id: 'khata',
+            text: `${formatPaiseInr(display.summary.unpaidKhataPaise)} is unpaid on khata from ${unpaid.count.toLocaleString('en-IN')} ${unpaid.count === 1 ? 'bill' : 'bills'}`,
+            actionLabel: 'See bills',
+            to: '/sales',
+          },
+        ]
+      : []),
+  ]
+
+  const billCount = isLoaded ? display.summary.saleCount : 0
+  const centreValue = isLoaded ? formatPaiseInr(display.summary.revenuePaise) : '₹0'
+  const centreLabel = `${billCount.toLocaleString('en-IN')} ${billCount === 1 ? 'bill' : 'bills'}`
 
   return (
-    <section
-      aria-label="Live Sales & POS Analytics"
-      className="flex flex-col gap-gutter-lg"
-    >
-      {/* Header & Period Controls */}
-      <div className="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
-        <div className="flex flex-wrap items-start justify-between gap-gutter-md">
-          <div className="flex flex-col gap-gutter-xs min-w-0">
-            <div className="flex flex-wrap items-center gap-gutter-sm">
-              <h2 className="font-title text-title-lg text-on-surface">
-                Live Sales &amp; POS Analytics{storeSuffix}
-              </h2>
-              <Badge
-                variant={
-                  display.status === 'loaded' || display.status === 'empty'
-                    ? 'success'
-                    : display.status === 'incomplete' || display.status === 'invalid_range'
-                      ? 'warning'
-                      : display.status === 'error'
-                        ? 'error'
-                        : 'neutral'
-                }
-              >
-                {display.status === 'loaded' || display.status === 'empty'
-                  ? 'Verified POS'
-                  : display.status === 'loading'
-                    ? 'Verifying'
-                    : display.status === 'incomplete'
-                      ? 'Incomplete'
-                      : display.status === 'invalid_range'
-                        ? 'Check Dates'
-                        : display.status === 'error'
-                          ? 'Unavailable'
-                          : 'Not Active'}
-              </Badge>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-gutter-xs font-body text-body-sm text-on-surface-variant">
-              <span className="inline-flex items-center gap-gutter-xs">
-                <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{periodLabel}</span>
-              </span>
-              {asOfLabel ? (
-                <span className="inline-flex items-center gap-gutter-xs">
-                  <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>As of {asOfLabel}</span>
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-gutter-sm">
-            <SegmentedToggle
-              options={DASHBOARD_SALES_PERIOD_OPTIONS}
-              value={preset}
-              onChange={handlePresetChange}
-              ariaLabel="Sales analytics reporting period"
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-              isLoading={display.status === 'loading'}
-              loadingText="Refreshing"
-              disabled={!display.canRetry}
-              onClick={handleRefresh}
-            >
-              Refresh
-            </Button>
-            <Link
-              to="/pos"
-              className={getButtonClasses({ variant: 'primary', size: 'sm' })}
-            >
-              Open POS
-            </Link>
-            <Link
-              to="/sales"
-              className={getButtonClasses({ variant: 'secondary', size: 'sm' })}
-            >
-              Sales History
-            </Link>
-          </div>
+    <section aria-label="Sales" className="flex flex-col gap-gutter-md sm:gap-gutter-lg">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <SegmentedToggle
+          options={DASHBOARD_SALES_PERIOD_OPTIONS}
+          value={preset}
+          onChange={handlePresetChange}
+          ariaLabel="Sales analytics reporting period"
+          className="max-w-full overflow-x-auto"
+        />
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+            isLoading={display.status === 'loading'}
+            loadingText="Refreshing"
+            disabled={!display.canRetry}
+            onClick={handleRefresh}
+          >
+            Refresh
+          </Button>
+          <Link
+            to="/sales"
+            className={getButtonClasses({ variant: 'secondary', size: 'sm' })}
+          >
+            Sales History
+          </Link>
+          <Link
+            to="/pos"
+            className={getButtonClasses({ variant: 'primary', size: 'sm' })}
+          >
+            Open POS
+          </Link>
         </div>
-
-        {/* Custom IST Date Inputs */}
-        {preset === 'custom' ? (
-          <div className="pt-gutter-sm border-t border-outline-variant flex flex-wrap items-end justify-between gap-gutter-md">
-            <div className="flex flex-wrap items-end gap-gutter-md">
-              <div className="flex flex-col gap-gutter-xs">
-                <label
-                  htmlFor={fromDateId}
-                  className="font-label text-label-sm text-on-surface-variant"
-                >
-                  Start Date (IST)
-                </label>
-                <input
-                  id={fromDateId}
-                  type="date"
-                  value={customFromDate}
-                  onChange={(event) => setCustomFromDate(event.target.value)}
-                  aria-invalid={!customValidation.ok}
-                  className={DATE_INPUT_CLASSES}
-                />
-              </div>
-
-              <div className="flex flex-col gap-gutter-xs">
-                <label
-                  htmlFor={toDateId}
-                  className="font-label text-label-sm text-on-surface-variant"
-                >
-                  End Date (IST)
-                </label>
-                <input
-                  id={toDateId}
-                  type="date"
-                  value={customToDate}
-                  onChange={(event) => setCustomToDate(event.target.value)}
-                  aria-invalid={!customValidation.ok}
-                  className={DATE_INPUT_CLASSES}
-                />
-              </div>
-            </div>
-
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Inclusive IST (+05:30) calendar dates • Up to {MAX_CUSTOM_RANGE_DAYS} days
-            </p>
-          </div>
-        ) : null}
       </div>
 
-      {/* State Bodies — all 7 statuses handled explicitly; totals shown ONLY on 'loaded' */}
-      {display.status === 'unavailable' ? (
-        <StatusBanner
-          tone="warning"
-          icon={<ShieldAlert className="w-4 h-4 text-warning" />}
-          title="Sales analytics unavailable"
-          description={display.message}
-        />
-      ) : null}
-
-      {display.status === 'invalid_range' ? (
-        <StatusBanner
-          tone="warning"
-          icon={<AlertTriangle className="w-4 h-4 text-warning" />}
-          title="Choose a valid reporting period"
-          description={display.message}
-          actions={
-            preset === 'custom' ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => handlePresetChange(DEFAULT_DASHBOARD_SALES_PRESET)}
-              >
-                Reset to 30D
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : null}
-
-      {display.status === 'loading' ? (
-        <div className="flex flex-col gap-gutter-md">
-          <div
-            role="status"
-            aria-live="polite"
-            className="sr-only"
-          >
-            {display.message}
+      {preset === 'custom' ? (
+        <div className="flex flex-wrap items-end gap-gutter-md rounded-xl bg-surface-container p-gutter-md">
+          <div className="flex flex-col gap-gutter-xs">
+            <label
+              htmlFor={fromDateId}
+              className="font-label text-label-sm text-on-surface-variant"
+            >
+              Start Date (IST)
+            </label>
+            <input
+              id={fromDateId}
+              type="date"
+              value={customFromDate}
+              onChange={(event) => setCustomFromDate(event.target.value)}
+              aria-invalid={!customValidation.ok}
+              className={DATE_INPUT_CLASSES}
+            />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
-            <KpiCard label="Billed Sales Revenue" value="—" isLoading />
-            <KpiCard label="Collected Cash & Digital" value="—" isLoading />
-            <KpiCard label="Unpaid Credit (Khata)" value="—" isLoading />
-            <KpiCard label="Verified Gross Profit" value="—" isLoading />
+
+          <div className="flex flex-col gap-gutter-xs">
+            <label
+              htmlFor={toDateId}
+              className="font-label text-label-sm text-on-surface-variant"
+            >
+              End Date (IST)
+            </label>
+            <input
+              id={toDateId}
+              type="date"
+              value={customToDate}
+              onChange={(event) => setCustomToDate(event.target.value)}
+              aria-invalid={!customValidation.ok}
+              className={DATE_INPUT_CLASSES}
+            />
           </div>
+
+          <p className="font-body text-body-sm text-on-surface-variant sm:pb-2">
+            Both days are included. Up to {MAX_CUSTOM_RANGE_DAYS} days.
+          </p>
         </div>
       ) : null}
 
-      {display.status === 'empty' ? (
-        <div className="rounded-md bg-surface-container border border-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-          <ReceiptText
-            className="w-8 h-8 text-on-surface-variant"
-            aria-hidden="true"
-          />
-          <p className="font-title text-title-md text-on-surface">
-            No verified sales in this period
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-lg items-start">
+        {/* Sales for the chosen period. Totals show only after a complete read. */}
+        <div className="min-w-0 flex flex-col items-center gap-gutter-md text-center">
+          <p className="font-body text-body-md text-on-surface-variant">
+            {periodLabel}
           </p>
-          <p className="font-body text-body-md text-on-surface-variant max-w-lg">
-            {display.message} Record a sale at the POS counter or choose a wider date range.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-gutter-sm pt-gutter-xs">
-            <Link
-              to="/pos"
-              className={getButtonClasses({ variant: 'primary', size: 'sm' })}
-            >
-              Open POS Checkout
-            </Link>
-            <Link
-              to="/sales"
-              className={getButtonClasses({ variant: 'secondary', size: 'sm' })}
-            >
-              View Sales History
-            </Link>
-          </div>
-        </div>
-      ) : null}
 
-      {display.status === 'incomplete' ? (
-        <StatusBanner
-          tone="warning"
-          announce
-          icon={<AlertTriangle className="w-4 h-4 text-warning" />}
-          title="Sales totals incomplete"
-          description={display.message}
-          badge={
-            display.loadedCount > 0 ? (
-              <Badge variant="warning">
-                {display.loadedCount.toLocaleString('en-IN')} read
-              </Badge>
-            ) : undefined
-          }
-          actions={
-            <div className="flex flex-wrap items-center gap-gutter-sm">
-              <Button variant="secondary" size="sm" onClick={handleRefresh}>
-                Retry
-              </Button>
-              <Link
-                to="/sales"
-                className={getButtonClasses({ variant: 'secondary', size: 'sm' })}
+          {display.status === 'loading' ? (
+            <div className="w-full max-w-[600px] aspect-square rounded-full bg-surface-container flex items-center justify-center">
+              <p
+                role="status"
+                aria-live="polite"
+                className="max-w-56 font-body text-body-md text-on-surface-variant"
               >
-                Open Sales History
-              </Link>
+                {display.message}
+              </p>
             </div>
-          }
-        />
-      ) : null}
+          ) : null}
 
-      {display.status === 'error' ? (
-        <StatusBanner
-          tone="error"
-          icon={<ShieldAlert className="w-4 h-4 text-error" />}
-          title="Could not load sales totals"
-          description={display.message}
-          actions={
-            <Button variant="secondary" size="sm" onClick={handleRefresh}>
-              Retry
-            </Button>
-          }
-        />
-      ) : null}
+          {isComplete ? (
+            <>
+              <div className="w-full max-w-[600px]">
+                <SalesDial
+                  points={dial.points}
+                  centreValue={centreValue}
+                  centreLabel={centreLabel}
+                  ariaLabel={`Sales by hour of the day. ${centreValue} from ${centreLabel}. ${
+                    dial.bestHour === null
+                      ? 'No sales to show.'
+                      : dial.points
+                          .filter((point) => point.value > 0)
+                          .map((point) => point.title)
+                          .join('; ')
+                  }`}
+                />
+              </div>
+              <div className="flex flex-col gap-gutter-xs">
+                <p className="font-title text-headline-sm text-on-surface">
+                  {dial.bestHour === null
+                    ? 'No bills in this period'
+                    : `Busiest from ${formatHour(dial.bestHour)} to ${formatHour(dial.bestHour + 1)}, ${formatPaiseInr(hours[dial.bestHour].totalPaise)}`}
+                </p>
+                <p className="font-body text-body-md text-on-surface-variant">
+                  {dial.bestHour === null
+                    ? 'Record a sale at the counter, or choose a longer period.'
+                    : `Each bar is one hour of the day, from ${formatHour(dial.firstHour)} to ${formatHour(dial.endHour)}${
+                        activeBounds !== null && activeBounds.fromDate !== activeBounds.toDate
+                          ? ', added up over the period'
+                          : ''
+                      }.`}
+                </p>
+                {asOfLabel ? (
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    As of {asOfLabel}
+                  </p>
+                ) : null}
+              </div>
+            </>
+          ) : null}
 
-      {display.status === 'loaded' && display.summary !== null ? (
-        <div className="flex flex-col gap-gutter-lg">
-          {/* 4 Verified KPIs */}
-          <section
-            aria-label="Verified Sales Key Performance Indicators"
-            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch"
-          >
-            {kpis.map((kpi) => (
-              <KpiCard
-                key={kpi.id}
-                label={kpi.label}
-                value={kpi.value}
-                delta={kpi.delta}
-                valueTone={kpi.valueTone}
-                deltaTone={kpi.deltaTone}
-                icon={KPI_ICONS[kpi.id]}
-                iconTone={kpi.iconTone}
+          <div className="w-full text-left empty:hidden">
+            {display.status === 'unavailable' ? (
+              <StatusBanner
+                tone="warning"
+                icon={<ShieldAlert className="w-4 h-4 text-warning" />}
+                title="Sales analytics unavailable"
+                description={display.message}
               />
-            ))}
-          </section>
+            ) : null}
 
-          {/* Payment Method & Payment Status Breakdowns */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-stretch">
-            <section
-              aria-label="Payment Method Breakdown"
-              className="rounded-md bg-surface-container border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md"
-            >
-              <header className="flex items-center justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm">
-                  <CreditCard
-                    className="w-4 h-4 text-accent shrink-0"
-                    aria-hidden="true"
-                  />
-                  <h3 className="font-title text-title-md text-on-surface">
-                    Payment Method Breakdown
-                  </h3>
-                </div>
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Share of billed sales
-                </span>
-              </header>
+            {display.status === 'invalid_range' ? (
+              <StatusBanner
+                tone="warning"
+                icon={<AlertTriangle className="w-4 h-4 text-warning" />}
+                title="Choose a valid reporting period"
+                description={display.message}
+                actions={
+                  preset === 'custom' ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handlePresetChange(DEFAULT_DASHBOARD_SALES_PRESET)}
+                    >
+                      Reset to 30D
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : null}
 
-              <ul className="flex flex-col gap-gutter-sm">
-                {paymentRows.map((row) => (
+            {display.status === 'incomplete' ? (
+              <StatusBanner
+                tone="warning"
+                announce
+                icon={<AlertTriangle className="w-4 h-4 text-warning" />}
+                title="Sales totals incomplete"
+                description={display.message}
+                actions={
+                  <>
+                    <Button variant="secondary" size="sm" onClick={handleRefresh}>
+                      Retry
+                    </Button>
+                    <Link
+                      to="/sales"
+                      className={getButtonClasses({ variant: 'secondary', size: 'sm' })}
+                    >
+                      Open Sales History
+                    </Link>
+                  </>
+                }
+              />
+            ) : null}
+
+            {display.status === 'error' ? (
+              <StatusBanner
+                tone="error"
+                icon={<ShieldAlert className="w-4 h-4 text-error" />}
+                title="Could not load sales totals"
+                description={display.message}
+                actions={
+                  <Button variant="secondary" size="sm" onClick={handleRefresh}>
+                    Retry
+                  </Button>
+                }
+              />
+            ) : null}
+          </div>
+        </div>
+
+        <div className="min-w-0 flex flex-col gap-gutter-md">
+          {lowStockPanel}
+
+          <div className="grid grid-cols-1 min-[440px]:grid-cols-2 gap-gutter-md">
+            <FigureTile
+              tone="pink"
+              label="Gross profit"
+              value={profit?.value ?? (display.status === 'empty' ? '₹0' : '—')}
+              note={profit?.delta ?? (display.status === 'empty' ? 'No sales in this period' : 'Shown when sales have loaded')}
+            />
+            {stockValueTile}
+          </div>
+
+          <Panel title="Before you lock up">
+            {reminders.length > 0 ? (
+              <ul className="divide-y divide-outline-variant">
+                {reminders.map((reminder) => (
                   <li
-                    key={row.method}
-                    className="rounded bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm"
+                    key={reminder.id}
+                    className="py-gutter-sm last:pb-0 flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-xs"
                   >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-gutter-xs">
-                        <span className="font-label text-label-lg text-on-surface">
-                          {row.label}
-                        </span>
-                        <Badge variant={row.isCredit && row.count > 0 ? 'warning' : 'neutral'}>
-                          {row.countLabel}
-                        </Badge>
-                      </div>
-                      <p className="font-body text-body-sm text-on-surface-variant">
-                        {row.isCredit
-                          ? `Collected at counter: ${row.paidFormatted}`
-                          : `Collected: ${row.paidFormatted}`}
-                      </p>
-                    </div>
-
-                    <div className="text-right tabular-nums shrink-0">
-                      <p className="font-title text-title-sm text-on-surface">
-                        {row.totalFormatted}
-                      </p>
-                      <p className="font-label text-label-sm text-on-surface-variant">
-                        {row.shareLabel}
-                      </p>
-                    </div>
+                    <span className="font-body text-body-md text-on-surface">
+                      {reminder.text}
+                    </span>
+                    <Link to={reminder.to} className={PANEL_LINK_CLASSES}>
+                      {reminder.actionLabel}
+                    </Link>
                   </li>
                 ))}
               </ul>
-            </section>
-
-            <section
-              aria-label="Payment Status Summary"
-              className="rounded-md bg-surface-container border border-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md"
-            >
-              <div className="flex flex-col gap-gutter-md">
-                <header className="flex items-center justify-between gap-gutter-sm">
-                  <div className="flex items-center gap-gutter-sm">
-                    <ShoppingBag
-                      className="w-4 h-4 text-accent shrink-0"
-                      aria-hidden="true"
-                    />
-                    <h3 className="font-title text-title-md text-on-surface">
-                      Paid vs. Unpaid Credit (Khata)
-                    </h3>
-                  </div>
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Snapshot summary
-                  </span>
-                </header>
-
-                <ul className="flex flex-col gap-gutter-sm">
-                  {statusRows.map((row) => (
-                    <li
-                      key={row.status}
-                      className="rounded bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-gutter-xs">
-                          <span className="font-label text-label-lg text-on-surface">
-                            {row.label}
-                          </span>
-                          <Badge
-                            variant={
-                              row.status === 'unpaid' && row.count > 0
-                                ? 'warning'
-                                : row.status === 'paid' && row.count > 0
-                                  ? 'success'
-                                  : 'neutral'
-                            }
-                          >
-                            {row.countLabel}
-                          </Badge>
-                        </div>
-                        <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                          {row.secondaryLabel}: {row.secondaryFormatted}
-                        </p>
-                      </div>
-
-                      <div className="text-right tabular-nums shrink-0">
-                        <p className="font-title text-title-sm text-on-surface">
-                          {row.billedFormatted}
-                        </p>
-                        <p className="font-label text-label-sm text-on-surface-variant">
-                          {row.shareLabel}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <p className="font-body text-body-sm text-on-surface-variant pt-gutter-sm border-t border-outline-variant">
-                Totals cover only committed POS sales in this period. Unpaid Credit (Khata) is excluded from Collected Cash &amp; Digital, and gross profit uses recorded sale-time unit costs.
+            ) : (
+              <p className="pt-gutter-sm font-body text-body-md text-on-surface-variant">
+                {isComplete
+                  ? 'Nothing is waiting for you.'
+                  : 'Reminders appear when sales have loaded.'}
               </p>
-            </section>
-          </div>
+            )}
+          </Panel>
+
+          <Panel title={`Last ${RECENT_DAYS} days`}>
+            {recent.status === 'loaded' || recent.status === 'empty' ? (
+              <DailySalesBars days={recentDays} />
+            ) : (
+              <div className="pt-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
+                <p className="font-body text-body-md text-on-surface-variant">
+                  {recent.status === 'loading'
+                    ? 'Loading daily sales…'
+                    : (recent.message ?? 'Daily sales could not be loaded.')}
+                </p>
+                {recent.status === 'error' || recent.status === 'incomplete' ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      void recent.refresh()
+                    }}
+                  >
+                    Retry
+                  </Button>
+                ) : null}
+              </div>
+            )}
+          </Panel>
+        </div>
+      </div>
+
+      {isLoaded ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-gutter-md items-start">
+          <Panel title="Money in this period" className="md:col-span-2 2xl:col-span-1">
+            <ul className="divide-y divide-outline-variant">
+              {kpis.map((kpi) => (
+                <SalesFigureRow
+                  key={kpi.id}
+                  label={kpi.label}
+                  note={kpi.delta}
+                  value={kpi.value}
+                  tone={kpi.valueTone === 'error' ? 'text-error' : undefined}
+                />
+              ))}
+            </ul>
+          </Panel>
+
+          <Panel title="How customers paid">
+            <ul className="divide-y divide-outline-variant">
+              {paymentRows.map((row) => (
+                <SalesFigureRow
+                  key={row.method}
+                  label={row.label}
+                  note={`${row.countLabel}, ${row.isCredit ? 'collected at counter' : 'collected'} ${row.paidFormatted}`}
+                  value={row.totalFormatted}
+                  share={row.shareLabel}
+                />
+              ))}
+            </ul>
+          </Panel>
+
+          <Panel title="Paid and unpaid">
+            <ul className="divide-y divide-outline-variant">
+              {statusRows.map((row) => (
+                <SalesFigureRow
+                  key={row.status}
+                  label={row.label}
+                  note={`${row.countLabel}, ${row.secondaryLabel.toLowerCase()} ${row.secondaryFormatted}`}
+                  value={row.billedFormatted}
+                  share={row.shareLabel}
+                />
+              ))}
+            </ul>
+            <p className="pt-gutter-sm border-t border-outline-variant font-body text-body-sm text-on-surface-variant">
+              Totals cover only committed POS sales in this period. Unpaid Credit (Khata) is excluded from Collected Cash &amp; Digital, and gross profit uses recorded sale-time unit costs.
+            </p>
+          </Panel>
         </div>
       ) : null}
     </section>
+  )
+}
+
+function SalesFigureRow({
+  label,
+  note,
+  value,
+  share,
+  tone = 'text-on-surface',
+}: {
+  readonly label: string
+  readonly note: string
+  readonly value: string
+  readonly share?: string
+  readonly tone?: string
+}) {
+  return (
+    <li className="py-gutter-sm flex items-center justify-between gap-gutter-md">
+      <div className="min-w-0">
+        <p className="font-label text-label-lg text-on-surface">{label}</p>
+        <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+          {note}
+        </p>
+      </div>
+      <div className="shrink-0 text-right tabular-nums">
+        <p className={`font-title text-title-md ${tone}`}>{value}</p>
+        {share ? (
+          <p className="font-body text-body-sm text-on-surface-variant">{share}</p>
+        ) : null}
+      </div>
+    </li>
   )
 }

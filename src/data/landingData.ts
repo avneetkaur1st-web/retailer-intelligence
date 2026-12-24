@@ -19,22 +19,22 @@ export interface LandingFeaturePillar {
 }
 
 export const LANDING_DEMO_DISCLAIMER =
-  'Interactive Frontend Demo — Metrics, AI responses, government scheme summaries, and anonymized investor pitches shown below use illustrative sample data in local browser state (no live POS sync, live AI API, or active investor network).'
+  'Interactive frontend demo: metrics, AI responses, government scheme summaries and anonymized investor pitches use illustrative sample data in local browser state. There is no live POS sync, live AI API or active investor network.'
 
 export const HERO_SAMPLE_METRICS: readonly LandingHighlightMetric[] = [
   {
     value: '₹14.82L',
-    label: 'Sample Monthly Revenue',
+    label: 'Sample monthly revenue',
     helper: 'Illustrative demo store',
   },
   {
     value: '21.5%',
-    label: 'Sample Net Margin',
+    label: 'Sample net margin',
     helper: 'Illustrative demo ratio',
   },
   {
     value: '₹1.43L',
-    label: 'Sample Dead Stock',
+    label: 'Sample dead stock',
     helper: '18 illustrative SKUs',
   },
 ]
@@ -42,54 +42,54 @@ export const HERO_SAMPLE_METRICS: readonly LandingHighlightMetric[] = [
 export const LANDING_FEATURE_PILLARS: readonly LandingFeaturePillar[] = [
   {
     id: 'pillar-inventory',
-    title: 'Inventory Intelligence',
+    title: 'Inventory intelligence',
     description:
-      'Upload CSV or Excel sheets with flexible column mapping, automated low-stock & dead-stock status rules, and SKU-level margin tracking.',
-    ctaLabel: 'Open Inventory',
+      'Upload CSV or Excel sheets with flexible column mapping, automated low-stock and dead-stock rules, and SKU-level margin tracking.',
+    ctaLabel: 'Open inventory',
     to: '/inventory',
     icon: Package,
-    badgeLabel: 'CSV / XLSX Demo',
+    badgeLabel: 'CSV / XLSX demo',
   },
   {
     id: 'pillar-copilot',
-    title: 'Bilingual AI Co-Pilot',
+    title: 'Bilingual AI co-pilot',
     description:
-      'Ask business questions in English or Hindi using simulated store-grounded answers and browser Web Speech voice input.',
+      'Ask business questions in English or Hindi with simulated store-grounded answers and browser speech input.',
     disclaimerNote:
-      'Responses are simulated locally from sample store data — no external AI API is connected.',
-    ctaLabel: 'Try AI Co-Pilot',
+      'Responses are simulated locally from sample store data. No external AI API is connected.',
+    ctaLabel: 'Try AI co-pilot',
     to: '/copilot',
     icon: Bot,
     badgeLabel: 'Simulated AI',
   },
   {
     id: 'pillar-schemes',
-    title: 'Government Scheme Matcher',
+    title: 'Government scheme matcher',
     description:
-      'Discover Central and Maharashtra MSME credit, guarantee, and digital-enablement programmes with direct official government portal links.',
+      'Discover central and Maharashtra MSME credit, guarantee and digital-enablement programmes with direct official portal links.',
     disclaimerNote:
       'Scheme matches are preliminary informational guidance, not confirmed eligibility or guaranteed funding.',
-    ctaLabel: 'Explore Schemes',
+    ctaLabel: 'Explore schemes',
     to: '/schemes',
     icon: Landmark,
-    badgeLabel: 'Preliminary Info',
+    badgeLabel: 'Preliminary info',
   },
   {
     id: 'pillar-marketplace',
-    title: 'Blind Pitch & Approvals',
+    title: 'Blind pitch and approvals',
     description:
       'Preview anonymized business pitches alongside an owner-only consent workflow where identity disclosure stays gated.',
     disclaimerNote:
-      'Anonymization and owner-consent disclosure are simulated frontend behavior — no legally binding NDA or backend security is active.',
-    ctaLabel: 'View Marketplace',
+      'Anonymization and owner-consent disclosure are simulated frontend behavior. No legally binding NDA or backend security is active.',
+    ctaLabel: 'View marketplace',
     to: '/marketplace',
     icon: Handshake,
-    badgeLabel: 'Simulated Workflow',
+    badgeLabel: 'Simulated workflow',
   },
 ]
 
 export const SAMPLE_COPILOT_EXCHANGE = {
   userQuestion: 'Mere dead stock mein kitna paisa fasa hai?',
   aiAnswer:
-    'Sample Demo Insight: Dashboard summary ke hisaab se ₹1,42,800 (18 illustrative SKUs) slow-moving inventory mein locked hain — jaise Haldiram’s Royal Mithai 1kg (₹48,600, 92 days unsold). Bundle discount try karke cashflow release karein.',
+    'Sample demo insight: dashboard summary ke hisaab se ₹1,42,800 (18 illustrative SKUs) slow-moving inventory mein locked hain, jaise Haldiram’s Royal Mithai 1kg (₹48,600, 92 days unsold). Bundle discount try karke cashflow release karein.',
 }

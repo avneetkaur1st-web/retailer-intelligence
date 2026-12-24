@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase.ts'
 import type {
   AnnualTurnoverBand,
   BusinessCategory,
+  BusinessModel,
   BusinessContextValue,
   BusinessRecord,
   CreateBusinessInput,
@@ -32,6 +33,7 @@ interface BusinessRow {
   owner_name: string
   business_category: BusinessCategory
   enterprise_stage: EnterpriseStage
+  business_model?: BusinessModel
   city: string
   state: string
   annual_turnover_band: AnnualTurnoverBand
@@ -57,7 +59,7 @@ interface BusinessFetchState {
 }
 
 const BUSINESS_SELECT_COLUMNS =
-  'id, owner_user_id, store_name, legal_name, owner_name, business_category, enterprise_stage, city, state, annual_turnover_band, nic_code, udyam_registered, fssai_applicable, contact_email, contact_phone, default_reorder_threshold, dead_stock_min_days, healthy_bar_multiplier, is_active, archived_at, created_at, updated_at'
+  'id, owner_user_id, store_name, legal_name, owner_name, business_category, enterprise_stage, business_model, city, state, annual_turnover_band, nic_code, udyam_registered, fssai_applicable, contact_email, contact_phone, default_reorder_threshold, dead_stock_min_days, healthy_bar_multiplier, is_active, archived_at, created_at, updated_at'
 
 function mapBusinessRow(row: BusinessRow): BusinessRecord {
   return {
@@ -68,6 +70,7 @@ function mapBusinessRow(row: BusinessRow): BusinessRecord {
     ownerName: row.owner_name,
     businessCategory: row.business_category,
     enterpriseStage: row.enterprise_stage,
+    businessModel: row.business_model ?? 'trading',
     city: row.city,
     state: row.state,
     annualTurnoverBand: row.annual_turnover_band,
@@ -242,6 +245,7 @@ function BusinessSessionScope({ userId, children }: BusinessSessionScopeProps) {
         owner_name: input.ownerName.trim(),
         business_category: input.businessCategory,
         enterprise_stage: input.enterpriseStage,
+        business_model: input.businessModel ?? 'trading',
         city: input.city.trim(),
         state: input.state.trim(),
         annual_turnover_band: input.annualTurnoverBand,

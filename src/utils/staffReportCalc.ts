@@ -508,14 +508,119 @@ function calcV1(type: ReportType, data: ReportData, period: ReportPeriod, cutoff
 }
 
 // ---------------------------------------------------------------------------
-// Versions
+// Version 2: net operating profit only
 // ---------------------------------------------------------------------------
 
 export type ReportCalculation = typeof calcV1
 
+/**
+ * Version 1 unchanged, followed by what was spent on production. For information
+ * only: that cost becomes the cost of the finished goods and is already deducted
+ * as cost of goods sold when they are sold.
+ */
+const calcV2: ReportCalculation = (type, data, period, cutoff) => {
+  const { production } = data
+  if (type !== 'net_operating_profit' || production === undefined) throw new ReportDataError('production cost')
+  const report = calcV1(type, data, period, cutoff)
+  const memo = (key: string, label: string, value: bigint): ReportFigure =>
+    ({ key: `memo.production_${key}`, label: `${label} (information only)`, unit: 'money', value })
+  return {
+    ...report,
+    calculationVersion: 2,
+    figures: [
+      ...report.figures,
+      memo('materials', 'Production materials', production.materialsPaise),
+      memo('wastage', 'Production wastage', production.wastagePaise),
+      memo('extra', 'Production extra cost', production.extraPaise),
+      memo('total', 'Total production cost', production.totalPaise),
+    ],
+  }
+}
+
+/**
+ * Version 3: operational accrual reporting for Business Operating Expenses (migration 020).
+ * Not formal tax or GAAP compliance.
+ *   - Operating expenses (`nature = 'operating'`) reduce Net Operating Profit in `expenseDate`'s period.
+ *   - Void events record a negative adjustment (`-amount`) in `voidDate`'s period without erasing original accrual.
+ *   - Capital purchases (`nature = 'capital'`) are disclosed separately as a memo and excluded from operating profit.
+ *   - Payments and reversals affect cash-paid and outstanding memos only, never profit.
+ */
+export const calcOperatingProfitV3: ReportCalculation = (type, data, period, cutoff) => {
+  if (type !== 'net_operating_profit') throw new ReportDataError('operating expenses report version')
+  if (cutoff.operatingSeq === undefined) throw new ReportDataError('operating cutoff')
+  const base = calcV2(type, data, period, cutoff)
+  const opSeq = cutoff.operatingSeq
+  const byOpCutoff = (r: Recorded) =>
+    r.seq <= opSeq && (cutoff.kind === 'sequence' || nanos(r.at) <= nanos(cutoff.at))
+  const inPeriod = (day: string) => day >= period.startDate && day < period.endDateExclusive
+
+  const allExpenses = (data.operatingExpenses ?? []).filter((e) => byOpCutoff(e.recorded))
+  const allVoids = (data.operatingVoids ?? []).filter((v) => byOpCutoff(v.recorded))
+  const allPayments = (data.operatingPayments ?? []).filter((p) => byOpCutoff(p.recorded))
+  const allReversals = (data.operatingReversals ?? []).filter((r) => byOpCutoff(r.recorded))
+
+  const expById = new Map(allExpenses.map((e) => [e.id, e]))
+  const voidedIds = new Set(allVoids.map((v) => v.expenseId))
+
+  const opAccrual = allExpenses
+    .filter((e) => e.nature === 'operating' && inPeriod(e.expenseDate))
+    .reduce((s, e) => s + e.amountPaise, 0n)
+  const opVoidAdj = allVoids
+    .filter((v) => inPeriod(v.voidDate) && expById.get(v.expenseId)?.nature === 'operating')
+    .reduce((s, v) => s + (expById.get(v.expenseId)?.amountPaise ?? 0n), 0n)
+  const netOpOverhead = opAccrual - opVoidAdj
+
+  const capAccrual = allExpenses
+    .filter((e) => e.nature === 'capital' && inPeriod(e.expenseDate))
+    .reduce((s, e) => s + e.amountPaise, 0n)
+  const capVoidAdj = allVoids
+    .filter((v) => inPeriod(v.voidDate) && expById.get(v.expenseId)?.nature === 'capital')
+    .reduce((s, v) => s + (expById.get(v.expenseId)?.amountPaise ?? 0n), 0n)
+  const netCapital = capAccrual - capVoidAdj
+
+  const periodPaid =
+    allPayments.filter((p) => inPeriod(indiaDate(p.paidAt))).reduce((s, p) => s + p.amountPaise, 0n) -
+    allReversals.filter((r) => inPeriod(indiaDate(r.reversedAt))).reduce((s, r) => s + r.amountPaise, 0n)
+
+  const totalNonVoided = allExpenses.filter((e) => !voidedIds.has(e.id)).reduce((s, e) => s + e.amountPaise, 0n)
+  const totalNetPaid =
+    allPayments.reduce((s, p) => s + p.amountPaise, 0n) - allReversals.reduce((s, r) => s + r.amountPaise, 0n)
+  const outstanding = totalNonVoided - totalNetPaid
+
+  const updatedFigures = base.figures.map((f) =>
+    f.key === 'profit.net_operating' ? { ...f, value: f.value - netOpOverhead } : f,
+  )
+
+  return {
+    ...base,
+    calculationVersion: 3,
+    figures: [
+      ...updatedFigures,
+      { key: 'operating_overhead.total', label: 'Business operating expenses (accrual)', unit: 'money', value: netOpOverhead },
+      { key: 'memo.capital_purchases', label: 'Capital purchases (disclosed separately)', unit: 'money', value: netCapital },
+      { key: 'memo.operating_cash_paid', label: 'Operating & capital cash paid in period', unit: 'money', value: periodPaid },
+      { key: 'memo.operating_outstanding', label: 'Operating & capital bills outstanding', unit: 'money', value: outstanding },
+    ],
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Versions
+// ---------------------------------------------------------------------------
+
 /** Every released version stays here, so old exports can be reproduced. */
-export const CALCULATION_VERSIONS: ReadonlyMap<number, ReportCalculation> = new Map([[1, calcV1]])
+export const CALCULATION_VERSIONS: ReadonlyMap<number, ReportCalculation> = new Map([
+  [1, calcV1],
+  [2, calcV2],
+  [3, calcOperatingProfitV3],
+])
 export const CURRENT_CALCULATION_VERSION = 1
+/** From this version on, a calculation needs the production numbers. */
+export const PRODUCTION_CALCULATION_VERSION = 2
+export const OPERATING_CALCULATION_VERSION = 3
+
+export const currentVersion = (type: ReportType): number =>
+  type === 'net_operating_profit' ? PRODUCTION_CALCULATION_VERSION : CURRENT_CALCULATION_VERSION
 
 /** Every number of a report as [line key, whole number], for its digest. */
 export function digestLines(report: CalculatedReport): [string, string][] {
