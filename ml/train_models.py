@@ -335,39 +335,70 @@ def export_model_for_ts(model_name: str, model: Any, task: str) -> dict[str, Any
     raise ValueError(f"Unsupported model type for TS export: {type(model)} ({task})")
 
 
-def chronological_split(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict[str, Any]]:
+def chronological_split(
+    df: pd.DataFrame,
+    horizon_weeks: int = 1,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict[str, Any]]:
     weeks = sorted(df["week_start"].unique())
     n = len(weeks)
     train_end = int(math.floor(n * 0.70))
     val_end = int(math.floor(n * 0.85))
 
-    train_weeks = set(weeks[:train_end])
-    val_weeks = set(weeks[train_end:val_end])
-    test_weeks = set(weeks[val_end:])
+    val_start_ts = pd.Timestamp(weeks[train_end])
+    test_start_ts = pd.Timestamp(weeks[val_end])
 
-    train_df = df[df["week_start"].isin(train_weeks)].copy()
-    val_df = df[df["week_start"].isin(val_weeks)].copy()
-    test_df = df[df["week_start"].isin(test_weeks)].copy()
+    # Each observation at Monday week_start covers a forward label window of
+    # horizon_weeks full Mon-Sun weeks: [week_start, week_start + 7*horizon_weeks - 1 days].
+    label_span = pd.Timedelta(days=7 * horizon_weeks - 1)
 
-    split_info = {
-        "train_weeks": int(len(train_weeks)),
-        "val_weeks": int(len(val_weeks)),
-        "test_weeks": int(len(test_weeks)),
+    raw_train_weeks = [pd.Timestamp(w) for w in weeks[:train_end]]
+    raw_val_weeks = [pd.Timestamp(w) for w in weeks[train_end:val_end]]
+    test_weeks_list = [pd.Timestamp(w) for w in weeks[val_end:]]
+
+    # Purge any observation whose forward-label end date reaches or crosses the next split start.
+    train_weeks_list = [w for w in raw_train_weeks if (w + label_span) < val_start_ts]
+    purged_train_val = [w for w in raw_train_weeks if (w + label_span) >= val_start_ts]
+
+    val_weeks_list = [w for w in raw_val_weeks if (w + label_span) < test_start_ts]
+    purged_val_test = [w for w in raw_val_weeks if (w + label_span) >= test_start_ts]
+
+    # Fail-closed leakage assertions on actual calendar intervals
+    assert train_weeks_list and val_weeks_list and test_weeks_list, "Empty split after purging"
+    assert (max(train_weeks_list) + label_span) < min(val_weeks_list), "Train label overlaps Validation"
+    assert (max(val_weeks_list) + label_span) < min(test_weeks_list), "Validation label overlaps Test"
+
+    train_df = df[df["week_start"].isin(train_weeks_list)].copy()
+    val_df = df[df["week_start"].isin(val_weeks_list)].copy()
+    test_df = df[df["week_start"].isin(test_weeks_list)].copy()
+
+    split_info: dict[str, Any] = {
+        "horizon_weeks": int(horizon_weeks),
+        "purge_applied": bool(horizon_weeks > 1),
+        "train_weeks": int(len(train_weeks_list)),
+        "val_weeks": int(len(val_weeks_list)),
+        "test_weeks": int(len(test_weeks_list)),
+        "purged_train_val_weeks": [w.strftime("%Y-%m-%d") for w in purged_train_val],
+        "purged_val_test_weeks": [w.strftime("%Y-%m-%d") for w in purged_val_test],
         "train_range": [
-            pd.Timestamp(min(train_weeks)).strftime("%Y-%m-%d"),
-            pd.Timestamp(max(train_weeks)).strftime("%Y-%m-%d"),
+            min(train_weeks_list).strftime("%Y-%m-%d"),
+            max(train_weeks_list).strftime("%Y-%m-%d"),
         ],
+        "train_label_end_max": (max(train_weeks_list) + label_span).strftime("%Y-%m-%d"),
         "val_range": [
-            pd.Timestamp(min(val_weeks)).strftime("%Y-%m-%d"),
-            pd.Timestamp(max(val_weeks)).strftime("%Y-%m-%d"),
+            min(val_weeks_list).strftime("%Y-%m-%d"),
+            max(val_weeks_list).strftime("%Y-%m-%d"),
         ],
+        "val_label_end_max": (max(val_weeks_list) + label_span).strftime("%Y-%m-%d"),
         "test_range": [
-            pd.Timestamp(min(test_weeks)).strftime("%Y-%m-%d"),
-            pd.Timestamp(max(test_weeks)).strftime("%Y-%m-%d"),
+            min(test_weeks_list).strftime("%Y-%m-%d"),
+            max(test_weeks_list).strftime("%Y-%m-%d"),
         ],
+        "test_label_end_max": (max(test_weeks_list) + label_span).strftime("%Y-%m-%d"),
         "train_rows": int(len(train_df)),
         "val_rows": int(len(val_df)),
         "test_rows": int(len(test_df)),
+        "purged_train_val_rows": int(df["week_start"].isin(purged_train_val).sum()),
+        "purged_val_test_rows": int(df["week_start"].isin(purged_val_test).sum()),
     }
     return train_df, val_df, test_df, split_info
 
@@ -448,13 +479,18 @@ def main() -> None:
 
     # ------------------------------------------------------------------
     # TASK 2: Dead-Stock Classification (Zero Sales Over Next 4 Weeks)
+    # Uses horizon_weeks=4 purge so NO forward-label window overlaps the next split.
     # ------------------------------------------------------------------
-    print("[4/5] Training & evaluating Dead-Stock Classification models...")
+    print("[4/5] Training & evaluating Dead-Stock Classification models (purged 4-week horizon)...")
     cls_panel = panel.dropna(subset=["is_dead_stock_next_4w"]).copy()
-    c_train, c_val, c_test, c_split = chronological_split(cls_panel)
+    c_train, c_val, c_test, c_split = chronological_split(cls_panel, horizon_weeks=4)
     Xc_tr, yc_tr = c_train[FEATURE_NAMES].to_numpy(dtype=np.float64), c_train["is_dead_stock_next_4w"].to_numpy(dtype=np.int32)
     Xc_va, yc_va = c_val[FEATURE_NAMES].to_numpy(dtype=np.float64), c_val["is_dead_stock_next_4w"].to_numpy(dtype=np.int32)
     Xc_te, yc_te = c_test[FEATURE_NAMES].to_numpy(dtype=np.float64), c_test["is_dead_stock_next_4w"].to_numpy(dtype=np.int32)
+
+    c_split["train_positive_rate_pct"] = round(float(np.mean(yc_tr) * 100.0), 2)
+    c_split["val_positive_rate_pct"] = round(float(np.mean(yc_va) * 100.0), 2)
+    c_split["test_positive_rate_pct"] = round(float(np.mean(yc_te) * 100.0), 2)
 
     cls_candidates = {
         "logistic_regression": Pipeline([
@@ -516,8 +552,36 @@ def main() -> None:
             "expected_dead_stock_prob": round(pred_prob, 6),
         })
 
+    # Preserve original unpurged report; write purged evaluation separately with comparison
+    orig_report_path = ARTIFACTS_DIR / "evaluation_report.json"
+    comparison_vs_original: dict[str, Any] | None = None
+    if orig_report_path.exists():
+        orig = json.loads(orig_report_path.read_text(encoding="utf-8"))
+        orig_cls = orig.get("dead_stock_classification", {})
+        orig_models = orig_cls.get("models", {})
+        comparison_vs_original = {
+            "methodology_change": (
+                "Added calendar-interval purging for the 4-week forward dead-stock label "
+                "([week_start, week_start + 27 days]). Purged 3 boundary weeks before Validation "
+                "(2011-07-18..2011-08-01) and 3 boundary weeks before Test (2011-09-05..2011-09-19) "
+                "so max(train_label_end) < min(val_week_start) and max(val_label_end) < min(test_week_start). "
+                "The 7-week Test set (2011-09-26..2011-11-07, 22,969 rows) is identical."
+            ),
+            "original_report_file": "ml/artifacts/evaluation_report.json",
+            "original_best_model": orig_cls.get("best_model"),
+            "purged_best_model": best_clf_name,
+            "per_model_test_comparison": {
+                m_name: {
+                    "original_test": orig_models.get(m_name, {}).get("test"),
+                    "purged_test": dead_stock_results[m_name]["test"],
+                }
+                for m_name in cls_candidates.keys()
+            },
+        }
+
     report = {
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "methodology": "leakage_safe_purged_chronological_split",
         "dataset": {**dataset_stats, **panel_stats},
         "features": FEATURE_NAMES,
         "demand_forecasting": {
@@ -532,15 +596,18 @@ def main() -> None:
             "best_model": best_clf_name,
             "models": dead_stock_results,
         },
+        "comparison_vs_original": comparison_vs_original,
     }
 
-    (ARTIFACTS_DIR / "evaluation_report.json").write_text(
+    purged_report_path = ARTIFACTS_DIR / "evaluation_report_purged.json"
+    purged_report_path.write_text(
         json.dumps(report, indent=2), encoding="utf-8"
     )
 
     ts_bundle = {
         "schema_version": 1,
         "generated_at_utc": report["generated_at_utc"],
+        "split_methodology": "purged_chronological_4w_horizon",
         "dataset": {
             "name": dataset_stats["dataset_name"],
             "source_url": dataset_stats["source_url"],

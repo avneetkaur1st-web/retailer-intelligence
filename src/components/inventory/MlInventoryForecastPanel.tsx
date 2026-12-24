@@ -155,7 +155,10 @@ export function MlInventoryForecastPanel({
             {demandMetrics.mape_nonzero_pct}% • WAPE {demandMetrics.wape_pct}%
           </p>
           <p className="tabular-nums">
-            <strong>Dead-stock classifier ({TRAINED_MODELS.dead_stock_model.model_name}):</strong>{' '}
+            <strong>
+              Dead-stock classifier ({TRAINED_MODELS.dead_stock_model.model_name}, threshold{' '}
+              {(TRAINED_MODELS.dead_stock_model.decision_threshold ?? 0.5).toFixed(2)}):
+            </strong>{' '}
             Test Accuracy {(deadStockMetrics.accuracy * 100).toFixed(1)}% • Precision{' '}
             {(deadStockMetrics.precision * 100).toFixed(1)}% • Recall{' '}
             {(deadStockMetrics.recall * 100).toFixed(1)}% • F1{' '}
