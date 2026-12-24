@@ -190,7 +190,40 @@ export function isEmailNotConfirmedError(error: unknown): boolean {
   )
 }
 
-export function mapSupabaseAuthError(error: unknown): string {
+export type AuthErrorContext =
+  | 'login'
+  | 'signup'
+  | 'forgot'
+  | 'recovery'
+  | 'callback'
+  | 'general'
+
+const LINK_EXPIRED_ERROR_CODES = new Set([
+  'otp_expired',
+  'otp_disabled',
+  'flow_state_expired',
+  'flow_state_not_found',
+  'bad_code_verifier',
+])
+
+function isLinkOrOtpError(code: string, lowerMessage: string): boolean {
+  if (LINK_EXPIRED_ERROR_CODES.has(code)) {
+    return true
+  }
+  return (
+    lowerMessage.includes('email link is invalid or has expired') ||
+    lowerMessage.includes('token has expired') ||
+    lowerMessage.includes('code verifier') ||
+    lowerMessage.includes('pkce') ||
+    (lowerMessage.includes('otp') &&
+      (lowerMessage.includes('expired') || lowerMessage.includes('invalid')))
+  )
+}
+
+export function mapSupabaseAuthError(
+  error: unknown,
+  context: AuthErrorContext = 'general',
+): string {
   if (!error || typeof error !== 'object') {
     return 'An unexpected authentication error occurred. Please try again.'
   }
@@ -198,10 +231,19 @@ export function mapSupabaseAuthError(error: unknown): string {
   const errRecord = error as { code?: unknown; message?: unknown }
   const code = typeof errRecord.code === 'string' ? errRecord.code : ''
   const rawMessage =
-    typeof errRecord.message === 'string' ? errRecord.message : ''
+    typeof errRecord.message === 'string' ? errRecord.message.trim() : ''
   const lower = rawMessage.toLowerCase()
 
-  if (code === 'invalid_credentials' || lower.includes('invalid login credentials')) {
+  if (
+    lower.includes('invalid api key') ||
+    lower.includes('no api key found')
+  ) {
+    return 'Authentication service configuration error (invalid API key). Check the Supabase project URL and publishable/anon key.'
+  }
+  if (
+    code === 'invalid_credentials' ||
+    lower.includes('invalid login credentials')
+  ) {
     return 'Invalid email or password. Please check your credentials and try again.'
   }
   if (isEmailNotConfirmedError(error)) {
@@ -215,9 +257,22 @@ export function mapSupabaseAuthError(error: unknown): string {
     code === 'over_request_rate_limit' ||
     lower.includes('rate limit')
   ) {
-    return 'Too many email requests were sent recently. Please wait a minute and try again.'
+    return 'Too many requests were sent recently. Please wait a minute and try again.'
   }
-  if (code === 'email_address_invalid') {
+  if (isLinkOrOtpError(code, lower)) {
+    if (context === 'recovery') {
+      return 'This password recovery link is invalid or has expired. Request a new reset email and try again.'
+    }
+    if (context === 'callback') {
+      return 'This verification link is invalid or has expired. Request a fresh verification email and try again.'
+    }
+    return 'This verification or recovery link is invalid or has expired. Request a fresh email and try again.'
+  }
+  if (
+    code === 'email_address_invalid' ||
+    (lower.includes('email address') && lower.includes('invalid')) ||
+    lower.includes('unable to validate email address')
+  ) {
     return 'This email address cannot be used. Check it for typing mistakes or try another one.'
   }
   if (code === 'weak_password') {
@@ -226,12 +281,15 @@ export function mapSupabaseAuthError(error: unknown): string {
   if (code === 'same_password') {
     return 'Your new password must be different from your current password.'
   }
+  if (code === 'signup_disabled' || code === 'email_provider_disabled') {
+    return 'Email sign-up is currently disabled for this project.'
+  }
   if (
-    code === 'otp_expired' ||
-    lower.includes('expired') ||
-    lower.includes('invalid')
+    code === 'refresh_token_not_found' ||
+    code === 'session_expired' ||
+    lower.includes('refresh token')
   ) {
-    return 'This verification or recovery link is invalid or has expired. Request a fresh email and try again.'
+    return 'Your session has expired. Please log in again.'
   }
   if (lower.includes('failed to fetch') || lower.includes('network')) {
     return 'Network error reaching authentication service. Check your connection and try again.'

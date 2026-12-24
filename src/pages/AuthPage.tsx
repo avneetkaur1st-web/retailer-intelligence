@@ -150,7 +150,7 @@ export function AuthPage() {
       if (!isMountedRef.current) return
 
       if (error) {
-        setFormError(mapSupabaseAuthError(error))
+        setFormError(mapSupabaseAuthError(error, 'callback'))
       } else {
         setInfoMessage(
           `If ${targetEmail.trim()} is awaiting confirmation, a fresh verification email has been sent.`,
@@ -159,7 +159,7 @@ export function AuthPage() {
       }
     } catch (err: unknown) {
       if (isMountedRef.current) {
-        setFormError(mapSupabaseAuthError(err))
+        setFormError(mapSupabaseAuthError(err, 'callback'))
       }
     } finally {
       isResendingRef.current = false
@@ -206,7 +206,7 @@ export function AuthPage() {
       if (!isMountedRef.current) return
 
       if (error) {
-        setFormError(mapSupabaseAuthError(error))
+        setFormError(mapSupabaseAuthError(error, 'login'))
         if (isEmailNotConfirmedError(error)) {
           setUnconfirmedLoginEmail(trimmedEmail)
         }
@@ -216,7 +216,7 @@ export function AuthPage() {
       setInfoMessage('Signed in. Loading your workspace profile…')
     } catch (err: unknown) {
       if (isMountedRef.current) {
-        setFormError(mapSupabaseAuthError(err))
+        setFormError(mapSupabaseAuthError(err, 'login'))
       }
     } finally {
       isSubmittingRef.current = false
@@ -288,7 +288,7 @@ export function AuthPage() {
       if (!isMountedRef.current) return
 
       if (error) {
-        setFormError(mapSupabaseAuthError(error))
+        setFormError(mapSupabaseAuthError(error, 'signup'))
         return
       }
 
@@ -305,7 +305,7 @@ export function AuthPage() {
       setInfoMessage('Account created. Loading your workspace profile…')
     } catch (err: unknown) {
       if (isMountedRef.current) {
-        setFormError(mapSupabaseAuthError(err))
+        setFormError(mapSupabaseAuthError(err, 'signup'))
       }
     } finally {
       isSubmittingRef.current = false
@@ -348,7 +348,7 @@ export function AuthPage() {
       if (!isMountedRef.current) return
 
       if (error) {
-        setFormError(mapSupabaseAuthError(error))
+        setFormError(mapSupabaseAuthError(error, 'forgot'))
         return
       }
 
@@ -359,7 +359,7 @@ export function AuthPage() {
       )
     } catch (err: unknown) {
       if (isMountedRef.current) {
-        setFormError(mapSupabaseAuthError(err))
+        setFormError(mapSupabaseAuthError(err, 'forgot'))
       }
     } finally {
       isSubmittingRef.current = false

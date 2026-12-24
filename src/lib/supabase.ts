@@ -28,16 +28,22 @@ function validateSupabaseEnv(): {
 } {
   const env = import.meta.env as Record<string, unknown>
   const url = readRequiredEnvString(env.VITE_SUPABASE_URL)
-  const anonKey = readRequiredEnvString(env.VITE_SUPABASE_ANON_KEY)
+  const anonKey =
+    readRequiredEnvString(env.VITE_SUPABASE_ANON_KEY) ??
+    readRequiredEnvString(env.VITE_SUPABASE_PUBLISHABLE_KEY)
 
   const missingKeys: string[] = []
   if (!url) missingKeys.push('VITE_SUPABASE_URL')
-  if (!anonKey) missingKeys.push('VITE_SUPABASE_ANON_KEY')
+  if (!anonKey) {
+    missingKeys.push(
+      'VITE_SUPABASE_ANON_KEY (or VITE_SUPABASE_PUBLISHABLE_KEY)',
+    )
+  }
 
   if (missingKeys.length > 0) {
     return {
       config: null,
-      error: `Missing required Supabase environment variable(s): ${missingKeys.join(', ')}. Configure them in .env.local and restart the dev server.`,
+      error: `Missing required Supabase environment variable(s): ${missingKeys.join(', ')}. Configure them in your deployment environment or .env.local and rebuild.`,
     }
   }
 

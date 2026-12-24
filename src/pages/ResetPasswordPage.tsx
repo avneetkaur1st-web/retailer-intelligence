@@ -303,7 +303,7 @@ export function ResetPasswordPage() {
       const { error } = await client.auth.updateUser({ password })
       if (error) {
         if (isMountedRef.current) {
-          setFormError(mapSupabaseAuthError(error))
+          setFormError(mapSupabaseAuthError(error, 'recovery'))
         }
         return
       }
@@ -323,7 +323,7 @@ export function ResetPasswordPage() {
       }
     } catch (err: unknown) {
       if (isMountedRef.current) {
-        setFormError(mapSupabaseAuthError(err))
+        setFormError(mapSupabaseAuthError(err, 'recovery'))
       }
     } finally {
       isSubmittingRef.current = false
