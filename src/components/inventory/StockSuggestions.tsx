@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import type { ProductMlPrediction } from '../../ml/mlInference.ts'
+import { buildPurchaseDecisionGuidance } from '../../ml/mlInventoryIntelligence.ts'
 import type {
   CategoryInventoryBreakdown,
   DeadStockProductSummary,
@@ -10,6 +12,7 @@ import type {
 } from '../../types/inventory.ts'
 import { formatInr } from '../../utils/formatCurrency.ts'
 import { Panel } from '../shared/Panel.tsx'
+import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { agingText, categoryEarnings } from './stockDisplay.ts'
 
@@ -29,6 +32,8 @@ export interface StockSuggestionsProps {
   readonly onOpenReorderQueue: (focusProduct: ProductRecord | null) => void
   /** Off for trading shops: they have no raw materials or products they make. */
   readonly hasManufacturing: boolean
+  /** Optional Dead-Stock v2 ML predictions for non-blocking purchase decision support. */
+  readonly mlPredictionsByProductId?: ReadonlyMap<string, ProductMlPrediction>
 }
 
 const SHOWN = 6
@@ -49,6 +54,7 @@ export function StockSuggestions({
   onInspectProduct,
   onOpenReorderQueue,
   hasManufacturing,
+  mlPredictionsByProductId,
 }: StockSuggestionsProps) {
   const [showsAll, setShowsAll] = useState(false)
 
@@ -97,24 +103,57 @@ export function StockSuggestions({
             </p>
           ) : (
             <ul className="w-full border-y border-chocolate/35 divide-y divide-chocolate/35">
-              {shown.map((rec) => (
+              {shown.map((rec) => {
+                const mlPred = mlPredictionsByProductId?.get(rec.product.id)
+                const purchaseGuidance = mlPredictionsByProductId
+                  ? buildPurchaseDecisionGuidance(mlPred)
+                  : null
+                return (
                 <li
                   key={rec.product.id}
                   className="py-3 grid grid-cols-1 min-[440px]:grid-cols-[minmax(0,1fr)_auto] items-center gap-gutter-sm"
                 >
                   <div className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => onInspectProduct(rec.product)}
-                      className={NAME_BUTTON}
-                    >
-                      {rec.product.productName}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-gutter-xs">
+                      <button
+                        type="button"
+                        onClick={() => onInspectProduct(rec.product)}
+                        className={NAME_BUTTON}
+                      >
+                        {rec.product.productName}
+                      </button>
+                      {purchaseGuidance?.available ? (
+                        <>
+                          <Badge
+                            variant={
+                              purchaseGuidance.cautionLevel === 'high'
+                                ? 'error'
+                                : purchaseGuidance.cautionLevel === 'medium'
+                                  ? 'warning'
+                                  : 'success'
+                            }
+                          >
+                            ML: {purchaseGuidance.headline}
+                          </Badge>
+                          {purchaseGuidance.shortHistoryBadge ? (
+                            <Badge variant="neutral">
+                              {purchaseGuidance.shortHistoryBadge}
+                            </Badge>
+                          ) : null}
+                        </>
+                      ) : purchaseGuidance ? (
+                        <Badge variant="neutral">ML risk unavailable</Badge>
+                      ) : null}
+                    </div>
                     <p className="font-label text-label-lg tabular-nums">
                       {rec.urgency === 'out_of_stock'
                         ? 'Out of stock'
                         : `${rec.currentStock} ${rec.product.unitLabel} left`}
                       , buy {rec.suggestedQuantity} for {formatInr(rec.estimatedCost)}
+                      {purchaseGuidance?.predictedWeeklyDemand !== null &&
+                      purchaseGuidance?.predictedWeeklyDemand !== undefined
+                        ? ` • ML forecast: ${purchaseGuidance.predictedWeeklyDemand} ${rec.product.unitLabel}/wk`
+                        : ''}
                     </p>
                     <p className="font-body text-body-sm break-words">
                       {rec.orderedCount > 0
@@ -122,6 +161,17 @@ export function StockSuggestions({
                         : ''}
                       {rec.calculationBasis}
                     </p>
+                    {purchaseGuidance &&
+                    (purchaseGuidance.cautionLevel === 'high' ||
+                      purchaseGuidance.cautionLevel === 'medium') ? (
+                      <p className="mt-1 font-label text-label-sm break-words">
+                        <strong>Purchase caution:</strong>{' '}
+                        {purchaseGuidance.detail}
+                        {purchaseGuidance.historyCaveat
+                          ? ` (${purchaseGuidance.historyCaveat})`
+                          : ''}
+                      </p>
+                    ) : null}
                   </div>
                   <Button
                     variant="dark"
@@ -137,7 +187,8 @@ export function StockSuggestions({
                     Add {rec.suggestedQuantity} to list
                   </Button>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
 

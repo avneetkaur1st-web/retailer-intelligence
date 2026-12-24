@@ -29,6 +29,12 @@ import { useBusiness } from '../hooks/useBusiness.ts'
 import { useBusinessInventory } from '../hooks/useBusinessInventory.ts'
 import { useBusinessMovements } from '../hooks/useBusinessMovements.ts'
 import { useMediaQuery } from '../hooks/useMediaQuery.ts'
+import {
+  forecastProductsWithMl,
+  type ProductMlPrediction,
+  type TrainedModelsBundle,
+} from '../ml/mlInference.ts'
+import trainedModelsRaw from '../ml/models/trainedModels.json'
 import type { BatchImportItemPayload } from '../services/inventoryService.ts'
 import type {
   ExistingSkuPolicy,
@@ -67,6 +73,7 @@ import {
 import { createRequestKeys } from '../utils/requestKey.ts'
 
 const PAGE_SIZE = 25
+const TRAINED_ML_MODELS = trainedModelsRaw as unknown as TrainedModelsBundle
 
 type StockTab = 'list' | 'money' | 'todo'
 
@@ -238,6 +245,19 @@ export function InventoryManagementPage() {
     () => computeInventoryOverviewStats(products, thresholds),
     [products, thresholds],
   )
+
+  const mlPredictions = useMemo(
+    () => forecastProductsWithMl(TRAINED_ML_MODELS, activeProducts, movements),
+    [activeProducts, movements],
+  )
+
+  const mlPredictionsByProductId = useMemo(() => {
+    const map = new Map<string, ProductMlPrediction>()
+    for (const pred of mlPredictions) {
+      map.set(pred.product.id, pred)
+    }
+    return map
+  }, [mlPredictions])
 
   const categoryBreakdown = useMemo(
     () => computeCategoryBreakdown(products, thresholds),
@@ -814,10 +834,14 @@ export function InventoryManagementPage() {
             onQueueReorder={handleQueueReorder}
             onInspectProduct={setInspectedItem}
             onOpenReorderQueue={handleOpenReorderQueue}
+            mlPredictionsByProductId={mlPredictionsByProductId}
           />
           <MlInventoryForecastPanel
-            products={activeProducts}
-            movements={movements}
+            activeProducts={activeProducts}
+            predictions={mlPredictions}
+            isMovementsLoading={isMovementsLoading}
+            movementsError={movementsError}
+            onRetryMovements={reloadMovements}
             onInspectProduct={setInspectedItem}
           />
         </div>
@@ -1054,6 +1078,7 @@ export function InventoryManagementPage() {
         onTransitionStatus={transitionReorder}
         onReceiveReorder={handleReceiveReorder}
         onReactivateProduct={(product) => handleToggleActive(product, true)}
+        mlPredictionsByProductId={mlPredictionsByProductId}
         onClose={() => {
           setIsReorderQueueOpen(false)
           setQueueFocusProduct(null)
