@@ -453,20 +453,20 @@ export function OperatingExpenseDetailsDialog({
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-md bg-surface-container-low p-3 border border-outline-variant">
-          <div>
+        <div className="grid grid-cols-1 min-[340px]:grid-cols-2 sm:grid-cols-4 gap-3 rounded-md bg-surface-container-low p-3 border border-outline-variant">
+          <div className="min-w-0">
             <div className="text-label-sm text-on-surface-variant">Amount</div>
             <div className="text-title-sm font-medium text-on-surface">{formatPaiseInr(expense.amountPaise)}</div>
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-label-sm text-on-surface-variant">Net Paid</div>
             <div className="text-title-sm font-medium text-on-surface">{formatPaiseInr(expense.netPaidPaise)}</div>
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-label-sm text-on-surface-variant">Outstanding</div>
             <div className="text-title-sm font-medium text-on-surface">{formatPaiseInr(expense.outstandingPaise)}</div>
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-label-sm text-on-surface-variant">Expense Date</div>
             <div className="text-title-sm font-medium text-on-surface">{expense.expenseDate}</div>
           </div>

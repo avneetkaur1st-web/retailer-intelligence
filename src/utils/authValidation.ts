@@ -21,11 +21,13 @@ const RETAILER_ALLOWED_PATHS = new Set([
   '/market/insights',
   '/schemes',
   '/approvals',
+  '/profile',
 ])
 
 const INVESTOR_ALLOWED_PATHS = new Set([
   '/marketplace',
   '/marketplace/interests',
+  '/marketplace/profile',
 ])
 
 export function getRoleHomePath(role: UserRole): '/dashboard' | '/marketplace' {

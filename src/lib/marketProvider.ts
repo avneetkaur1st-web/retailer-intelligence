@@ -1,6 +1,9 @@
-import { unconnectedProvider } from '../marketIntelligence/provider.ts'
+import { createOverpassProvider } from '../marketIntelligence/overpassProvider.ts'
 import type { MarketDataProvider } from '../marketIntelligence/types.ts'
 
-// The one place that decides where market data comes from. No host is
-// connected yet, so the app says that market data is not available.
-export const marketProvider: MarketDataProvider = unconnectedProvider
+export const OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter'
+
+// Connects Market Intelligence screens to the free public OpenStreetMap Overpass API.
+export const marketProvider: MarketDataProvider = createOverpassProvider({
+  endpoint: OVERPASS_ENDPOINT,
+})

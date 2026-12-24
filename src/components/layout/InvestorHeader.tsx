@@ -1,5 +1,5 @@
 import { LogOut, Menu } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { BrandLogo } from './BrandLogo.tsx'
 import type { TopHeaderProps } from './TopHeader.tsx'
 
@@ -46,10 +46,17 @@ export function InvestorHeader({
             ) : null,
           )}
         </nav>
-        <span aria-hidden="true" className="w-8 h-8 shrink-0 rounded-full bg-pink text-chocolate flex items-center justify-center font-label text-label-sm font-bold">
-          {account.initials}
-        </span>
-        <span className="hidden md:inline max-w-44 truncate font-label text-label-lg">{account.displayName}</span>
+        <Link
+          to="/marketplace/profile"
+          aria-label="Open profile and account settings"
+          title="Profile & account settings"
+          className={`flex items-center gap-gutter-sm rounded-sm hover:opacity-90 ${FOCUS}`}
+        >
+          <span aria-hidden="true" className="w-8 h-8 shrink-0 rounded-full bg-pink text-chocolate flex items-center justify-center font-label text-label-sm font-bold">
+            {account.initials}
+          </span>
+          <span className="hidden md:inline max-w-44 truncate font-label text-label-lg">{account.displayName}</span>
+        </Link>
         <button
           type="button"
           aria-label={isSigningOut ? 'Signing out…' : 'Sign out'}

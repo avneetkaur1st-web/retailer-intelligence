@@ -36,6 +36,8 @@ interface BusinessRow {
   business_model?: BusinessModel
   city: string
   state: string
+  latitude?: number | string | null
+  longitude?: number | string | null
   annual_turnover_band: AnnualTurnoverBand
   nic_code: string | null
   udyam_registered: boolean
@@ -61,6 +63,22 @@ interface BusinessFetchState {
 const BUSINESS_SELECT_COLUMNS =
   'id, owner_user_id, store_name, legal_name, owner_name, business_category, enterprise_stage, business_model, city, state, annual_turnover_band, nic_code, udyam_registered, fssai_applicable, contact_email, contact_phone, default_reorder_threshold, dead_stock_min_days, healthy_bar_multiplier, is_active, archived_at, created_at, updated_at'
 
+const BUSINESS_SELECT_COLUMNS_WITH_COORDS = `${BUSINESS_SELECT_COLUMNS}, latitude, longitude`
+
+function parseCoordinate(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const num = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(num) ? num : null
+}
+
+function isMissingCoordinateColumnError(error: { code?: string; message?: string }): boolean {
+  const msg = (error.message ?? '').toLowerCase()
+  return (
+    (error.code === '42703' || error.code === 'PGRST204') &&
+    (msg.includes('latitude') || msg.includes('longitude'))
+  )
+}
+
 function mapBusinessRow(row: BusinessRow): BusinessRecord {
   return {
     id: row.id,
@@ -73,6 +91,8 @@ function mapBusinessRow(row: BusinessRow): BusinessRecord {
     businessModel: row.business_model ?? 'trading',
     city: row.city,
     state: row.state,
+    latitude: parseCoordinate(row.latitude),
+    longitude: parseCoordinate(row.longitude),
     annualTurnoverBand: row.annual_turnover_band,
     nicCode: row.nic_code,
     udyamRegistered: row.udyam_registered,
@@ -94,13 +114,28 @@ async function fetchActiveBusiness(
   userId: string,
 ): Promise<{ business: BusinessRecord | null; error: string | null }> {
   try {
-    const { data, error } = await client
+    const initial = await client
       .from('businesses')
-      .select(BUSINESS_SELECT_COLUMNS)
+      .select(BUSINESS_SELECT_COLUMNS_WITH_COORDS)
       .eq('owner_user_id', userId)
       .eq('is_active', true)
       .is('archived_at', null)
       .maybeSingle()
+
+    let row = initial.data as BusinessRow | null
+    let error = initial.error
+
+    if (error && isMissingCoordinateColumnError(error)) {
+      const fallback = await client
+        .from('businesses')
+        .select(BUSINESS_SELECT_COLUMNS)
+        .eq('owner_user_id', userId)
+        .eq('is_active', true)
+        .is('archived_at', null)
+        .maybeSingle()
+      row = fallback.data as BusinessRow | null
+      error = fallback.error
+    }
 
     if (error) {
       return {
@@ -109,12 +144,12 @@ async function fetchActiveBusiness(
       }
     }
 
-    if (!data) {
+    if (!row) {
       return { business: null, error: null }
     }
 
     return {
-      business: mapBusinessRow(data as BusinessRow),
+      business: mapBusinessRow(row),
       error: null,
     }
   } catch (err: unknown) {
@@ -203,7 +238,7 @@ function BusinessSessionScope({ userId, children }: BusinessSessionScopeProps) {
       userId,
       business: prev.userId === userId ? prev.business : null,
       error: null,
-      resolved: false,
+      resolved: prev.userId === userId && prev.business !== null,
     }))
 
     const result = await fetchActiveBusiness(client, userId)
