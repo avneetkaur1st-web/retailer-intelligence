@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EnableManufacturing } from '../components/inventory/EnableManufacturing.tsx'
 import { InventoryImport } from '../components/inventory/InventoryImportModal.tsx'
+import { MlInventoryForecastPanel } from '../components/inventory/MlInventoryForecastPanel.tsx'
 import { ProductDetails } from '../components/inventory/ProductDetails.tsx'
 import { ProductDetailsModal } from '../components/inventory/ProductDetailsModal.tsx'
 import { ProductFormModal } from '../components/inventory/ProductFormModal.tsx'
@@ -800,19 +801,26 @@ export function InventoryManagementPage() {
           onInspectProduct={setInspectedItem}
         />
       ) : tab === 'todo' ? (
-        <StockSuggestions
-          hasManufacturing={business?.businessModel === 'manufacturing'}
-          overview={overviewStats}
-          categories={categoryBreakdown}
-          recommendations={smartRecommendations}
-          topDeadStock={topDeadStock}
-          insights={ruleInsights}
-          thresholds={thresholds}
-          queueingProductId={queueingProductId}
-          onQueueReorder={handleQueueReorder}
-          onInspectProduct={setInspectedItem}
-          onOpenReorderQueue={handleOpenReorderQueue}
-        />
+        <div className="flex flex-col gap-gutter-md">
+          <StockSuggestions
+            hasManufacturing={business?.businessModel === 'manufacturing'}
+            overview={overviewStats}
+            categories={categoryBreakdown}
+            recommendations={smartRecommendations}
+            topDeadStock={topDeadStock}
+            insights={ruleInsights}
+            thresholds={thresholds}
+            queueingProductId={queueingProductId}
+            onQueueReorder={handleQueueReorder}
+            onInspectProduct={setInspectedItem}
+            onOpenReorderQueue={handleOpenReorderQueue}
+          />
+          <MlInventoryForecastPanel
+            products={activeProducts}
+            movements={movements}
+            onInspectProduct={setInspectedItem}
+          />
+        </div>
       ) : (
         <div
           className={`grid items-start gap-gutter-md ${isWide && panelProduct ? 'grid-cols-[minmax(0,1fr)_minmax(320px,360px)]' : 'grid-cols-1'}`}

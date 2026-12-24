@@ -88,3 +88,8 @@ htmlcov/
 *.rdb
 *.aof
 *.pid
+
+# ML local virtualenv and raw downloaded datasets
+ml/.venv/
+ml/data/
+ml/artifacts/*.joblib
