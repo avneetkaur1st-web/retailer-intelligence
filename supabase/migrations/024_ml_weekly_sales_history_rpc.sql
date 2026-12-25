@@ -1,5 +1,5 @@
 -- =============================================================================
--- Migration: 015_ml_weekly_sales_history_rpc.sql
+-- Migration: 024_ml_weekly_sales_history_rpc.sql
 -- Purpose: Server-side 26-week per-SKU sales & stockout aggregation RPC for
 --          browser ML v4 inference, eliminating the 200-movement feed cap on
 --          high-volume retail stores.
