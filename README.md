@@ -90,6 +90,6 @@ Built collaboratively by:
 <br>
 2. AVNEET KAUR [ @avneetkaur1st-web ]
 <br>
-3. MAHI AGRAWAL [ @mahiinbytes ] c
+3. MAHI AGRAWAL [ @mahiinbytes ] contributed in idea behind website ,dashboard designs, font and logo design, adding decription under readme.
 <br>
 4. GARIMA SINGH [ @Garimacodes3010 ]
