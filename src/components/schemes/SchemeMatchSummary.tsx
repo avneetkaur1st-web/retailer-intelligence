@@ -15,15 +15,28 @@ export function SchemeMatchSummary({ profile, demoNotice, stats }: SchemeMatchSu
     ['Central or joint', stats.centralOrJointCount],
     ['Maharashtra State', stats.stateOnlyCount],
   ] as const
+  const isIncomplete = profile.hasCompleteProfile === false
   return (
     <>
-      <StatusBanner tone="info" title="Sample shop profile" description={demoNotice} />
+      <StatusBanner
+        tone={isIncomplete ? 'warning' : 'info'}
+        title={isIncomplete ? 'Business profile incomplete' : 'Store scheme profile'}
+        description={
+          isIncomplete
+            ? 'Complete your business setup (store name, state, category, and turnover band) to evaluate scheme eligibility.'
+            : demoNotice
+        }
+      />
       <section
         aria-label="Personalized scheme matching summary"
         className="min-w-0 rounded-xl bg-surface-container p-gutter-md sm:p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md"
       >
         <div className="min-w-0 flex-1 basis-72">
-          <h3 className="font-title text-title-md text-on-surface">Matched for {profile.storeName}, a sample shop</h3>
+          <h3 className="font-title text-title-md text-on-surface">
+            {profile.isDemoData
+              ? `Matched for ${profile.storeName}, a sample shop`
+              : `Matched for ${profile.storeName}`}
+          </h3>
           <p className="font-body text-body-md text-on-surface">
             {profile.locationLabel}, {profile.primarySectorLabel}, {profile.annualTurnoverBand}
           </p>

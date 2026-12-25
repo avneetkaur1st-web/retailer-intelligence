@@ -84,12 +84,14 @@ export interface GovernmentScheme {
 export interface RetailerDemoMatchProfile {
   storeName: string
   locationLabel: string
-  state: 'Maharashtra'
+  state: string
   primarySectorLabel: string
   enterpriseStageLabel: string
   annualTurnoverBand: string
   udyamDemoNote: string
-  isDemoData: true
+  isDemoData: boolean
+  hasCompleteProfile?: boolean
+  missingFields?: readonly string[]
 }
 
 export interface SchemeFilterState {

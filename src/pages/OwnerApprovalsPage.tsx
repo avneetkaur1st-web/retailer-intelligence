@@ -8,7 +8,8 @@ import { CountTabs, EmptyPanel } from '../components/staff/StaffPageParts.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { Modal } from '../components/ui/Modal.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
-import { OWNER_APPROVALS_DEMO_NOTICE } from '../data/marketplaceData.ts'
+import { buildRetailerPitchIdentity } from '../context/marketplaceStore.ts'
+import { useBusiness } from '../hooks/useBusiness.ts'
 import { useDemoMarketplace } from '../hooks/useDemoMarketplace.ts'
 import { useMediaQuery } from '../hooks/useMediaQuery.ts'
 import type {
@@ -19,12 +20,27 @@ import { formatInr } from '../utils/formatCurrency.ts'
 import { countByStatus } from '../utils/marketplaceDisplay.ts'
 
 export function OwnerApprovalsPage() {
+  const { business } = useBusiness()
   const {
     currentRetailerPitchId,
-    retailerIncomingRequests,
+    currentRetailerIdentity,
+    retailerIncomingRequests: contextIncomingRequests,
     approveRequestWithConsent,
     rejectRequest,
   } = useDemoMarketplace()
+
+  const resolvedIdentity = useMemo(
+    () => currentRetailerIdentity ?? buildRetailerPitchIdentity(business),
+    [currentRetailerIdentity, business],
+  )
+  const resolvedPitchId = currentRetailerPitchId || resolvedIdentity?.pitchId || ''
+  const retailerIncomingRequests = useMemo(
+    () =>
+      resolvedPitchId
+        ? contextIncomingRequests.filter((req) => req.targetPitchId === resolvedPitchId)
+        : [],
+    [contextIncomingRequests, resolvedPitchId],
+  )
 
   const [statusFilter, setStatusFilter] = useState<InterestStatusFilter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -108,16 +124,22 @@ export function OwnerApprovalsPage() {
     },
   }
 
+  const consentGateNotice = resolvedIdentity
+    ? `Owner Consent Gate (Profile #${resolvedPitchId} • ${resolvedIdentity.storeName}) — Shows only incoming requests targeting your store profile. Granting consent updates local browser state only and does NOT create a legally binding NDA.`
+    : 'Owner Consent Gate — No active business profile selected. Only requests targeting your authenticated business profile appear here.'
+
   return (
     <div className="flex flex-col gap-gutter-lg min-w-0">
       <header>
         <h2 className="font-headline text-headline-sm text-on-surface">Nobody sees the shop’s name until you say yes</h2>
         <p className="font-body text-body-md text-on-surface-variant">
-          Requests for profile #{currentRetailerPitchId}, demo only
+          {resolvedIdentity
+            ? `Requests for ${resolvedIdentity.storeName} (profile #${resolvedPitchId})`
+            : 'No active store profile selected'}
         </p>
       </header>
 
-      <StatusBanner tone="privacy" title="Demo data" description={OWNER_APPROVALS_DEMO_NOTICE} />
+      <StatusBanner tone="privacy" title="Owner consent gate" description={consentGateNotice} />
 
       {actionFeedback ? (
         <StatusBanner
@@ -149,7 +171,11 @@ export function OwnerApprovalsPage() {
 
       {filteredRequests.length === 0 ? (
         <EmptyPanel title="No investor requests in this status">
-          <p>Switch back to all requests for profile #{currentRetailerPitchId}.</p>
+          <p>
+            {resolvedPitchId
+              ? `Switch back to all requests for profile #${resolvedPitchId}.`
+              : 'No active store profile selected.'}
+          </p>
           <Button onClick={() => setStatusFilter('all')}>Show all requests</Button>
         </EmptyPanel>
       ) : (
@@ -190,6 +216,7 @@ export function OwnerApprovalsPage() {
 
       <IdentityConsentModal
         request={consentTargetRequest}
+        retailerIdentity={resolvedIdentity}
         onClose={() => setConsentTargetRequest(null)}
         onConfirmConsent={handleConfirmConsent}
       />
@@ -197,6 +224,7 @@ export function OwnerApprovalsPage() {
       <SimulatedDisclosureModal
         request={disclosureTargetRequest}
         viewerRole="retailer"
+        retailerIdentity={resolvedIdentity}
         onClose={() => setDisclosureTargetRequest(null)}
       />
     </div>

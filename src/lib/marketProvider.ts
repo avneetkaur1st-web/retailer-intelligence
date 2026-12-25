@@ -3,7 +3,13 @@ import type { MarketDataProvider } from '../marketIntelligence/types.ts'
 
 export const OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter'
 
-// Connects Market Intelligence screens to the free public OpenStreetMap Overpass API.
+export const OVERPASS_ENDPOINTS = [
+  OVERPASS_ENDPOINT,
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+] as const
+
+// Connects Market Intelligence screens to free public OpenStreetMap Overpass APIs with mirror fallback.
 export const marketProvider: MarketDataProvider = createOverpassProvider({
-  endpoint: OVERPASS_ENDPOINT,
+  endpoints: OVERPASS_ENDPOINTS,
 })

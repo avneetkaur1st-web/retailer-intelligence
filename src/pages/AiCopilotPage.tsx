@@ -1,5 +1,5 @@
 import { Mic, MicOff } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   ChatMessageBubble,
   TypingIndicatorBubble,
@@ -16,15 +16,65 @@ import {
   createWelcomeMessage,
   formatCurrentTimeLabel,
 } from '../data/copilotData.ts'
+import { useBusiness } from '../hooks/useBusiness.ts'
+import { useBusinessInventory } from '../hooks/useBusinessInventory.ts'
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition.ts'
-import type { CopilotLanguage, CopilotMessage } from '../types/copilot.ts'
-import { generateSimulatedCopilotReply } from '../utils/copilotEngine.ts'
+import { supabase } from '../lib/supabase.ts'
+import { asSalesAnalyticsClient, dayRange, loadSalesAnalytics } from '../services/salesAnalyticsService.ts'
+import type {
+  CopilotLanguage,
+  CopilotLiveContext,
+  CopilotLiveSalesSummary,
+  CopilotMessage,
+} from '../types/copilot.ts'
+import { getIstDateString, IST_UTC_OFFSET } from '../utils/dashboardSalesPeriod.ts'
+import { generateCopilotReply } from '../utils/copilotEngine.ts'
 
 function createUserMessageId(): string {
   return `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
 }
 
 export function AiCopilotPage() {
+  const { business } = useBusiness()
+  const { products } = useBusinessInventory()
+  const businessId = business?.id ?? null
+  const storeName = business?.storeName ?? null
+  const thresholds = useMemo(
+    () =>
+      business
+        ? {
+            defaultReorderThreshold: business.defaultReorderThreshold,
+            deadStockMinDaysUnsold: business.deadStockMinDays,
+            healthyBarMaxMultiplier: business.healthyBarMultiplier,
+          }
+        : undefined,
+    [business],
+  )
+
+  return (
+    <AiCopilotSession
+      key={businessId ?? 'none'}
+      businessId={businessId}
+      storeName={storeName}
+      products={products}
+      thresholds={thresholds}
+    />
+  )
+}
+
+interface AiCopilotSessionProps {
+  readonly businessId: string | null
+  readonly storeName: string | null
+  readonly products: CopilotLiveContext['products']
+  readonly thresholds: CopilotLiveContext['thresholds']
+}
+
+function AiCopilotSession({
+  businessId,
+  storeName,
+  products,
+  thresholds,
+}: AiCopilotSessionProps) {
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const threadRef = useRef<HTMLDivElement>(null)
@@ -34,7 +84,7 @@ export function AiCopilotPage() {
 
   const [language, setLanguage] = useState<CopilotLanguage>('en')
   const [messages, setMessages] = useState<CopilotMessage[]>(() => [
-    createWelcomeMessage('en'),
+    createWelcomeMessage('en', storeName),
   ])
   const [inputText, setInputText] = useState('')
   const [isReplying, setIsReplying] = useState(false)
@@ -42,6 +92,73 @@ export function AiCopilotPage() {
   const [simulatedVoiceNotice, setSimulatedVoiceNotice] = useState<string | null>(
     null,
   )
+  const [todaySalesState, setTodaySalesState] = useState<{
+    status: CopilotLiveContext['todaySalesStatus']
+    summary: CopilotLiveSalesSummary | null
+    error: string | null
+  }>(() => ({
+    status: businessId ? 'loading' : 'unavailable',
+    summary: null,
+    error: null,
+  }))
+
+  useEffect(() => {
+    const client = asSalesAnalyticsClient(supabase)
+    if (!businessId || !client) {
+      setTodaySalesState({ status: 'unavailable', summary: null, error: null })
+      return
+    }
+    let cancelled = false
+    const istDate = getIstDateString()
+    const range = dayRange(istDate, 1, IST_UTC_OFFSET)
+    if (!range) {
+      setTodaySalesState({ status: 'unavailable', summary: null, error: 'Invalid IST date range.' })
+      return
+    }
+    void loadSalesAnalytics(client, businessId, range, {
+      isCancelled: () => cancelled,
+    }).then((result) => {
+      if (cancelled) return
+      if (result.status === 'complete') {
+        setTodaySalesState({
+          status: 'ready',
+          summary: {
+            istDate,
+            saleCount: result.summary.saleCount,
+            totalRevenuePaise: result.summary.revenuePaise,
+            paidAmountPaise: result.summary.collectedPaise,
+            creditAmountPaise: result.summary.unpaidKhataPaise,
+            grossProfitPaise: result.summary.grossProfitPaise,
+          },
+          error: null,
+        })
+      } else {
+        setTodaySalesState({
+          status: 'unavailable',
+          summary: null,
+          error: result.error,
+        })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [businessId])
+
+  const liveContext = useMemo<CopilotLiveContext>(
+    () => ({
+      businessId,
+      storeName,
+      todaySalesStatus: todaySalesState.status,
+      todaySales: todaySalesState.summary,
+      todaySalesError: todaySalesState.error,
+      products,
+      thresholds,
+    }),
+    [businessId, storeName, todaySalesState, products, thresholds],
+  )
+  const liveContextRef = useRef(liveContext)
+  liveContextRef.current = liveContext
 
   const {
     isSupported: isVoiceSupported,
@@ -97,7 +214,7 @@ export function AiCopilotPage() {
 
     const activeLang = language
     replyTimerRef.current = window.setTimeout(() => {
-      const aiReply = generateSimulatedCopilotReply(trimmed, activeLang)
+      const aiReply = generateCopilotReply(trimmed, activeLang, liveContextRef.current)
       setMessages((prev) => [...prev, aiReply])
       isReplyingRef.current = false
       setIsReplying(false)
@@ -118,7 +235,7 @@ export function AiCopilotPage() {
     isReplyingRef.current = false
     shouldAutoScrollRef.current = false
     setIsReplying(false)
-    setMessages([createWelcomeMessage(language)])
+    setMessages([createWelcomeMessage(language, storeName)])
     setInputText('')
     setSimulatedVoiceNotice(null)
     setIsClearModalOpen(false)

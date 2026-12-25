@@ -55,6 +55,7 @@ interface CacheEntry {
 
 export interface OverpassProviderOptions {
   readonly endpoint?: string
+  readonly endpoints?: readonly string[]
   readonly fetchFn?: typeof fetch
   readonly now?: () => number
   readonly timeoutMs?: number
@@ -262,7 +263,13 @@ export function parseOverpassElements(
 }
 
 export function createOverpassProvider(options: OverpassProviderOptions): MarketDataProvider {
-  const endpoint = options.endpoint ?? ''
+  const endpoints = (
+    options.endpoints && options.endpoints.length > 0
+      ? options.endpoints
+      : options.endpoint
+        ? [options.endpoint]
+        : []
+  ).filter((url) => url.trim().length > 0)
   const fetchFn = options.fetchFn ?? fetch
   const now = options.now ?? Date.now
   const timeoutMs = options.timeoutMs ?? OVERPASS_TIMEOUT_MS
@@ -273,13 +280,21 @@ export function createOverpassProvider(options: OverpassProviderOptions): Market
 
   return {
     async search(query: MarketQuery): Promise<MarketSearchResult> {
-      if (!endpoint) {
+      if (endpoints.length === 0) {
         return { status: 'unavailable', reason: 'not_connected', problems: [] }
       }
-      if (!query.categories.length) {
+      if (
+        !query.categories.length ||
+        !Number.isFinite(query.radiusKm) ||
+        query.radiusKm <= 0
+      ) {
         return { status: 'unavailable', reason: 'invalid_query', problems: [] }
       }
-      if (!isInSupportedArea(query.center)) {
+      if (
+        !Number.isFinite(query.center.lat) ||
+        !Number.isFinite(query.center.lon) ||
+        !isInSupportedArea(query.center)
+      ) {
         return { status: 'unavailable', reason: 'outside_supported_area', problems: [] }
       }
 
@@ -299,49 +314,61 @@ export function createOverpassProvider(options: OverpassProviderOptions): Market
 
       const run = (async (): Promise<MarketSearchResult> => {
         const overpassQuery = buildOverpassQuery(query)
-        const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), timeoutMs)
+        let sawInvalidPayload = false
 
         try {
-          const response = await fetchFn(`${endpoint}?data=${encodeURIComponent(overpassQuery)}`, {
-            method: 'GET',
-            signal: controller.signal,
-          })
+          for (const endpoint of endpoints) {
+            const controller = new AbortController()
+            const timer = setTimeout(() => controller.abort(), timeoutMs)
+            try {
+              const response = await fetchFn(
+                `${endpoint}?data=${encodeURIComponent(overpassQuery)}`,
+                {
+                  method: 'GET',
+                  signal: controller.signal,
+                },
+              )
 
-          if (!response.ok) {
-            return {
-              status: 'unavailable',
-              reason: 'data_unavailable',
-              problems: [{ kind: 'unavailable_file', file: 'overpass' }],
+              if (!response.ok) {
+                continue
+              }
+
+              const payload = (await response.json()) as { elements?: unknown } | null
+              if (!payload || !Array.isArray(payload.elements)) {
+                sawInvalidPayload = true
+                continue
+              }
+
+              const parsed = parseOverpassElements(
+                payload.elements as OverpassElement[],
+                query,
+              )
+              const nearby = sortNearby(businessesWithin(parsed, query))
+              const result: MarketSearchResult = {
+                status: 'complete',
+                release: OVERPASS_RELEASE,
+                businesses: nearby,
+              }
+              cache.set(key, { expiresAt: now() + cacheTtlMs, result })
+              return result
+            } catch {
+              continue
+            } finally {
+              clearTimeout(timer)
             }
           }
 
-          const payload = (await response.json()) as { elements?: unknown } | null
-          if (!payload || !Array.isArray(payload.elements)) {
-            return {
-              status: 'unavailable',
-              reason: 'data_unavailable',
-              problems: [{ kind: 'invalid_file', file: 'overpass' }],
-            }
-          }
-
-          const parsed = parseOverpassElements(payload.elements as OverpassElement[], query)
-          const nearby = sortNearby(businessesWithin(parsed, query))
-          const result: MarketSearchResult = {
-            status: 'complete',
-            release: OVERPASS_RELEASE,
-            businesses: nearby,
-          }
-          cache.set(key, { expiresAt: now() + cacheTtlMs, result })
-          return result
-        } catch {
           return {
             status: 'unavailable',
             reason: 'data_unavailable',
-            problems: [{ kind: 'unavailable_file', file: 'overpass' }],
+            problems: [
+              {
+                kind: sawInvalidPayload ? 'invalid_file' : 'unavailable_file',
+                file: 'overpass',
+              },
+            ],
           }
         } finally {
-          clearTimeout(timer)
           inFlight.delete(key)
         }
       })()

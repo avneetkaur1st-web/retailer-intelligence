@@ -6,7 +6,7 @@ import type {
 } from '../types/copilot.ts'
 
 export const COPILOT_DEMO_NOTICE =
-  'Simulated AI Demo — Responses are generated locally from fictional Shree Ganesh Supermart dashboard and inventory demo data. No Gemini or external AI API is connected.'
+  'Store-Scoped Co-Pilot — Responses are generated locally from your active store’s verified sales and inventory records. No external AI API is connected.'
 
 export const COPILOT_LANGUAGE_OPTIONS: readonly SegmentedOption<CopilotLanguage>[] = [
   { value: 'en', label: 'English' },
@@ -14,6 +14,13 @@ export const COPILOT_LANGUAGE_OPTIONS: readonly SegmentedOption<CopilotLanguage>
 ]
 
 export const COPILOT_SUGGESTED_QUESTIONS: readonly CopilotPromptSuggestion[] = [
+  {
+    id: 'q-today-sales',
+    textEn: 'How much did I sell today?',
+    textHi: 'आज मेरी कुल बिक्री कितनी हुई?',
+    tagEn: 'Today’s verified sales',
+    tagHi: 'आज की बिक्री',
+  },
   {
     id: 'q-profits-decreasing',
     textEn: 'Why are my profits decreasing?',
@@ -70,18 +77,23 @@ export function formatCurrentTimeLabel(): string {
   })
 }
 
-export function createWelcomeMessage(language: CopilotLanguage): CopilotMessage {
+export function createWelcomeMessage(
+  language: CopilotLanguage,
+  storeName?: string | null,
+): CopilotMessage {
+  const storeLabel = storeName?.trim() || 'your active store'
   if (language === 'hi') {
+    const hiStore = storeName?.trim() || 'आपके सक्रिय स्टोर'
     return {
       id: `welcome-${Date.now()}`,
       role: 'assistant',
       language: 'hi',
       isDemoWelcome: true,
       timestampLabel: formatCurrentTimeLabel(),
-      text: 'नमस्ते! मैं Shree Ganesh Supermart का AI Business Co-Pilot (Simulated Demo) हूँ। मैं केवल आपके डेमो डैशबोर्ड और 10-SKU इन्वेंटरी डेटा के आधार पर उत्तर देता हूँ।',
+      text: `नमस्ते! मैं ${hiStore} का AI Business Co-Pilot हूँ। मैं केवल आपके सक्रिय स्टोर की सत्यापित बिक्री और इन्वेंटरी डेटा के आधार पर उत्तर देता हूँ।`,
       bullets: [
-        'डैशबोर्ड सारांश: मासिक बिक्री ₹14,82,400 (+18.4%) और शुद्ध लाभ ₹3,18,720 (21.5% मार्जिन)।',
-        'इन्वेंटरी टेबल: 10 ट्रैक किए गए डेमो SKUs, जिनमें कम स्टॉक और 60+ दिन बिना बिके उत्पाद शामिल हैं।',
+        'आज की बिक्री, डेड स्टॉक, कम स्टॉक रीऑर्डर, या प्रोडक्ट मार्जिन के बारे में पूछें।',
+        'यदि कोई डेटा उपलब्ध नहीं है, तो मैं अनुमानित आंकड़े नहीं बनाऊँगा।',
       ],
     }
   }
@@ -92,10 +104,10 @@ export function createWelcomeMessage(language: CopilotLanguage): CopilotMessage 
     language: 'en',
     isDemoWelcome: true,
     timestampLabel: formatCurrentTimeLabel(),
-    text: 'Hello! I am the AI Business Co-Pilot (Simulated Demo) for Shree Ganesh Supermart. I answer questions strictly from your demo dashboard summary and 10-SKU inventory dataset.',
+    text: `Hello! I am the AI Business Co-Pilot for ${storeLabel}. I answer questions strictly from your active store’s verified sales and inventory records.`,
     bullets: [
-      'Dashboard summary: ₹14,82,400 monthly revenue (+18.4%) and ₹3,18,720 net profit (21.5% margin).',
-      'Inventory ledger: 10 tracked demo SKUs with unit cost, selling price, reorder thresholds, and 60+ day dead-stock aging.',
+      'Ask about today’s verified sales, dead-stock aging, low-stock reorders, or SKU profit margins.',
+      'If data is unavailable for your store, I will report that honestly without inventing figures.',
     ],
   }
 }
