@@ -92,30 +92,28 @@ function AiCopilotSession({
   const [simulatedVoiceNotice, setSimulatedVoiceNotice] = useState<string | null>(
     null,
   )
+  const salesClient = asSalesAnalyticsClient(supabase)
   const [todaySalesState, setTodaySalesState] = useState<{
     status: CopilotLiveContext['todaySalesStatus']
     summary: CopilotLiveSalesSummary | null
     error: string | null
   }>(() => ({
-    status: businessId ? 'loading' : 'unavailable',
+    status: businessId && salesClient ? 'loading' : 'unavailable',
     summary: null,
     error: null,
   }))
 
   useEffect(() => {
-    const client = asSalesAnalyticsClient(supabase)
-    if (!businessId || !client) {
-      setTodaySalesState({ status: 'unavailable', summary: null, error: null })
+    if (!businessId || !salesClient) {
       return
     }
     let cancelled = false
     const istDate = getIstDateString()
     const range = dayRange(istDate, 1, IST_UTC_OFFSET)
     if (!range) {
-      setTodaySalesState({ status: 'unavailable', summary: null, error: 'Invalid IST date range.' })
       return
     }
-    void loadSalesAnalytics(client, businessId, range, {
+    void loadSalesAnalytics(salesClient, businessId, range, {
       isCancelled: () => cancelled,
     }).then((result) => {
       if (cancelled) return
@@ -143,22 +141,24 @@ function AiCopilotSession({
     return () => {
       cancelled = true
     }
-  }, [businessId])
+  }, [businessId, salesClient])
 
   const liveContext = useMemo<CopilotLiveContext>(
     () => ({
       businessId,
       storeName,
-      todaySalesStatus: todaySalesState.status,
+      todaySalesStatus: businessId && salesClient ? todaySalesState.status : 'unavailable',
       todaySales: todaySalesState.summary,
       todaySalesError: todaySalesState.error,
       products,
       thresholds,
     }),
-    [businessId, storeName, todaySalesState, products, thresholds],
+    [businessId, salesClient, storeName, todaySalesState, products, thresholds],
   )
   const liveContextRef = useRef(liveContext)
-  liveContextRef.current = liveContext
+  useEffect(() => {
+    liveContextRef.current = liveContext
+  }, [liveContext])
 
   const {
     isSupported: isVoiceSupported,
