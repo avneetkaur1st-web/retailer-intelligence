@@ -42,7 +42,7 @@ function DialBars({
         width={barWidth}
         height={length}
         transform={`rotate(${angles[index]})`}
-        className={index === highlightIndex ? highlightClassName : barClassName}
+        className={`dial-bar-tick ${index === highlightIndex ? highlightClassName : barClassName}`}
       >
         {point.title ? <title>{point.title}</title> : null}
       </rect>
@@ -55,17 +55,23 @@ export interface SalesDialProps {
   centreValue: string
   centreLabel: string
   ariaLabel: string
+  activeIndex?: number
 }
 
-/** Full round chart. The best period is drawn in chocolate. */
+/** Full round chart. The active or best period is drawn in chocolate. */
 export function SalesDial({
   points,
   centreValue,
   centreLabel,
   ariaLabel,
+  activeIndex,
 }: SalesDialProps) {
   const angles = points.map((_, index) => (index * 360) / points.length)
   const maxValue = Math.max(...points.map((point) => point.value))
+  const highlightIndex =
+    typeof activeIndex === 'number' && activeIndex >= 0 && activeIndex < points.length
+      ? activeIndex
+      : points.findIndex((point) => point.value === maxValue)
   const isDense = points.length > 12
   // Long amounts shrink to stay inside the centre circle.
   const centreSize = Math.min(48, Math.floor(340 / centreValue.length))
@@ -87,7 +93,7 @@ export function SalesDial({
         maxLength={98}
         barClassName="fill-orange"
         highlightClassName="fill-chocolate"
-        highlightIndex={points.findIndex((point) => point.value === maxValue)}
+        highlightIndex={highlightIndex}
       />
       {points.map((point, index) => {
         const radians = (angles[index] * Math.PI) / 180
