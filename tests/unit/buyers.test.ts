@@ -116,27 +116,27 @@ describe('buyer matching', () => {
 })
 
 describe('buyer search and filtering', () => {
-  it('defaults to 10 km and supports 2, 5, 10, and 25 km radii', async () => {
-    assert.equal(START.radiusKm, 10)
-    assert.deepEqual(RADIUS_OPTIONS.map((o) => o.label), ['2 km', '5 km', '10 km', '25 km'])
+  it('defaults to 20 km and supports 2, 5, 10, 20, and 25 km radii', async () => {
+    assert.equal(START.radiusKm, 20)
+    assert.deepEqual(RADIUS_OPTIONS.map((o) => o.label), ['2 km', '5 km', '10 km', '20 km', '25 km'])
     const counts = []
     for (const { value } of RADIUS_OPTIONS) {
       counts.push(names(await search({ ...START, radiusKm: radiusFromOption(value) })).length)
     }
-    assert.deepEqual(counts, [2, 3, 4, 5])
+    assert.deepEqual(counts, [2, 3, 4, 5, 5])
   })
 
   it('filters by category and toggles categories consistently', async () => {
     const foodOnly = toggleBuyerCategory(toggleBuyerCategory(START, 'accommodation'), 'shopping')
     assert.deepEqual(foodOnly.categories, ['food'])
-    assert.deepEqual(names(await search(foodOnly)), ['Spice Cafe'])
+    assert.deepEqual(names(await search(foodOnly)), ['Spice Cafe', 'Far Diner'])
   })
 
   it('shows distance, duplicate, confidence labels, and matching explanation in results', async () => {
     const html = renderResults(await search(START))
     const rows = rowsOf(html)
-    assert.equal(rows.length, 4)
-    const [cafe, fashion, kirana, hotel] = rows as [string, string, string, string]
+    assert.equal(rows.length, 5)
+    const [cafe, fashion, , kirana, hotel] = rows as [string, string, string, string, string]
 
     assert.ok(cafe.includes('TEST Spice Cafe'))
     assert.ok(cafe.includes('1.0 km'))
@@ -179,7 +179,7 @@ describe('buyer search and filtering', () => {
         onRetry: () => {},
       }),
     )
-    assert.match(loadingHtml, /role="status".*Looking within 10 km of your shop/)
+    assert.match(loadingHtml, /role="status".*Looking within 20 km of your shop/)
   })
 
   it('renders filter controls and disables search when no category is chosen', () => {
@@ -277,6 +277,6 @@ describe('privacy, access, and responsive layout', () => {
   it('starts with list view and List/Map switch on mobile', async () => {
     const html = renderResults(await search(START))
     assert.match(html, /aria-label="Show results as".*aria-pressed="true"[^>]*>List<.*>Map</s)
-    assert.ok(!html.includes('<canvas') && rowsOf(html).length === 4)
+    assert.ok(!html.includes('<canvas') && rowsOf(html).length === 5)
   })
 })

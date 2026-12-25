@@ -1,3 +1,4 @@
+import type { RetailerPitchIdentity } from '../../context/marketplaceStore.ts'
 import { DEMO_RETAILER_DISCLOSED_IDENTITIES } from '../../data/marketplaceData.ts'
 import type { InvestorInterestRequest } from '../../types/marketplace.ts'
 import { Badge } from '../ui/Badge.tsx'
@@ -7,20 +8,31 @@ import { Modal } from '../ui/Modal.tsx'
 export interface SimulatedDisclosureModalProps {
   request: InvestorInterestRequest | null
   viewerRole: 'investor' | 'retailer'
+  retailerIdentity?: RetailerPitchIdentity | null
   onClose: () => void
 }
 
 export function SimulatedDisclosureModal({
   request,
   viewerRole,
+  retailerIdentity,
   onClose,
 }: SimulatedDisclosureModalProps) {
   if (!request) {
     return null
   }
 
-  const disclosedIdentity =
-    DEMO_RETAILER_DISCLOSED_IDENTITIES[request.targetPitchId]
+  const demoIdentity =
+    viewerRole === 'investor'
+      ? DEMO_RETAILER_DISCLOSED_IDENTITIES[request.targetPitchId]
+      : undefined
+  const legalStoreName =
+    retailerIdentity?.legalName ||
+    retailerIdentity?.storeName ||
+    demoIdentity?.legalStoreName
+  const ownerAndCity =
+    retailerIdentity?.ownerAndCity || demoIdentity?.ownerAndCity
+  const sampleTaxReference = demoIdentity?.sampleTaxReference
 
   return (
     <Modal
@@ -45,34 +57,38 @@ export function SimulatedDisclosureModal({
 
       <div className="border-t border-outline-variant pt-gutter-md flex flex-col gap-gutter-sm">
         <span className="font-label text-label-sm text-on-surface-variant">
-          Simulated disclosed business profile (demo data)
+          Disclosed business profile
         </span>
-        {disclosedIdentity ? (
+        {legalStoreName ? (
           <dl className="flex flex-col gap-gutter-xs">
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">
                 Business name
               </dt>
               <dd className="font-title text-title-md text-on-surface">
-                {disclosedIdentity.legalStoreName}
+                {legalStoreName}
               </dd>
             </div>
-            <div>
-              <dt className="font-label text-label-sm text-on-surface-variant">
-                Owner and city
-              </dt>
-              <dd className="font-body text-body-md text-on-surface">
-                {disclosedIdentity.ownerAndCity}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-label text-label-sm text-on-surface-variant">
-                Sample tax reference
-              </dt>
-              <dd className="font-mono text-mono-md text-on-surface break-all">
-                {disclosedIdentity.sampleTaxReference}
-              </dd>
-            </div>
+            {ownerAndCity ? (
+              <div>
+                <dt className="font-label text-label-sm text-on-surface-variant">
+                  Owner and city
+                </dt>
+                <dd className="font-body text-body-md text-on-surface">
+                  {ownerAndCity}
+                </dd>
+              </div>
+            ) : null}
+            {sampleTaxReference ? (
+              <div>
+                <dt className="font-label text-label-sm text-on-surface-variant">
+                  Sample tax reference
+                </dt>
+                <dd className="font-mono text-mono-md text-on-surface break-all">
+                  {sampleTaxReference}
+                </dd>
+              </div>
+            ) : null}
           </dl>
         ) : null}
       </div>

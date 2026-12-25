@@ -27,6 +27,7 @@ import { OperatingExpensesPage } from './pages/OperatingExpensesPage.tsx'
 import { OwnerApprovalsPage } from './pages/OwnerApprovalsPage.tsx'
 import { PosCheckoutPage } from './pages/PosCheckoutPage.tsx'
 import { ProductionPage } from './pages/ProductionPage.tsx'
+import { ProfileSettingsPage } from './pages/ProfileSettingsPage.tsx'
 import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx'
 import { RetailerDashboardPage } from './pages/RetailerDashboardPage.tsx'
 import { SalesHistoryPage } from './pages/SalesHistoryPage.tsx'
@@ -233,6 +234,14 @@ export function App() {
                     </RetailerAppShell>
                   }
                 />
+                <Route
+                  path="/profile"
+                  element={
+                    <RetailerAppShell pageTitle="Profile & Account Settings">
+                      <ProfileSettingsPage />
+                    </RetailerAppShell>
+                  }
+                />
               </Route>
             </Route>
           </Route>
@@ -251,6 +260,14 @@ export function App() {
               element={
                 <InvestorAppShell pageTitle="My Submitted Interests">
                   <MySubmittedInterestsPage />
+                </InvestorAppShell>
+              }
+            />
+            <Route
+              path="/marketplace/profile"
+              element={
+                <InvestorAppShell pageTitle="Profile & Account Settings">
+                  <ProfileSettingsPage />
                 </InvestorAppShell>
               }
             />

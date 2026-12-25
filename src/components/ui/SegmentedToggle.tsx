@@ -22,7 +22,7 @@ export function SegmentedToggle<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-gutter-xs bg-surface-container-low p-gutter-xs rounded border border-outline-variant shrink-0 ${className}`.trim()}
+      className={`inline-flex flex-wrap items-center gap-gutter-xs bg-surface-container-low p-gutter-xs rounded border border-outline-variant max-w-full ${className}`.trim()}
     >
       {options.map((option) => {
         const isActive = option.value === value

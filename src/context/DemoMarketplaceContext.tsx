@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -8,18 +9,20 @@ import {
 } from 'react'
 import {
   CURRENT_DEMO_INVESTOR,
-  CURRENT_DEMO_RETAILER_PITCH_ID,
   INITIAL_INVESTOR_REQUESTS,
 } from '../data/marketplaceData.ts'
 import { useAuth } from '../hooks/useAuth.ts'
+import { BusinessContext } from './businessStore.ts'
 import type { UserRole } from '../types/auth.ts'
 import type { InvestorInterestRequest } from '../types/marketplace.ts'
 import { getShortDateLabel } from '../utils/dateLabels.ts'
 import { formatInr } from '../utils/formatCurrency.ts'
 import {
+  buildRetailerPitchIdentity,
   DemoMarketplaceContext,
   type DemoMarketplaceContextValue,
   type ExpressInterestInput,
+  type RetailerPitchIdentity,
 } from './marketplaceStore.ts'
 
 const EMPTY_REQUESTS: readonly InvestorInterestRequest[] = []
@@ -42,7 +45,8 @@ const NOOP_BLOCKED_REQUEST: InvestorInterestRequest = {
 
 const UNAUTHENTICATED_MARKETPLACE_CONTEXT: DemoMarketplaceContextValue = {
   currentInvestor: CURRENT_DEMO_INVESTOR,
-  currentRetailerPitchId: CURRENT_DEMO_RETAILER_PITCH_ID,
+  currentRetailerPitchId: '',
+  currentRetailerIdentity: null,
   investorSubmittedInterests: EMPTY_REQUESTS,
   retailerIncomingRequests: EMPTY_REQUESTS,
   getInterestForPitchByCurrentInvestor: () => undefined,
@@ -62,13 +66,16 @@ function formatSubmissionTimestamp(): string {
 
 interface DemoMarketplaceSessionScopeProps {
   role: UserRole
+  retailerIdentity: RetailerPitchIdentity | null
   children: ReactNode
 }
 
 function DemoMarketplaceSessionScope({
   role,
+  retailerIdentity,
   children,
 }: DemoMarketplaceSessionScopeProps) {
+  const currentRetailerPitchId = retailerIdentity?.pitchId ?? ''
   const [requests, setRequests] = useState<readonly InvestorInterestRequest[]>(
     () => [...INITIAL_INVESTOR_REQUESTS],
   )
@@ -93,12 +100,12 @@ function DemoMarketplaceSessionScope({
 
   const retailerIncomingRequests = useMemo(
     () =>
-      role === 'retailer'
+      role === 'retailer' && currentRetailerPitchId
         ? requests.filter(
-            (req) => req.targetPitchId === CURRENT_DEMO_RETAILER_PITCH_ID,
+            (req) => req.targetPitchId === currentRetailerPitchId,
           )
         : EMPTY_REQUESTS,
-    [requests, role],
+    [requests, role, currentRetailerPitchId],
   )
 
   const getInterestForPitchByCurrentInvestor = useCallback(
@@ -157,14 +164,14 @@ function DemoMarketplaceSessionScope({
 
   const approveRequestWithConsent = useCallback(
     (requestId: string) => {
-      if (!isMountedRef.current || role !== 'retailer') {
+      if (!isMountedRef.current || role !== 'retailer' || !currentRetailerPitchId) {
         return
       }
       setRequests((prev) => {
         if (!isMountedRef.current) return prev
         return prev.map((req) =>
           req.id === requestId &&
-          req.targetPitchId === CURRENT_DEMO_RETAILER_PITCH_ID
+          req.targetPitchId === currentRetailerPitchId
             ? {
                 ...req,
                 status: 'approved_disclosure',
@@ -174,19 +181,19 @@ function DemoMarketplaceSessionScope({
         )
       })
     },
-    [role],
+    [role, currentRetailerPitchId],
   )
 
   const rejectRequest = useCallback(
     (requestId: string) => {
-      if (!isMountedRef.current || role !== 'retailer') {
+      if (!isMountedRef.current || role !== 'retailer' || !currentRetailerPitchId) {
         return
       }
       setRequests((prev) => {
         if (!isMountedRef.current) return prev
         return prev.map((req) =>
           req.id === requestId &&
-          req.targetPitchId === CURRENT_DEMO_RETAILER_PITCH_ID
+          req.targetPitchId === currentRetailerPitchId
             ? {
                 ...req,
                 status: 'rejected',
@@ -196,13 +203,14 @@ function DemoMarketplaceSessionScope({
         )
       })
     },
-    [role],
+    [role, currentRetailerPitchId],
   )
 
   const value = useMemo<DemoMarketplaceContextValue>(
     () => ({
       currentInvestor: CURRENT_DEMO_INVESTOR,
-      currentRetailerPitchId: CURRENT_DEMO_RETAILER_PITCH_ID,
+      currentRetailerPitchId,
+      currentRetailerIdentity: retailerIdentity,
       investorSubmittedInterests,
       retailerIncomingRequests,
       getInterestForPitchByCurrentInvestor,
@@ -211,6 +219,8 @@ function DemoMarketplaceSessionScope({
       rejectRequest,
     }),
     [
+      currentRetailerPitchId,
+      retailerIdentity,
       investorSubmittedInterests,
       retailerIncomingRequests,
       getInterestForPitchByCurrentInvestor,
@@ -237,6 +247,8 @@ export function DemoMarketplaceProvider({ children }: { children: ReactNode }) {
     isRecoveryMode,
     profileError,
   } = useAuth()
+  const businessCtx = useContext(BusinessContext)
+  const business = businessCtx?.business ?? null
 
   const hasValidAuthenticatedSession =
     !isLoading &&
@@ -247,6 +259,11 @@ export function DemoMarketplaceProvider({ children }: { children: ReactNode }) {
     profile !== null &&
     role !== null &&
     profile.id === user.id
+
+  const retailerIdentity = useMemo(
+    () => (role === 'retailer' ? buildRetailerPitchIdentity(business) : null),
+    [role, business],
+  )
 
   if (!hasValidAuthenticatedSession || !user || !role) {
     return (
@@ -259,7 +276,11 @@ export function DemoMarketplaceProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <DemoMarketplaceSessionScope key={`${user.id}:${role}`} role={role}>
+    <DemoMarketplaceSessionScope
+      key={`${user.id}:${role}:${business?.id ?? 'none'}`}
+      role={role}
+      retailerIdentity={retailerIdentity}
+    >
       {children}
     </DemoMarketplaceSessionScope>
   )

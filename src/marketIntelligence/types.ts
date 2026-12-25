@@ -77,7 +77,7 @@ export interface NearbyBusiness {
   readonly distanceKm: number
 }
 
-export const SEARCH_RADII_KM = [2, 5, 10, 25] as const
+export const SEARCH_RADII_KM = [2, 5, 10, 20, 25] as const
 export type SearchRadiusKm = (typeof SEARCH_RADII_KM)[number]
 
 /** Everything a provider is told. It never includes the shop or its owner. */

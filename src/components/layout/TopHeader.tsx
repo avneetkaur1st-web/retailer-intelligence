@@ -1,4 +1,5 @@
 import { LogOut, Menu } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { AppShellConfig } from '../../types/navigation.ts'
 import { Button } from '../ui/Button.tsx'
 import { getButtonClasses } from '../ui/buttonStyles.ts'
@@ -51,7 +52,12 @@ export function TopHeader({
           <span className="w-1.5 h-1.5 rounded-full bg-orange" aria-hidden="true" />
           {config.statusBadgeLabel}
         </span>
-        <div className="flex items-center gap-gutter-sm pl-gutter-sm border-l border-outline-variant">
+        <Link
+          to="/profile"
+          aria-label="Open profile and account settings"
+          title="Profile & account settings"
+          className="flex items-center gap-gutter-sm pl-gutter-sm border-l border-outline-variant rounded-sm hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
           <span
             aria-hidden="true"
             className="w-8 h-8 rounded-full bg-pink text-on-surface flex items-center justify-center font-label text-label-sm font-bold shrink-0"
@@ -61,7 +67,7 @@ export function TopHeader({
           <span className="hidden md:inline font-label text-label-lg text-on-surface whitespace-nowrap max-w-44 truncate">
             {account.displayName}
           </span>
-        </div>
+        </Link>
 
         <span className="md:hidden">
           <Button

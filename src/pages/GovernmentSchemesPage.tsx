@@ -10,14 +10,14 @@ import { SelectInput, type SelectOption } from '../components/ui/SelectInput.tsx
 import { getButtonClasses } from '../components/ui/buttonStyles.ts'
 import {
   GOVERNMENT_SCHEMES,
-  SCHEMES_DEMO_NOTICE,
-  SCHEMES_DEMO_PROFILE,
   SCHEME_CATEGORY_OPTIONS,
   SCHEME_GOVERNANCE_OPTIONS,
   SCHEME_LOCATION_OPTIONS,
   SCHEME_TYPE_OPTIONS,
 } from '../data/schemesData.ts'
+import { useBusiness } from '../hooks/useBusiness.ts'
 import { useMediaQuery } from '../hooks/useMediaQuery.ts'
+import type { BusinessRecord } from '../types/business.ts'
 import type {
   GovernmentScheme,
   SchemeBusinessCategory,
@@ -27,8 +27,10 @@ import type {
   SchemeType,
 } from '../types/schemes.ts'
 import {
-  DEFAULT_SCHEME_FILTERS,
+  buildRetailerSchemeProfile,
   computeSchemeSummaryStats,
+  defaultSchemeFiltersForBusiness,
+  evaluateSchemesForBusiness,
   filterAndSortSchemes,
   hasActiveSchemeFilters,
   isSchemeAvailableInLocation,
@@ -38,16 +40,26 @@ const withCounts = <T extends string>(options: readonly CountTab<T>[]): SelectOp
   options.map(({ value, label, count }) => ({ value, label: `${label} (${count})` }))
 
 export function GovernmentSchemesPage() {
-  const [filters, setFilters] = useState<SchemeFilterState>(
-    DEFAULT_SCHEME_FILTERS,
-  )
+  const { business } = useBusiness()
+  return <GovernmentSchemesContent key={business?.id ?? 'none'} business={business} />
+}
+
+function GovernmentSchemesContent({ business }: { business: BusinessRecord | null }) {
+  const defaultFilters = useMemo(() => defaultSchemeFiltersForBusiness(business), [business])
+  const [filters, setFilters] = useState<SchemeFilterState>(defaultFilters)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const isWide = useMediaQuery('(min-width: 1280px)')
 
+  const retailerProfile = useMemo(() => buildRetailerSchemeProfile(business), [business])
+  const evaluatedSchemes = useMemo(
+    () => evaluateSchemesForBusiness(GOVERNMENT_SCHEMES, business),
+    [business],
+  )
+
   const filteredSchemes = useMemo(
-    () => filterAndSortSchemes(GOVERNMENT_SCHEMES, filters),
-    [filters],
+    () => filterAndSortSchemes(evaluatedSchemes, filters),
+    [evaluatedSchemes, filters],
   )
 
   const summaryStats = useMemo(
@@ -57,10 +69,10 @@ export function GovernmentSchemesPage() {
 
   const locationScopedSchemes = useMemo(
     () =>
-      GOVERNMENT_SCHEMES.filter((scheme) =>
+      evaluatedSchemes.filter((scheme) =>
         isSchemeAvailableInLocation(scheme, filters.location),
       ),
-    [filters.location],
+    [evaluatedSchemes, filters.location],
   )
 
   const governanceFilterOptions: readonly CountTab<SchemeGovernanceFilter>[] =
@@ -123,7 +135,7 @@ export function GovernmentSchemesPage() {
   const filtersModified = hasActiveSchemeFilters(filters)
 
   const handleResetFilters = () => {
-    setFilters(DEFAULT_SCHEME_FILTERS)
+    setFilters(defaultFilters)
   }
 
   return (
@@ -148,8 +160,8 @@ export function GovernmentSchemesPage() {
       </header>
 
       <SchemeMatchSummary
-        profile={SCHEMES_DEMO_PROFILE}
-        demoNotice={SCHEMES_DEMO_NOTICE}
+        profile={retailerProfile}
+        demoNotice="Preliminary informational guidance based on your active store profile. Final eligibility is determined strictly by the respective Government portal, Nodal Agency, or lending bank."
         stats={summaryStats}
       />
 

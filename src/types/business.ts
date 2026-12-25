@@ -27,6 +27,8 @@ export interface BusinessRecord {
   readonly businessModel?: BusinessModel
   readonly city: string
   readonly state: string
+  readonly latitude?: number | null
+  readonly longitude?: number | null
   readonly annualTurnoverBand: AnnualTurnoverBand
   readonly nicCode: string | null
   readonly udyamRegistered: boolean

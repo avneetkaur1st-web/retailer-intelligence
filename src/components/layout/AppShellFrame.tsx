@@ -38,7 +38,7 @@ function deriveUserInitials(
   isLoading: boolean,
 ): string {
   if (isLoading) return '…'
-  const cleaned = fullName?.trim() ?? ''
+  const cleaned = (fullName ?? '').replace(/\([^)]*\)/g, ' ').trim()
   if (cleaned) {
     const parts = cleaned.split(/\s+/).filter(Boolean)
     if (parts.length >= 2) {

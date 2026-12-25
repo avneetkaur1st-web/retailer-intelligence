@@ -65,7 +65,7 @@ export function ShopLocationForm({ current, onConfirm, onCancel }: ShopLocationF
           ) : null}
         </div>
         <p className="font-body text-body-sm text-on-surface-variant">
-          The location stays on this page. It is not saved or sent anywhere, so you will need to enter it again next time.
+          This temporary location stays on this page. To save your shop coordinates permanently, set them in Profile &amp; Account Settings.
         </p>
       </form>
     </Panel>

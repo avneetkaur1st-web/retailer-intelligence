@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EnableManufacturing } from '../components/inventory/EnableManufacturing.tsx'
 import { InventoryImport } from '../components/inventory/InventoryImportModal.tsx'
+import { MlInventoryForecastPanel } from '../components/inventory/MlInventoryForecastPanel.tsx'
 import { ProductDetails } from '../components/inventory/ProductDetails.tsx'
 import { ProductDetailsModal } from '../components/inventory/ProductDetailsModal.tsx'
 import { ProductFormModal } from '../components/inventory/ProductFormModal.tsx'
@@ -28,6 +29,12 @@ import { useBusiness } from '../hooks/useBusiness.ts'
 import { useBusinessInventory } from '../hooks/useBusinessInventory.ts'
 import { useBusinessMovements } from '../hooks/useBusinessMovements.ts'
 import { useMediaQuery } from '../hooks/useMediaQuery.ts'
+import {
+  forecastProductsWithMl,
+  type ProductMlPrediction,
+  type TrainedModelsBundle,
+} from '../ml/mlInference.ts'
+import trainedModelsRaw from '../ml/models/trainedModels.json'
 import type { BatchImportItemPayload } from '../services/inventoryService.ts'
 import type {
   ExistingSkuPolicy,
@@ -66,6 +73,7 @@ import {
 import { createRequestKeys } from '../utils/requestKey.ts'
 
 const PAGE_SIZE = 25
+const TRAINED_ML_MODELS = trainedModelsRaw as unknown as TrainedModelsBundle
 
 type StockTab = 'list' | 'money' | 'todo'
 
@@ -248,6 +256,19 @@ export function InventoryManagementPage() {
       computeSmartReorderRecommendations(products, reorderItems, thresholds),
     [products, reorderItems, thresholds],
   )
+
+  const mlPredictions = useMemo(
+    () => forecastProductsWithMl(TRAINED_ML_MODELS, activeProducts, movements),
+    [activeProducts, movements],
+  )
+
+  const mlPredictionsByProductId = useMemo(() => {
+    const map = new Map<string, ProductMlPrediction>()
+    for (const pred of mlPredictions) {
+      map.set(pred.product.id, pred)
+    }
+    return map
+  }, [mlPredictions])
 
   const topDeadStock = useMemo(
     () => getTopDeadStockProducts(products, thresholds, 5),
@@ -800,19 +821,30 @@ export function InventoryManagementPage() {
           onInspectProduct={setInspectedItem}
         />
       ) : tab === 'todo' ? (
-        <StockSuggestions
-          hasManufacturing={business?.businessModel === 'manufacturing'}
-          overview={overviewStats}
-          categories={categoryBreakdown}
-          recommendations={smartRecommendations}
-          topDeadStock={topDeadStock}
-          insights={ruleInsights}
-          thresholds={thresholds}
-          queueingProductId={queueingProductId}
-          onQueueReorder={handleQueueReorder}
-          onInspectProduct={setInspectedItem}
-          onOpenReorderQueue={handleOpenReorderQueue}
-        />
+        <div className="flex flex-col gap-gutter-md">
+          <StockSuggestions
+            hasManufacturing={business?.businessModel === 'manufacturing'}
+            overview={overviewStats}
+            categories={categoryBreakdown}
+            recommendations={smartRecommendations}
+            topDeadStock={topDeadStock}
+            insights={ruleInsights}
+            thresholds={thresholds}
+            queueingProductId={queueingProductId}
+            onQueueReorder={handleQueueReorder}
+            onInspectProduct={setInspectedItem}
+            onOpenReorderQueue={handleOpenReorderQueue}
+            mlPredictionsByProductId={mlPredictionsByProductId}
+          />
+          <MlInventoryForecastPanel
+            activeProducts={activeProducts}
+            predictions={mlPredictions}
+            isMovementsLoading={isMovementsLoading}
+            movementsError={movementsError}
+            onRetryMovements={reloadMovements}
+            onInspectProduct={setInspectedItem}
+          />
+        </div>
       ) : (
         <div
           className={`grid items-start gap-gutter-md ${isWide && panelProduct ? 'grid-cols-[minmax(0,1fr)_minmax(320px,360px)]' : 'grid-cols-1'}`}
@@ -1046,6 +1078,7 @@ export function InventoryManagementPage() {
         onTransitionStatus={transitionReorder}
         onReceiveReorder={handleReceiveReorder}
         onReactivateProduct={(product) => handleToggleActive(product, true)}
+        mlPredictionsByProductId={mlPredictionsByProductId}
         onClose={() => {
           setIsReorderQueueOpen(false)
           setQueueFocusProduct(null)

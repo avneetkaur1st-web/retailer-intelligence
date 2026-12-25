@@ -5,7 +5,8 @@ import type { CoverageStatus } from './coverage.ts'
 import type { MarketSearchResult, UnavailableReason } from './types.ts'
 
 /** Always shown, whatever the result. */
-export const COVERAGE_NOTICE = 'This list comes from public data and does not include every business.'
+export const COVERAGE_NOTICE =
+  'Business listings © OpenStreetMap contributors (public data; listings may be incomplete).'
 
 export const LIMITED_DATA_MESSAGE =
   'Limited data: we know only a few businesses here. Many local shops may be missing.'

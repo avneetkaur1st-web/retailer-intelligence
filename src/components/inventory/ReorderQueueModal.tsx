@@ -10,6 +10,8 @@ import {
   XCircle,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ProductMlPrediction } from '../../ml/mlInference.ts'
+import { buildPurchaseDecisionGuidance } from '../../ml/mlInventoryIntelligence.ts'
 import type {
   ProductRecord,
   ReceiveReorderRpcResult,
@@ -63,6 +65,8 @@ export interface ReorderQueueModalProps {
     product: ProductRecord,
   ) => Promise<{ error: string | null }>
   onClose: () => void
+  /** Optional Dead-Stock v2 ML predictions for non-blocking purchase decision support. */
+  mlPredictionsByProductId?: ReadonlyMap<string, ProductMlPrediction>
 }
 
 const STATUS_BADGE_MAP: Record<
@@ -103,6 +107,7 @@ export function ReorderQueueModal({
   onReceiveReorder,
   onReactivateProduct,
   onClose,
+  mlPredictionsByProductId,
 }: ReorderQueueModalProps) {
   const [filter, setFilter] = useState<ReorderQueueFilter>('active')
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -506,6 +511,12 @@ export function ReorderQueueModal({
             const isRowBusy = busyRowId === item.id
             const isRowEditing = editingId === item.id
             const isRowReceiving = receivingId === item.id
+            const purchaseGuidance =
+              isEditable && mlPredictionsByProductId
+                ? buildPurchaseDecisionGuidance(
+                    mlPredictionsByProductId.get(item.productId),
+                  )
+                : null
 
             return (
               <article
@@ -519,10 +530,56 @@ export function ReorderQueueModal({
                         {product?.sku ?? 'No SKU'}
                       </span>
                       <Badge variant={badge.variant}>{badge.label}</Badge>
+                      {purchaseGuidance?.available ? (
+                        <>
+                          <Badge
+                            variant={
+                              purchaseGuidance.cautionLevel === 'high'
+                                ? 'error'
+                                : purchaseGuidance.cautionLevel === 'medium'
+                                  ? 'warning'
+                                  : 'success'
+                            }
+                          >
+                            ML: {purchaseGuidance.headline}
+                          </Badge>
+                          {purchaseGuidance.shortHistoryBadge ? (
+                            <Badge variant="neutral">
+                              {purchaseGuidance.shortHistoryBadge}
+                            </Badge>
+                          ) : null}
+                        </>
+                      ) : purchaseGuidance ? (
+                        <Badge variant="neutral">ML risk unavailable</Badge>
+                      ) : null}
                       {isArchivedProduct ? (
                         <Badge variant="neutral">Archived</Badge>
                       ) : null}
                     </div>
+                    {purchaseGuidance &&
+                    (purchaseGuidance.cautionLevel === 'high' ||
+                      purchaseGuidance.cautionLevel === 'medium') ? (
+                      <div className="mt-gutter-xs rounded bg-surface-container/80 border border-outline-variant px-gutter-sm py-gutter-xs flex items-start gap-gutter-xs">
+                        <AlertTriangle
+                          className={`w-4 h-4 shrink-0 mt-0.5 ${
+                            purchaseGuidance.cautionLevel === 'high'
+                              ? 'text-error'
+                              : 'text-warning'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <p className="font-body text-body-sm text-on-surface">
+                          <strong>Purchase decision support:</strong>{' '}
+                          {purchaseGuidance.detail}
+                          {purchaseGuidance.predictedWeeklyDemand !== null
+                            ? ` Forecast: ${purchaseGuidance.predictedWeeklyDemand} ${product?.unitLabel ?? 'units'}/wk.`
+                            : ''}
+                          {purchaseGuidance.historyCaveat
+                            ? ` (${purchaseGuidance.historyCaveat})`
+                            : ''}
+                        </p>
+                      </div>
+                    ) : null}
                     <h4 className="font-title text-title-md text-on-surface mt-gutter-xs">
                       {product?.productName ?? 'Unavailable product'}
                     </h4>

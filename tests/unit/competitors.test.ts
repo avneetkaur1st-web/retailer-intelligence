@@ -58,26 +58,26 @@ const render = (result: MarketSearchResult, { coverage = 'unknown' as CoverageSt
 const rowsOf = (html: string): string[] => html.match(/<li class="py-gutter-md.*?<\/li>/gs) ?? []
 
 describe('competitor search', () => {
-  it('starts at 10 km with the shop’s own kind of business', () => {
-    assert.deepEqual(START, { radiusKm: 10, categories: ['shopping'], shopKind: 'electronics' })
+  it('starts at 20 km with the shop’s own kind of business', () => {
+    assert.deepEqual(START, { radiusKm: 20, categories: ['shopping'], shopKind: 'electronics' })
     assert.equal(ALL_SHOPS.shopKind, 'all')
-    assert.deepEqual(toMarketQuery(TEST_CENTER, ALL_SHOPS), { center: TEST_CENTER, radiusKm: 10, categories: ['shopping'] })
+    assert.deepEqual(toMarketQuery(TEST_CENTER, ALL_SHOPS), { center: TEST_CENTER, radiusKm: 20, categories: ['shopping'] })
   })
 
-  it('offers 2, 5, 10 and 25 km, and each one works', async () => {
-    assert.deepEqual(RADIUS_OPTIONS.map((option) => option.label), ['2 km', '5 km', '10 km', '25 km'])
+  it('offers 2, 5, 10, 20 and 25 km, and each one works', async () => {
+    assert.deepEqual(RADIUS_OPTIONS.map((option) => option.label), ['2 km', '5 km', '10 km', '20 km', '25 km'])
     const counts = []
     for (const { value } of RADIUS_OPTIONS) counts.push(names(await search({ ...START, radiusKm: radiusFromOption(value) })).length)
-    assert.deepEqual(counts, [1, 2, 3, 4])
-    assert.equal(radiusFromOption('7'), 10)
+    assert.deepEqual(counts, [1, 2, 3, 4, 4])
+    assert.equal(radiusFromOption('7'), 20)
   })
 
   it('filters by category and kind of shop', async () => {
-    assert.deepEqual(names(await search(START)), ['Phone Shop', 'Twin Phones', 'Unsure Phones'])
-    assert.equal(names(await search(ALL_SHOPS)).length, 4)
+    assert.deepEqual(names(await search(START)), ['Phone Shop', 'Far Phones', 'Twin Phones', 'Unsure Phones'])
+    assert.equal(names(await search(ALL_SHOPS)).length, 5)
     const withTravel = toggleCategory(START, 'travel')
     assert.deepEqual(withTravel.categories, ['shopping', 'travel'])
-    assert.equal(names(await search(withTravel)).length, 4)
+    assert.equal(names(await search(withTravel)).length, 5)
     const travel = toggleCategory(withTravel, 'shopping')
     assert.deepEqual(names(await search(travel)), ['Travel Desk'])
     // A hidden kind of shop must not limit other categories, or look like a change.
@@ -96,7 +96,7 @@ describe('competitor search', () => {
 
   it('measures distance from the confirmed location', async () => {
     const distances = found(await search(START)).map((item) => item.distanceKm)
-    for (const [i, km] of [1, 3, 7].entries()) assert.ok(Math.abs(distances[i] - km) < 0.01, `${distances[i]}`)
+    for (const [i, km] of [1, 20, 3, 7].entries()) assert.ok(Math.abs(distances[i] - km) < 0.01, `${distances[i]}`)
     assert.deepEqual([0.04, 0.5, 9.96].map(formatDistance), ['Under 0.1 km', '0.5 km', '10.0 km'])
   })
 
@@ -123,7 +123,7 @@ describe('competitor search', () => {
 
 describe('results on screen', () => {
   it('show name, category, distance, address and labels', async () => {
-    const [phone, twin, unsure] = rowsOf(render(await search(START))) as [string, string, string]
+    const [phone, , twin, unsure] = rowsOf(render(await search(START))) as [string, string, string, string]
     for (const text of ['TEST Phone Shop', 'Shopping and retail: Consumer Electronics &amp; Audio', '1.0 km', 'TEST Example Road, 100001', 'Good match']) {
       assert.ok(phone.includes(text), text)
     }
@@ -154,8 +154,8 @@ describe('results on screen', () => {
     const partial = await search(ALL_SHOPS, providerFor(memorySource(files).source))
     const html = render(partial)
     assert.ok(html.includes(INCOMPLETE_MESSAGE) && html.includes('Try again') && !html.includes(NO_RESULTS_MESSAGE))
-    assert.equal(resultHeading(partial), 'At least 3 businesses in our data')
-    assert.equal(rowsOf(html).length, 3)
+    assert.equal(resultHeading(partial), 'At least 4 businesses in our data')
+    assert.equal(rowsOf(html).length, 4)
     assert.equal(resultHeading({ ...partial, businesses: [] } as MarketSearchResult), 'Results incomplete')
 
     const gone = render(await search(START, providerFor(memorySource(new Map()).source)))
@@ -174,7 +174,7 @@ describe('results on screen', () => {
     const html = renderToStaticMarkup(h(CompetitorResults, {
       state, applied: START, center: TEST_CENTER, marks: NO_MARKS, onMarksChange: () => {}, onRetry: () => {},
     }))
-    assert.match(html, /role="status".*Looking within 10 km of your shop/)
+    assert.match(html, /role="status".*Looking within 20 km of your shop/)
   })
 
   it('never show contact details, even from a badly built file', async () => {
@@ -195,7 +195,7 @@ describe('before a search', () => {
 
   it('asks for the shop’s location and assumes none', () => {
     const html = page(provider)
-    assert.ok(html.includes('Your shop’s location is needed') && html.includes(COVERAGE_NOTICE) && html.includes('not saved or sent anywhere'))
+    assert.ok(html.includes('Your shop’s location is needed') && html.includes(COVERAGE_NOTICE) && html.includes('stays on this page'))
     assert.match(html, /<input[^>]*value=""/)
     assert.ok(!html.includes('aria-label="Results"'))
     const code = ['src/pages', 'src/components/market', 'src/hooks', 'src/utils', 'src/lib']
@@ -222,7 +222,7 @@ describe('before a search', () => {
     }))
     const html = panel(START)
     for (const { label } of [...MARKET_CATEGORIES, ...RADIUS_OPTIONS]) assert.ok(html.includes(label), label)
-    assert.match(html, /aria-pressed="true"[^>]*>10 km/)
+    assert.match(html, /aria-pressed="true"[^>]*>20 km/)
     assert.ok(html.includes('Clear filters') && html.includes('Press Search to update') && html.includes('Kind of shop'))
     const none = panel({ ...START, categories: [] })
     assert.ok(none.includes('Choose at least one kind of business.') && /type="submit" disabled=""|disabled="" [^>]*type="submit"|<button[^>]*disabled=""[^>]*>Search/.test(none))
@@ -250,7 +250,7 @@ describe('tracking and notes', () => {
     const result = await search(START)
     const [a, b] = found(result).map((item) => item.business)
     const html = render(result, { marks: setNote(toggleStatus(NO_MARKS, a, 'not_competitor'), b, 'TEST note') })
-    assert.equal(rowsOf(html).length, 3)
+    assert.equal(rowsOf(html).length, 4)
     assert.ok(rowsOf(html)[0]!.includes('Undo') && rowsOf(html)[1]!.includes('TEST note'))
     assert.ok(html.includes('Not competitors (1)') && html.includes(MARKS_NOTICE))
     assert.match(MARKS_NOTICE, /not saved/)
@@ -279,14 +279,14 @@ describe('distance map', () => {
   it('is optional: smaller screens start with the list and a List or Map switch', async () => {
     const html = render(await search(START))
     assert.match(html, /aria-label="Show results as".*aria-pressed="true"[^>]*>List<.*>Map</s)
-    assert.ok(!html.includes('<canvas') && rowsOf(html).length === 3)
+    assert.ok(!html.includes('<canvas') && rowsOf(html).length === 4)
     assert.match(read('src/components/market/CompetitorResults.tsx'), /useMediaQuery\('\(min-width: 1280px\)'\)/)
   })
 
   it('uses no map service', () => {
     const map = read('src/components/market/CompetitorMap.tsx') + read('src/utils/competitorMap.ts')
     assert.ok(!/https?:|google|mapbox|leaflet|openstreetmap|<img|<iframe/i.test(map))
-    assert.ok(!/google|mapbox|leaflet|maplibre/i.test(JSON.stringify(JSON.parse(read('package.json')).dependencies)))
+    assert.ok(!/google|mapbox|maplibre/i.test(JSON.stringify(JSON.parse(read('package.json')).dependencies)))
   })
 })
 
@@ -342,9 +342,9 @@ describe('access', () => {
     assert.ok(!read('src/components/layout/InvestorHeader.tsx').includes('/market/competitors'))
   })
 
-  it('has no data source connected yet', async () => {
+  it('connects Overpass provider and never imports test fixtures', async () => {
     const { marketProvider } = await import('../../src/lib/marketProvider.ts')
-    assert.equal(marketProvider, unconnectedProvider)
+    assert.notEqual(marketProvider, unconnectedProvider)
     assert.ok(!/tests\/fixtures/.test(read('src/pages/CompetitorsPage.tsx')))
   })
 

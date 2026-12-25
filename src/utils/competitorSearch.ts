@@ -9,7 +9,7 @@ import {
 import type { BusinessCategory } from '../types/business.ts'
 import { BUSINESS_CATEGORY_OPTIONS } from './businessValidation.ts'
 
-export const DEFAULT_RADIUS_KM: SearchRadiusKm = 10
+export const DEFAULT_RADIUS_KM: SearchRadiusKm = 20
 
 export const RADIUS_OPTIONS = SEARCH_RADII_KM.map((km) => ({ value: String(km), label: `${km} km` }))
 
