@@ -107,8 +107,11 @@ export function MlInventoryForecastPanel({
             <Badge variant="accent">ML Model Prediction</Badge>
           </div>
           <p className="font-body text-body-sm text-on-surface-variant">
-            Powered by the validated Dead-Stock v2 classifier (threshold{' '}
-            {decisionThreshold.toFixed(2)}) and 11-feature demand model trained on{' '}
+            Powered by the currency-invariant v4 LightGBM classifier (threshold{' '}
+            {decisionThreshold.toFixed(2)}) and{' '}
+            {TRAINED_MODELS.demand_model.features?.length ??
+              TRAINED_MODELS.features.length}
+            -feature demand model with P20–P80 ranges, trained on{' '}
             {TRAINED_MODELS.dataset.name}. Separate from rule-based checks above.
           </p>
         </div>
@@ -239,7 +242,9 @@ export function MlInventoryForecastPanel({
                 {totalWeeklyUnits.toLocaleString('en-IN')} units
               </span>
               <span className="font-label text-label-sm text-on-surface-variant block">
-                11-feature demand model
+                {TRAINED_MODELS.demand_model.features?.length ??
+                  TRAINED_MODELS.features.length}
+                -feature LightGBM demand model
               </span>
             </div>
           </div>
@@ -320,25 +325,42 @@ export function MlInventoryForecastPanel({
               </p>
               <p className="tabular-nums">
                 <strong>
-                  Demand model ({TRAINED_MODELS.demand_model.model_name}, 11
-                  features):
+                  Demand model ({TRAINED_MODELS.demand_model.model_name},{' '}
+                  {TRAINED_MODELS.demand_model.features?.length ??
+                    TRAINED_MODELS.features.length}{' '}
+                  features
+                  {TRAINED_MODELS.currency_invariant
+                    ? ', currency-invariant'
+                    : ''}
+                  ):
                 </strong>{' '}
                 Test MAE {demandMetrics.mae} units/wk • RMSE{' '}
-                {demandMetrics.rmse} • MAPE (non-zero){' '}
-                {demandMetrics.mape_nonzero_pct}% • WAPE{' '}
-                {demandMetrics.wape_pct}%
+                {demandMetrics.rmse} • WAPE {demandMetrics.wape_pct}% • sMAPE{' '}
+                {demandMetrics.smape_pct}% • MAPE (non-zero){' '}
+                {demandMetrics.mape_nonzero_pct}%
+                {TRAINED_MODELS.demand_model.type === 'lgbm_regressor' &&
+                TRAINED_MODELS.demand_model.interval_metrics
+                  ? ` • P20–P80 coverage ${TRAINED_MODELS.demand_model.interval_metrics.empirical_coverage_pct}%`
+                  : ''}
               </p>
               <p className="tabular-nums">
                 <strong>
                   Dead-stock classifier (
                   {TRAINED_MODELS.dead_stock_model.model_name},{' '}
-                  {TRAINED_MODELS.dead_stock_model.features?.length ?? 19}{' '}
+                  {TRAINED_MODELS.dead_stock_model.features?.length ??
+                    TRAINED_MODELS.features.length}{' '}
                   features, threshold {decisionThreshold.toFixed(2)}):
                 </strong>{' '}
                 Test Accuracy {(deadStockMetrics.accuracy * 100).toFixed(1)}% •
                 Precision {(deadStockMetrics.precision * 100).toFixed(1)}% •
                 Recall {(deadStockMetrics.recall * 100).toFixed(1)}% • F1{' '}
                 {(deadStockMetrics.f1 * 100).toFixed(1)}%
+                {typeof deadStockMetrics.roc_auc === 'number'
+                  ? ` • ROC-AUC ${deadStockMetrics.roc_auc.toFixed(4)}`
+                  : ''}
+                {typeof deadStockMetrics.pr_auc === 'number'
+                  ? ` • PR-AUC ${deadStockMetrics.pr_auc.toFixed(4)}`
+                  : ''}
               </p>
               <p>
                 Inventory values are calculated strictly from actual on-hand
@@ -423,8 +445,19 @@ export function MlInventoryForecastPanel({
                             {rec.product.unitLabel} • Unsold:{' '}
                             {rec.product.unsoldDays}d • Forecast:{' '}
                             {rec.prediction.predictedWeeklyDemand}{' '}
-                            {rec.product.unitLabel}/wk
+                            {rec.product.unitLabel}/wk (range{' '}
+                            {rec.prediction.predictedWeeklyDemandLow}–
+                            {rec.prediction.predictedWeeklyDemandHigh})
                           </p>
+                          {rec.prediction.riskReasons.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {rec.prediction.riskReasons.map((reason) => (
+                                <Badge key={reason} variant="neutral">
+                                  {reason}
+                                </Badge>
+                              ))}
+                            </div>
+                          ) : null}
                           <p className="font-body text-body-sm text-on-surface">
                             {rec.recommendationText}
                           </p>
@@ -489,9 +522,15 @@ export function MlInventoryForecastPanel({
                         >
                           {item.product.productName}
                         </button>
-                        <Badge variant={risk.variant}>
-                          {risk.label} ({probPct}%)
-                        </Badge>
+                        {item.isLikelyStockout ? (
+                          <Badge variant="warning">
+                            Out of stock (not dead stock)
+                          </Badge>
+                        ) : (
+                          <Badge variant={risk.variant}>
+                            {risk.label} ({probPct}%)
+                          </Badge>
+                        )}
                         {!item.hasVerifiedSalesHistory ? (
                           <Badge variant="neutral">Limited POS history</Badge>
                         ) : item.isHistoryTruncated ? (
@@ -507,11 +546,22 @@ export function MlInventoryForecastPanel({
                           {item.predictedWeeklyDemand} {item.product.unitLabel}
                           /wk
                         </span>{' '}
-                        ({item.predicted4WeekDemand}/4wk)
+                        (range {item.predictedWeeklyDemandLow}–
+                        {item.predictedWeeklyDemandHigh} •{' '}
+                        {item.predicted4WeekDemand}/4wk)
                         {item.estimatedDaysOfCover !== null
                           ? ` • Est. cover: ~${item.estimatedDaysOfCover}d`
                           : ''}
                       </p>
+                      {item.riskReasons.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {item.riskReasons.map((reason) => (
+                            <Badge key={reason} variant="neutral">
+                              {reason}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                     <Button
                       variant="secondary"

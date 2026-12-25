@@ -5,13 +5,13 @@ import type {
 } from './mlInference.ts'
 
 /**
- * UI risk bands built around the frozen Dead-Stock v2 classifier threshold (0.33):
- * - high:   probability >= 0.33 (classifier positive class = 1; unchanged model threshold)
- * - medium: probability >= 0.20 and < 0.33 (approaching the 0.33 threshold)
- * - low:    probability < 0.20
+ * UI risk bands built around the frozen Dead-Stock v4 currency-invariant classifier threshold (0.34):
+ * - high:   probability >= threshold (classifier positive class = 1)
+ * - medium: probability >= 0.6 * threshold and < threshold (approaching threshold)
+ * - low:    probability < 0.6 * threshold
  */
 export const ML_UI_RISK_BANDS_NOTE =
-  'Model threshold: 0.33 (High risk >= 33%, Moderate risk 20%–32%, Low risk < 20%).'
+  'Model threshold: 0.34 (High risk >= 34%, Moderate risk 20%–33%, Low risk < 20%).'
 
 export interface SmartClearanceRecommendation {
   readonly product: ProductRecord
@@ -45,6 +45,7 @@ export interface InventoryRiskSummary {
   readonly highRiskCount: number
   readonly mediumRiskCount: number
   readonly lowRiskCount: number
+  readonly stockoutCount: number
   readonly highRiskPct: number
   readonly mediumRiskPct: number
   readonly lowRiskPct: number
@@ -142,7 +143,7 @@ export function buildSmartClearanceRecommendations(
   const items: SmartClearanceRecommendation[] = []
 
   for (const pred of predictions) {
-    if (!pred.isPredictedDeadStock) continue
+    if (!pred.isPredictedDeadStock || pred.isLikelyStockout) continue
     if (!(pred.product.currentStock > 0)) continue
     if (seen.has(pred.product.id)) continue
     seen.add(pred.product.id)
@@ -184,7 +185,7 @@ export function buildPurchaseDecisionGuidance(
       predictedWeeklyDemand: null,
       headline: 'ML risk unavailable',
       detail:
-        'No Dead-Stock v2 prediction is available for this item (archived or non-POS SKU).',
+        'No Dead-Stock ML prediction is available for this item (archived or non-POS SKU).',
       historyCaveat: null,
       shortHistoryBadge: null,
     }
@@ -193,6 +194,21 @@ export function buildPurchaseDecisionGuidance(
   const probPct = Math.round(prediction.deadStockProbability * 100)
   const caveat = formatPredictionHistoryCaveat(prediction)
   const shortHistoryBadge = formatShortHistoryBadge(prediction)
+
+  if (prediction.isLikelyStockout) {
+    return {
+      available: true,
+      cautionLevel: 'low',
+      riskTier: 'low',
+      probabilityPercent: probPct,
+      predictedWeeklyDemand: prediction.predictedWeeklyDemand,
+      headline: 'Out of stock — replenishment needed',
+      detail:
+        'Recent zero sales are likely caused by a stockout rather than weak demand. Replenishing helps prevent lost sales.',
+      historyCaveat: caveat,
+      shortHistoryBadge,
+    }
+  }
 
   if (prediction.isPredictedDeadStock) {
     return {
@@ -210,6 +226,7 @@ export function buildPurchaseDecisionGuidance(
   }
 
   if (prediction.deadStockRiskTier === 'medium') {
+    const thresholdPct = Math.round(prediction.decisionThreshold * 100)
     return {
       available: true,
       cautionLevel: 'medium',
@@ -218,7 +235,7 @@ export function buildPurchaseDecisionGuidance(
       predictedWeeklyDemand: prediction.predictedWeeklyDemand,
       headline: `Moderate dead-stock risk (${probPct}%)`,
       detail:
-        'Approaching the 33% dead-stock threshold. Consider smaller reorder quantities until demand stabilizes.',
+        `Approaching the ${thresholdPct}% dead-stock threshold. Consider smaller reorder quantities until demand stabilizes.`,
       historyCaveat: caveat,
       shortHistoryBadge,
     }
@@ -255,6 +272,7 @@ export function computeInventoryRiskSummary(
   let highRiskCount = 0
   let mediumRiskCount = 0
   let lowRiskCount = 0
+  let stockoutCount = 0
   let highRiskCostSum = 0
   let totalEvaluatedCostSum = 0
   let highRiskMissingValuationCount = 0
@@ -268,6 +286,7 @@ export function computeInventoryRiskSummary(
 
     if (!pred.hasVerifiedSalesHistory) limitedHistoryCount += 1
     if (pred.isHistoryTruncated) truncatedHistoryCount += 1
+    if (pred.isLikelyStockout) stockoutCount += 1
 
     const valuation = computeActualStockCostValue(pred.product)
     if (valuation.value !== null) {
@@ -309,6 +328,7 @@ export function computeInventoryRiskSummary(
     highRiskCount,
     mediumRiskCount,
     lowRiskCount,
+    stockoutCount,
     highRiskPct,
     mediumRiskPct,
     lowRiskPct,

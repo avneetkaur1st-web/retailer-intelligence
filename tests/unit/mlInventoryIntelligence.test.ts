@@ -47,11 +47,17 @@ function makePred(
   return {
     product,
     predictedWeeklyDemand: 2.5,
+    predictedWeeklyDemandLow: 1.5,
+    predictedWeeklyDemandHigh: 4.0,
     predicted4WeekDemand: 10,
+    predicted4WeekDemandLow: 6,
+    predicted4WeekDemandHigh: 16,
     deadStockProbability: prob,
     isPredictedDeadStock,
+    isLikelyStockout: false,
     decisionThreshold: thr,
     deadStockRiskTier,
+    riskReasons: [],
     estimatedDaysOfCover: 28,
     hasVerifiedSalesHistory: true,
     observedSaleEvents: 4,
@@ -119,6 +125,16 @@ describe('Feature 2: Purchase Decision Support', () => {
     const unavail = buildPurchaseDecisionGuidance(undefined)
     assert.equal(unavail.available, false)
     assert.equal(unavail.cautionLevel, 'unavailable')
+
+    const stockout = buildPurchaseDecisionGuidance(
+      makePred(makeProduct({ currentStock: 0 }), {
+        isLikelyStockout: true,
+        isPredictedDeadStock: false,
+        deadStockProbability: 0.72,
+      }),
+    )
+    assert.equal(stockout.cautionLevel, 'low')
+    assert.match(stockout.headline, /out of stock/i)
   })
 })
 

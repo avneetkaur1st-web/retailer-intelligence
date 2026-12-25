@@ -1,0 +1,380 @@
+{
+  "generated_at_utc": "2026-12-25T08:44:50Z",
+  "schema_version": 4,
+  "methodology": "purged_chronological_4w_horizon_v4_56f_currency_invariant_2yr",
+  "dataset": {
+    "dataset_name": "UCI Machine Learning Repository \u2014 Online Retail II (ID 502, 2-Year)",
+    "source_url": "https://archive.ics.uci.edu/dataset/502/online+retail+ii",
+    "raw_transactions": 1067371,
+    "deduplicated_transactions": 1033036,
+    "cleaned_transactions": 1003417,
+    "unique_skus_cleaned": 4731,
+    "date_min": "2009-12-01",
+    "date_max": "2011-12-09",
+    "full_weeks_count": 102,
+    "eligible_skus": 4350,
+    "panel_rows_after_warmup": 358401,
+    "zero_demand_share_pct": 50.25
+  },
+  "features": [
+    "lag_1",
+    "lag_2",
+    "lag_3",
+    "lag_4",
+    "roll_mean_4w",
+    "roll_std_4w",
+    "roll_max_4w",
+    "roll_min_4w",
+    "roll_median_4w",
+    "nonzero_weeks_4w",
+    "days_since_last_sale",
+    "zero_streak_weeks",
+    "week_sin",
+    "week_cos",
+    "week_sin_2",
+    "week_cos_2",
+    "roll_mean_8w",
+    "roll_std_8w",
+    "roll_median_8w",
+    "nonzero_weeks_8w",
+    "demand_trend_4w_vs_8w",
+    "recent_momentum_2w_vs_4w",
+    "cv_4w",
+    "active_rate_8w",
+    "ewma_4w",
+    "ewma_8w",
+    "ewma_active_8w",
+    "tx_count_1w",
+    "tx_count_2w",
+    "tx_count_4w",
+    "tx_count_8w",
+    "tx_count_12w",
+    "ewma_tx_4w",
+    "ewma_tx_8w",
+    "tx_median_4w",
+    "tx_trend_4w_vs_8w",
+    "tx_trend_4w_vs_12w",
+    "avg_qty_per_tx_8w",
+    "expected_qty_from_tx",
+    "ratio_days_since_to_cadence",
+    "sku_age_weeks",
+    "roll_mean_12w",
+    "active_rate_12w",
+    "demand_trend_4w_vs_12w",
+    "roll_mean_26w",
+    "active_rate_26w",
+    "cum_active_rate",
+    "log_cum_mean_qty",
+    "log_cum_mean_tx",
+    "price_change_4w",
+    "price_ratio_to_store_median",
+    "log_price_ratio_to_store_median",
+    "price_pct_rank_in_store",
+    "sku_velocity_pct_rank_4w",
+    "store_momentum_4w_vs_8w",
+    "relative_momentum_vs_store"
+  ],
+  "leakage_check": {
+    "perturbation_cutoff": "2011-08-08",
+    "rows_checked": 290871,
+    "features_checked": 56,
+    "max_abs_feature_diff": 0.0,
+    "passed": true
+  },
+  "currency_invariance_check": {
+    "price_scale_factor": 105.0,
+    "rows_checked": 358401,
+    "features_checked": 56,
+    "max_abs_feature_diff": 7e-15,
+    "passed": true
+  },
+  "parity_check": {
+    "rows_checked": 100,
+    "max_reg_abs_diff": 2.141e-05,
+    "max_p20_abs_diff": 6.21e-06,
+    "max_p80_abs_diff": 1.337e-05,
+    "max_cls_abs_diff": 1.6e-07
+  },
+  "demand_forecasting": {
+    "target": "next_week_units_sold (7-day SKU demand)",
+    "model_id": "v4_56f_ci_lgb_sqrt_l2_l24_n220",
+    "validation_y2": {
+      "mae": 23.7592,
+      "rmse": 80.1057,
+      "mape_nonzero_pct": 139.68,
+      "wape_pct": 63.96,
+      "smape_pct": 77.56,
+      "n_samples": 22318,
+      "n_nonzero_actuals": 13480,
+      "n_zero_actuals_excluded_from_mape": 8838
+    },
+    "test_y2": {
+      "mae": 25.2808,
+      "rmse": 96.9181,
+      "mape_nonzero_pct": 116.99,
+      "wape_pct": 55.25,
+      "smape_pct": 70.66,
+      "n_samples": 26668,
+      "n_nonzero_actuals": 17555,
+      "n_zero_actuals_excluded_from_mape": 9113
+    },
+    "test_full_2yr": {
+      "mae": 19.6249,
+      "rmse": 85.3787,
+      "mape_nonzero_pct": 116.92,
+      "wape_pct": 55.26,
+      "smape_pct": 55.3,
+      "n_samples": 34364,
+      "n_nonzero_actuals": 17626,
+      "n_zero_actuals_excluded_from_mape": 16738
+    },
+    "prediction_intervals_p20_p80_test_y2": {
+      "nominal_coverage_pct": 60.0,
+      "empirical_coverage_pct": 73.22,
+      "mean_interval_width_units": 43.28,
+      "pinball_loss_p20": 7.0757,
+      "pinball_loss_p80": 12.7891
+    }
+  },
+  "dead_stock_classification": {
+    "target": "zero_sales_over_next_4_weeks (28-day dead-stock risk)",
+    "model_id": "v4_56f_ci_lgb_l24_n280_lr03",
+    "decision_threshold": 0.34,
+    "official_split": {
+      "horizon_weeks": 4,
+      "purge_applied": true,
+      "train_label_end_max": "2011-08-07",
+      "val_range": [
+        "2011-08-08",
+        "2011-08-29"
+      ],
+      "val_label_end_max": "2011-09-25",
+      "test_range": [
+        "2011-09-26",
+        "2011-11-07"
+      ],
+      "test_label_end_max": "2011-12-04"
+    },
+    "cv_mean_f1": 0.7433,
+    "cv_std_f1": 0.0192,
+    "per_fold_thresholds": [
+      0.32,
+      0.5,
+      0.34,
+      0.43,
+      0.32
+    ],
+    "folds": [
+      {
+        "fold": "fold_1_jan11",
+        "val_range": [
+          "2011-01-17",
+          "2011-02-07"
+        ],
+        "best_threshold": 0.32,
+        "accuracy": 0.8173,
+        "precision": 0.654,
+        "recall": 0.8658,
+        "f1": 0.7451,
+        "roc_auc": 0.9064,
+        "pr_auc": 0.8087,
+        "brier_score": 0.1138,
+        "log_loss": 0.3499,
+        "balanced_accuracy": 0.8307,
+        "mcc": 0.6215,
+        "confusion_matrix": {
+          "tn": 7454,
+          "fp": 1915,
+          "fn": 561,
+          "tp": 3619
+        },
+        "n_samples": 13549,
+        "positive_rate_pct": 30.85
+      },
+      {
+        "fold": "fold_2_mar11",
+        "val_range": [
+          "2011-03-07",
+          "2011-03-28"
+        ],
+        "best_threshold": 0.5,
+        "accuracy": 0.8541,
+        "precision": 0.715,
+        "recall": 0.8373,
+        "f1": 0.7713,
+        "roc_auc": 0.9252,
+        "pr_auc": 0.82,
+        "brier_score": 0.1029,
+        "log_loss": 0.3209,
+        "balanced_accuracy": 0.8492,
+        "mcc": 0.6697,
+        "confusion_matrix": {
+          "tn": 8074,
+          "fp": 1302,
+          "fn": 635,
+          "tp": 3267
+        },
+        "n_samples": 13278,
+        "positive_rate_pct": 29.39
+      },
+      {
+        "fold": "fold_3_may11",
+        "val_range": [
+          "2011-04-25",
+          "2011-05-16"
+        ],
+        "best_threshold": 0.34,
+        "accuracy": 0.8308,
+        "precision": 0.6818,
+        "recall": 0.8207,
+        "f1": 0.7448,
+        "roc_auc": 0.9077,
+        "pr_auc": 0.7967,
+        "brier_score": 0.1131,
+        "log_loss": 0.3489,
+        "balanced_accuracy": 0.8279,
+        "mcc": 0.6258,
+        "confusion_matrix": {
+          "tn": 7562,
+          "fp": 1493,
+          "fn": 699,
+          "tp": 3199
+        },
+        "n_samples": 12953,
+        "positive_rate_pct": 30.09
+      },
+      {
+        "fold": "fold_4_jun11",
+        "val_range": [
+          "2011-06-13",
+          "2011-07-04"
+        ],
+        "best_threshold": 0.43,
+        "accuracy": 0.845,
+        "precision": 0.6252,
+        "recall": 0.8235,
+        "f1": 0.7108,
+        "roc_auc": 0.9137,
+        "pr_auc": 0.7074,
+        "brier_score": 0.102,
+        "log_loss": 0.3158,
+        "balanced_accuracy": 0.8375,
+        "mcc": 0.6184,
+        "confusion_matrix": {
+          "tn": 8326,
+          "fp": 1452,
+          "fn": 519,
+          "tp": 2422
+        },
+        "n_samples": 12719,
+        "positive_rate_pct": 23.12
+      },
+      {
+        "fold": "fold_5_aug11_official",
+        "val_range": [
+          "2011-08-08",
+          "2011-08-29"
+        ],
+        "best_threshold": 0.32,
+        "accuracy": 0.862,
+        "precision": 0.6832,
+        "recall": 0.8184,
+        "f1": 0.7447,
+        "roc_auc": 0.9318,
+        "pr_auc": 0.8157,
+        "brier_score": 0.09,
+        "log_loss": 0.2837,
+        "balanced_accuracy": 0.8473,
+        "mcc": 0.6562,
+        "confusion_matrix": {
+          "tn": 8642,
+          "fp": 1220,
+          "fn": 584,
+          "tp": 2631
+        },
+        "n_samples": 13077,
+        "positive_rate_pct": 24.59
+      }
+    ],
+    "validation_y2": {
+      "accuracy": 0.8595,
+      "precision": 0.6504,
+      "recall": 0.7693,
+      "f1": 0.7048,
+      "roc_auc": 0.9226,
+      "pr_auc": 0.7618,
+      "brier_score": 0.0906,
+      "log_loss": 0.2839,
+      "balanced_accuracy": 0.8269,
+      "mcc": 0.6172,
+      "confusion_matrix": {
+        "tn": 8725,
+        "fp": 1138,
+        "fn": 635,
+        "tp": 2117
+      },
+      "n_samples": 12615,
+      "positive_rate_pct": 21.82
+    },
+    "test_y2": {
+      "accuracy": 0.8823,
+      "precision": 0.6601,
+      "recall": 0.8135,
+      "f1": 0.7288,
+      "roc_auc": 0.944,
+      "pr_auc": 0.8162,
+      "brier_score": 0.0724,
+      "log_loss": 0.2319,
+      "balanced_accuracy": 0.8562,
+      "mcc": 0.6605,
+      "confusion_matrix": {
+        "tn": 16632,
+        "fp": 1871,
+        "fn": 833,
+        "tp": 3634
+      },
+      "n_samples": 22970,
+      "positive_rate_pct": 19.45
+    },
+    "test_active180": {
+      "accuracy": 0.881,
+      "precision": 0.6501,
+      "recall": 0.8068,
+      "f1": 0.72,
+      "roc_auc": 0.9404,
+      "pr_auc": 0.789,
+      "brier_score": 0.0744,
+      "log_loss": 0.2376,
+      "balanced_accuracy": 0.8526,
+      "mcc": 0.6516,
+      "confusion_matrix": {
+        "tn": 16634,
+        "fp": 1882,
+        "fn": 837,
+        "tp": 3496
+      },
+      "n_samples": 22849,
+      "positive_rate_pct": 18.96
+    },
+    "test_full_2yr": {
+      "accuracy": 0.902,
+      "precision": 0.8305,
+      "recall": 0.9239,
+      "f1": 0.8747,
+      "roc_auc": 0.9704,
+      "pr_auc": 0.9479,
+      "brier_score": 0.0651,
+      "log_loss": 0.2216,
+      "balanced_accuracy": 0.9065,
+      "mcc": 0.7977,
+      "confusion_matrix": {
+        "tn": 16634,
+        "fp": 2073,
+        "fn": 837,
+        "tp": 10160
+      },
+      "n_samples": 29704,
+      "positive_rate_pct": 37.02
+    }
+  }
+}
