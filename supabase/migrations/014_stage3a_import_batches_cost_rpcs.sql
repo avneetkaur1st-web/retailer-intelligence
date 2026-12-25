@@ -1,9 +1,14 @@
 -- =============================================================================
 -- Migration: 014_stage3a_import_batches_cost_rpcs.sql
 -- Stage 3A (part 2 of 2): import-batch idempotency, product cost history and
--- the three approved RPCs.
+-- the approved stock, import, cost and reorder RPCs.
+--
+-- STATUS: LOCAL DRAFT. No installation or PostgreSQL run is recorded in this
+-- project. Needs its own database tests and an explicit approval first.
 --
 -- Prerequisites:
+--   - The application must already call the three reorder functions of scope 7:
+--     its older direct INSERT/UPDATE calls are refused after this migration.
 --   - 013_stage3a_inventory_hardening.sql has been applied (columns
 --     products.cost_revision / cost_updated_at, inventory_movements.
 --     idempotency_key / movement_seq / reference_type, shared append-only
@@ -13,11 +18,18 @@
 -- Scope (Phase 3A only):
 --   1. public.inventory_import_batches  (one row per idempotent import)
 --   2. public.product_cost_changes      (append-only unit_cost history)
---   3. Audit trigger: every products.unit_cost change writes one history row
+--   3. Audit triggers: every products.unit_cost change has one history row, and
+--      no session setting can suppress it. A history row cannot be committed for
+--      a cost revision that its product has not reached
 --   4. public.adjust_inventory_stock_v2(...)   idempotent stock adjustment
 --   5. public.import_inventory_batch_v2(...)   idempotent wrapper around the
---      unchanged legacy import_inventory_batch(...)
---   6. public.update_product_unit_cost(...)    idempotent cost change w/ reason
+--      legacy import_inventory_batch(...) as hardened by 013
+--   6. public.update_product_unit_cost(...)    idempotent cost change with a
+--      required reason (5 to 300 characters)
+--   7. public.queue_reorder_item(...), public.amend_reorder_item(...) and
+--      public.transition_reorder_item(...): the only way for the application to
+--      create, edit, order or cancel a reorder. Direct INSERT and UPDATE on
+--      reorder_queue_items are revoked. Receiving stays receive_reorder_item()
 --
 -- Legacy RPC signatures are unchanged. New objects get explicit, minimal
 -- grants (Supabase default privileges for `postgres`-created objects are
@@ -32,6 +44,9 @@ SET LOCAL lock_timeout = '10s';
 -- -----------------------------------------------------------------------------
 DO $pre$
 BEGIN
+  IF CURRENT_USER <> 'postgres' THEN
+    RAISE EXCEPTION '014: postgres ownership is required.' USING ERRCODE = '42501';
+  END IF;
   IF (SELECT pg_catalog.count(*)
       FROM pg_catalog.pg_attribute AS a
       WHERE NOT a.attisdropped
@@ -44,6 +59,8 @@ BEGIN
     RAISE EXCEPTION '014: migration 013 must be applied first.' USING ERRCODE = 'P0001';
   END IF;
 
+  -- Checked before the costs: once 014 is installed, changed costs are normal and
+  -- a second run must still be reported as a second run.
   IF pg_catalog.to_regclass('public.inventory_import_batches') IS NOT NULL
      OR pg_catalog.to_regclass('public.product_cost_changes') IS NOT NULL
      OR EXISTS (
@@ -51,9 +68,18 @@ BEGIN
        JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
        WHERE n.nspname = 'public'
          AND p.proname IN ('adjust_inventory_stock_v2', 'import_inventory_batch_v2',
-                           'update_product_unit_cost', 'log_product_cost_change')
+                           'update_product_unit_cost', 'write_product_cost_change',
+                           'check_cost_change_revision_reached', 'check_product_cost_transition',
+                           'check_import_movement_batch', 'queue_reorder_item',
+                           'amend_reorder_item', 'transition_reorder_item')
      ) THEN
     RAISE EXCEPTION '014: one or more Phase 3A objects already exist; refusing to re-apply.'
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  -- 013 must come directly before 014; never fabricate missing audit rows.
+  IF EXISTS (SELECT 1 FROM public.products WHERE cost_revision <> 1) THEN
+    RAISE EXCEPTION '014: costs changed since 013 without the audit schema; reconcile before proceeding.'
       USING ERRCODE = 'P0001';
   END IF;
 END
@@ -102,12 +128,17 @@ CREATE INDEX idx_inventory_import_batches_business_created
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.product_cost_changes (
   id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
-  business_id uuid NOT NULL REFERENCES public.businesses(id) ON DELETE RESTRICT,
+  -- No direct FK to businesses: product_cost_changes_product_business_fk below
+  -- already guarantees the business. A direct FK would lock the business row
+  -- after the product row, which can deadlock with an import.
+  business_id uuid NOT NULL,
   product_id uuid NOT NULL,
-  cost_revision bigint NOT NULL,
-  old_unit_cost numeric(12,2) NOT NULL,
-  new_unit_cost numeric(12,2) NOT NULL,
+  cost_revision_before bigint NOT NULL,
+  cost_revision_after bigint NOT NULL,
+  unit_cost_before numeric(12,2) NOT NULL,
+  unit_cost_after numeric(12,2) NOT NULL,
   change_source text NOT NULL,
+  source_reference_id uuid,
   reason text,
   idempotency_key uuid,
   request_fingerprint text,
@@ -118,16 +149,17 @@ CREATE TABLE public.product_cost_changes (
     FOREIGN KEY (product_id, business_id)
     REFERENCES public.products(id, business_id)
     ON DELETE RESTRICT,
-  CONSTRAINT product_cost_changes_revision_unique UNIQUE (product_id, cost_revision),
-  CONSTRAINT product_cost_changes_revision_check CHECK (cost_revision >= 1),
+  CONSTRAINT product_cost_changes_revision_unique UNIQUE (product_id, cost_revision_after),
+  -- Revision 1 is the starting cost (013), so the first change is revision 2.
+  CONSTRAINT product_cost_changes_revision_check CHECK (cost_revision_before >= 1 AND cost_revision_after = cost_revision_before + 1),
   CONSTRAINT product_cost_changes_cost_range_check
     CHECK (
-      old_unit_cost >= 0 AND old_unit_cost <= 999999999.99
-      AND new_unit_cost >= 0 AND new_unit_cost <= 999999999.99
-      AND old_unit_cost <> new_unit_cost
+      unit_cost_before >= 0 AND unit_cost_before <= 999999999.99
+      AND unit_cost_after >= 0 AND unit_cost_after <= 999999999.99
+      AND unit_cost_before <> unit_cost_after
     ),
   CONSTRAINT product_cost_changes_source_check
-    CHECK (change_source IN ('update_product_unit_cost', 'inventory_import', 'direct_update', 'trusted_function')),
+    CHECK (change_source IN ('update_product_unit_cost', 'inventory_import')),
   CONSTRAINT product_cost_changes_reason_len_check
     CHECK (reason IS NULL OR pg_catalog.char_length(reason) <= 300),
   CONSTRAINT product_cost_changes_idempotency_pair_check
@@ -135,7 +167,30 @@ CREATE TABLE public.product_cost_changes (
   CONSTRAINT product_cost_changes_fingerprint_check
     CHECK (request_fingerprint IS NULL OR request_fingerprint ~ '^[0-9a-f]{64}$'),
   CONSTRAINT product_cost_changes_rpc_key_check
-    CHECK (change_source <> 'update_product_unit_cost' OR idempotency_key IS NOT NULL)
+    CHECK (
+      (change_source = 'update_product_unit_cost' AND idempotency_key IS NOT NULL AND source_reference_id IS NULL)
+      OR (change_source = 'inventory_import' AND idempotency_key IS NULL AND source_reference_id IS NOT NULL)
+    ),
+  -- Surrounding whitespace and invisible characters do not count towards the
+  -- length. Same patterns as update_product_unit_cost(); keep them identical.
+  CONSTRAINT product_cost_changes_rpc_reason_check
+    CHECK (
+      change_source <> 'update_product_unit_cost'
+      OR (
+        reason IS NOT NULL
+        AND pg_catalog.char_length(
+          pg_catalog.regexp_replace(
+            pg_catalog.regexp_replace(
+              reason,
+              '[\u0001-\u0008\u000E-\u001F\u007F-\u0084\u0086-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0]',
+              '', 'g'
+            ),
+            '^[[:space:]\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+|[[:space:]\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+$',
+            '', 'g'
+          )
+        ) BETWEEN 5 AND 300
+      )
+    )
 );
 
 ALTER TABLE public.product_cost_changes OWNER TO postgres;
@@ -143,6 +198,15 @@ ALTER TABLE public.product_cost_changes OWNER TO postgres;
 CREATE UNIQUE INDEX idx_product_cost_changes_business_idempotency
   ON public.product_cost_changes (business_id, idempotency_key)
   WHERE idempotency_key IS NOT NULL;
+
+-- A batch may change several products, but each SKU appears once per batch.
+CREATE UNIQUE INDEX idx_product_cost_changes_import_product
+  ON public.product_cost_changes (source_reference_id, product_id)
+  WHERE change_source = 'inventory_import';
+
+CREATE INDEX idx_product_cost_changes_source
+  ON public.product_cost_changes (change_source, source_reference_id)
+  WHERE source_reference_id IS NOT NULL;
 
 CREATE INDEX idx_product_cost_changes_business_created
   ON public.product_cost_changes (business_id, created_at DESC);
@@ -185,60 +249,162 @@ GRANT SELECT ON TABLE public.inventory_import_batches TO authenticated, service_
 GRANT SELECT ON TABLE public.product_cost_changes TO authenticated, service_role;
 
 -- -----------------------------------------------------------------------------
--- 4. Cost-change audit trigger (every unit_cost change => one history row)
+-- 4. Private writer and two-way deferred cost-history validation
 -- -----------------------------------------------------------------------------
--- SECURITY DEFINER so direct product edits by `authenticated` can append the
--- audit row without any INSERT grant. The real actor is captured by the
--- SECURITY INVOKER BEFORE trigger from 013 (ri.cost_change_actor).
--- update_product_unit_cost() writes its own richer row and suppresses this one.
-CREATE FUNCTION public.log_product_cost_change()
+-- The trusted administrative boundary includes arbitrary postgres-owned code.
+-- No caller-controlled session setting is used to authorise or label a write.
+-- Public RPCs validate, lock, update cost, then call this single private writer.
+CREATE FUNCTION public.write_product_cost_change(
+  p_business_id uuid, p_product_id uuid, p_before numeric, p_after numeric,
+  p_revision_before bigint, p_revision_after bigint, p_source text,
+  p_source_reference_id uuid, p_reason text, p_idempotency_key uuid,
+  p_request_fingerprint text, p_created_by uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+  v_id uuid;
+BEGIN
+  IF CURRENT_USER <> 'postgres' THEN
+    RAISE EXCEPTION 'Private cost writer requires the trusted database identity.' USING ERRCODE = '42501';
+  END IF;
+  IF p_before IS NULL OR p_after IS NULL OR p_before = p_after
+     OR NOT (p_before BETWEEN 0 AND 999999999.99 AND p_after BETWEEN 0 AND 999999999.99)
+     OR p_before <> pg_catalog.round(p_before, 2) OR p_after <> pg_catalog.round(p_after, 2)
+     OR NOT EXISTS (
+       SELECT 1 FROM public.products AS p
+       WHERE p.id = p_product_id AND p.business_id = p_business_id
+         AND p.unit_cost = p_after AND p.cost_revision = p_revision_after
+     ) THEN
+    RAISE EXCEPTION 'Cost history must match a genuine stored cost transition.' USING ERRCODE = '23514';
+  END IF;
+  INSERT INTO public.product_cost_changes (
+    business_id, product_id, unit_cost_before, unit_cost_after,
+    cost_revision_before, cost_revision_after, change_source, source_reference_id,
+    reason, idempotency_key, request_fingerprint, created_by
+  ) VALUES (
+    p_business_id, p_product_id, p_before, p_after,
+    p_revision_before, p_revision_after, p_source, p_source_reference_id,
+    p_reason, p_idempotency_key, p_request_fingerprint, p_created_by
+  ) RETURNING id INTO v_id;
+  RETURN v_id;
+END;
+$$;
+ALTER FUNCTION public.write_product_cost_change(uuid,uuid,numeric,numeric,bigint,bigint,text,uuid,text,uuid,text,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.write_product_cost_change(uuid,uuid,numeric,numeric,bigint,bigint,text,uuid,text,uuid,text,uuid)
+  FROM PUBLIC, anon, authenticated, service_role;
+
+-- Product -> history: validate the exact OLD/NEW transition, not just the
+-- product's latest revision (several changes can occur in one transaction).
+CREATE FUNCTION public.check_product_cost_transition()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.product_cost_changes AS c
+    WHERE c.product_id = NEW.id AND c.business_id = NEW.business_id
+      AND c.cost_revision_before = OLD.cost_revision AND c.cost_revision_after = NEW.cost_revision
+      AND c.unit_cost_before = OLD.unit_cost AND c.unit_cost_after = NEW.unit_cost
+  ) THEN
+    RAISE EXCEPTION 'Product cost transition lacks its exact audit entry.'
+      USING ERRCODE = '23514', CONSTRAINT = TG_NAME;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+ALTER FUNCTION public.check_product_cost_transition() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.check_product_cost_transition() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE CONSTRAINT TRIGGER products_cost_transition_logged
+  AFTER UPDATE ON public.products
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (OLD.unit_cost IS DISTINCT FROM NEW.unit_cost OR OLD.cost_revision IS DISTINCT FROM NEW.cost_revision)
+  EXECUTE FUNCTION public.check_product_cost_transition();
+
+-- History -> product: no future revisions, no gaps, exact chain and current
+-- cost agreement. Every cost-changing import is tied to its persisted batch.
+CREATE FUNCTION public.check_cost_change_revision_reached()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  v_source text;
+  v_revision bigint;
+  v_cost numeric;
 BEGIN
-  IF COALESCE(pg_catalog.current_setting('ri.cost_change_logged_by_caller', true), '') = 'on' THEN
-    RETURN NULL;
+  SELECT p.cost_revision, p.unit_cost INTO v_revision, v_cost
+  FROM public.products AS p WHERE p.id = NEW.product_id AND p.business_id = NEW.business_id;
+  IF NOT FOUND OR v_revision < NEW.cost_revision_after
+     OR (v_revision = NEW.cost_revision_after AND v_cost IS DISTINCT FROM NEW.unit_cost_after)
+     OR (NEW.cost_revision_before > 1 AND NOT EXISTS (
+       SELECT 1 FROM public.product_cost_changes AS c
+       WHERE c.product_id = NEW.product_id AND c.cost_revision_after = NEW.cost_revision_before
+         AND c.unit_cost_after = NEW.unit_cost_before
+     ))
+     OR (v_revision > NEW.cost_revision_after AND NOT EXISTS (
+       SELECT 1 FROM public.product_cost_changes AS c
+       WHERE c.product_id = NEW.product_id AND c.cost_revision_before = NEW.cost_revision_after
+         AND c.unit_cost_before = NEW.unit_cost_after
+     ))
+     OR (NEW.change_source = 'inventory_import' AND NOT EXISTS (
+       SELECT 1 FROM public.inventory_import_batches AS b
+       WHERE b.id = NEW.source_reference_id AND b.business_id = NEW.business_id
+     )) THEN
+    RAISE EXCEPTION 'Cost history has no matching revision, cost chain or source batch.'
+      USING ERRCODE = '23514', CONSTRAINT = TG_NAME;
   END IF;
-
-  IF COALESCE(pg_catalog.current_setting('ri.cost_change_actor', true), '') = 'postgres' THEN
-    v_source := COALESCE(NULLIF(pg_catalog.current_setting('ri.cost_change_source', true), ''), 'trusted_function');
-    IF v_source NOT IN ('inventory_import', 'trusted_function') THEN
-      v_source := 'trusted_function';
-    END IF;
-  ELSE
-    v_source := 'direct_update';
-  END IF;
-
-  INSERT INTO public.product_cost_changes (
-    business_id, product_id, cost_revision, old_unit_cost, new_unit_cost,
-    change_source, created_by
-  )
-  VALUES (
-    NEW.business_id, NEW.id, NEW.cost_revision, OLD.unit_cost, NEW.unit_cost,
-    v_source, auth.uid()
-  );
-
   RETURN NULL;
 END;
 $$;
 
-ALTER FUNCTION public.log_product_cost_change() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.log_product_cost_change()
+ALTER FUNCTION public.check_cost_change_revision_reached() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.check_cost_change_revision_reached()
   FROM PUBLIC, anon, authenticated, service_role;
 
-CREATE TRIGGER trg_log_product_cost_change
-  AFTER UPDATE OF unit_cost ON public.products
+CREATE CONSTRAINT TRIGGER product_cost_changes_revision_reached
+  AFTER INSERT ON public.product_cost_changes
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW
-  WHEN (OLD.unit_cost IS DISTINCT FROM NEW.unit_cost)
-  EXECUTE FUNCTION public.log_product_cost_change();
+  EXECUTE FUNCTION public.check_cost_change_revision_reached();
+
+-- Only new import movements are checked. Historical references from before
+-- batch auditing are retained as-is; do not invent old batch headers.
+CREATE FUNCTION public.check_import_movement_batch()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.inventory_import_batches AS b
+    WHERE b.id = NEW.reference_id AND b.business_id = NEW.business_id
+  ) THEN
+    RAISE EXCEPTION 'Import movement requires a matching persisted batch.'
+      USING ERRCODE = '23514', CONSTRAINT = TG_NAME;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+ALTER FUNCTION public.check_import_movement_batch() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.check_import_movement_batch() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE CONSTRAINT TRIGGER inventory_import_movement_batch_exists
+  AFTER INSERT ON public.inventory_movements
+  DEFERRABLE INITIALLY IMMEDIATE
+  FOR EACH ROW WHEN (NEW.reference_type = 'inventory_import_batch')
+  EXECUTE FUNCTION public.check_import_movement_batch();
 
 -- -----------------------------------------------------------------------------
 -- 5. adjust_inventory_stock_v2 (idempotent; same rules as the legacy RPC)
--- Lock order: profiles (KEY SHARE) -> businesses (SHARE) -> products (UPDATE)
+-- Lock order: profiles (SHARE) -> businesses (SHARE) -> products (UPDATE)
 -- -----------------------------------------------------------------------------
 CREATE FUNCTION public.adjust_inventory_stock_v2(
   p_idempotency_key uuid,
@@ -260,9 +426,10 @@ DECLARE
   v_business_id uuid;
   v_product public.products%ROWTYPE;
   v_existing public.inventory_movements%ROWTYPE;
-  v_new_stock numeric(12,3);
+  v_new_stock numeric;
   v_movement_id uuid;
   v_clean_note text;
+  v_constraint text;
 BEGIN
   v_uid := auth.uid();
   IF v_uid IS NULL OR NOT public.is_retailer() THEN
@@ -313,7 +480,7 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR KEY SHARE;
+  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Authenticated retailer account required.'
       USING ERRCODE = '42501';
@@ -400,17 +567,28 @@ BEGIN
     END
   WHERE id = v_product.id;
 
-  INSERT INTO public.inventory_movements (
-    business_id, product_id, movement_type, quantity_delta,
-    stock_before, stock_after, unit_cost_snapshot,
-    note, created_by, idempotency_key
-  )
-  VALUES (
-    v_product.business_id, v_product.id, p_movement_type, p_quantity_delta,
-    v_product.current_stock, v_new_stock, v_product.unit_cost,
-    v_clean_note, v_uid, p_idempotency_key
-  )
-  RETURNING id INTO v_movement_id;
+  BEGIN
+    INSERT INTO public.inventory_movements (
+      business_id, product_id, movement_type, quantity_delta,
+      stock_before, stock_after, unit_cost_snapshot,
+      note, created_by, idempotency_key
+    )
+    VALUES (
+      v_product.business_id, v_product.id, p_movement_type, p_quantity_delta,
+      v_product.current_stock, v_new_stock, v_product.unit_cost,
+      v_clean_note, v_uid, p_idempotency_key
+    )
+    RETURNING id INTO v_movement_id;
+  EXCEPTION WHEN unique_violation THEN
+    -- Same key used at the same moment for another product. Raising here undoes
+    -- the whole call.
+    GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
+    IF v_constraint = 'idx_inventory_movements_business_idempotency' THEN
+      RAISE EXCEPTION 'This idempotency key was already used for a different stock adjustment.'
+        USING ERRCODE = '22023', HINT = 'idempotency_key_conflict';
+    END IF;
+    RAISE;
+  END;
 
   RETURN pg_catalog.jsonb_build_object(
     'product_id', v_product.id,
@@ -429,7 +607,7 @@ GRANT EXECUTE ON FUNCTION public.adjust_inventory_stock_v2(uuid, uuid, numeric, 
 
 -- -----------------------------------------------------------------------------
 -- 6. import_inventory_batch_v2 (idempotent wrapper; import logic unchanged)
--- Lock order: profiles (KEY SHARE) -> businesses (UPDATE) -> products, as the
+-- Lock order: profiles (SHARE) -> businesses (UPDATE) -> products, as the
 -- legacy import. The business lock serialises retries of the same key.
 -- -----------------------------------------------------------------------------
 CREATE FUNCTION public.import_inventory_batch_v2(
@@ -453,6 +631,7 @@ DECLARE
   v_existing public.inventory_import_batches%ROWTYPE;
   v_result jsonb;
   v_batch_id uuid;
+  v_change jsonb;
 BEGIN
   v_uid := auth.uid();
   IF v_uid IS NULL OR NOT public.is_retailer() THEN
@@ -491,7 +670,7 @@ BEGIN
     'hex'
   );
 
-  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR KEY SHARE;
+  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Authenticated retailer account required.'
       USING ERRCODE = '42501';
@@ -530,14 +709,12 @@ BEGIN
     );
   END IF;
 
-  -- Label cost changes made by overwrite rows (consumed by the audit trigger).
-  PERFORM pg_catalog.set_config('ri.cost_change_source', 'inventory_import', true);
-
-  -- All validation, locking, product writes and movements stay in the legacy
-  -- function (re-locking the same business row in this transaction is a no-op).
+  -- The private import helper returns exact transitions. Its only public
+  -- entry point is V2; persist the batch before writing linked cost history.
+  SET CONSTRAINTS public.products_cost_transition_logged,
+    public.product_cost_changes_revision_reached,
+    public.inventory_import_movement_batch_exists DEFERRED;
   v_result := public.import_inventory_batch(p_business_id, p_items, p_existing_policy, v_sample);
-
-  PERFORM pg_catalog.set_config('ri.cost_change_source', '', true);
 
   v_batch_id := (v_result ->> 'batch_id')::uuid;
 
@@ -555,7 +732,20 @@ BEGIN
     v_uid
   );
 
-  RETURN v_result || pg_catalog.jsonb_build_object('replayed', false);
+  FOR v_change IN SELECT value FROM pg_catalog.jsonb_array_elements(v_result->'cost_changes')
+  LOOP
+    PERFORM public.write_product_cost_change(
+      p_business_id, (v_change->>'product_id')::uuid,
+      (v_change->>'unit_cost_before')::numeric, (v_change->>'unit_cost_after')::numeric,
+      (v_change->>'cost_revision_before')::bigint, (v_change->>'cost_revision_after')::bigint,
+      'inventory_import', v_batch_id, NULL, NULL, NULL, v_uid
+    );
+  END LOOP;
+
+  SET CONSTRAINTS public.products_cost_transition_logged,
+    public.product_cost_changes_revision_reached,
+    public.inventory_import_movement_batch_exists IMMEDIATE;
+  RETURN (v_result - 'cost_changes') || pg_catalog.jsonb_build_object('replayed', false);
 END;
 $$;
 
@@ -566,14 +756,14 @@ GRANT EXECUTE ON FUNCTION public.import_inventory_batch_v2(uuid, uuid, jsonb, te
 
 -- -----------------------------------------------------------------------------
 -- 7. update_product_unit_cost (idempotent; records reason + history row)
--- Lock order: profiles (KEY SHARE) -> businesses (SHARE) -> products (UPDATE)
+-- Lock order: profiles (SHARE) -> businesses (SHARE) -> products (UPDATE)
 -- Changes future cost only; sale_items / movement snapshots are never touched.
 -- -----------------------------------------------------------------------------
 CREATE FUNCTION public.update_product_unit_cost(
-  p_idempotency_key uuid,
   p_product_id uuid,
+  p_idempotency_key uuid,
   p_new_unit_cost numeric,
-  p_reason text DEFAULT NULL
+  p_reason text
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -588,10 +778,12 @@ DECLARE
   v_product public.products%ROWTYPE;
   v_existing public.product_cost_changes%ROWTYPE;
   v_reason text;
+  v_visible_reason text;
   v_cost numeric(12,2);
   v_fingerprint text;
   v_revision bigint;
   v_change_id uuid;
+  v_constraint text;
 BEGIN
   v_uid := auth.uid();
   IF v_uid IS NULL OR NOT public.is_retailer() THEN
@@ -622,9 +814,26 @@ BEGIN
 
   v_cost := p_new_unit_cost::numeric(12,2);
 
-  v_reason := NULLIF(pg_catalog.btrim(COALESCE(p_reason, '')), '');
-  IF v_reason IS NOT NULL AND pg_catalog.char_length(v_reason) > 300 THEN
-    RAISE EXCEPTION 'Cost change reason must be 300 characters or fewer.'
+  -- The stored reason is trimmed at both ends only. Invisible characters inside
+  -- it are kept (some languages and emoji need them) but do not count towards
+  -- the 5-character minimum, so a blank-looking reason is refused.
+  v_reason := pg_catalog.regexp_replace(
+    COALESCE(p_reason, ''),
+    '^[[:space:]\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+|[[:space:]\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+$',
+    '', 'g'
+  );
+  v_visible_reason := pg_catalog.regexp_replace(
+    pg_catalog.regexp_replace(
+      v_reason,
+      '[\u0001-\u0008\u000E-\u001F\u007F-\u0084\u0086-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0]',
+      '', 'g'
+    ),
+    '^[[:space:]\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+|[[:space:]\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+$',
+    '', 'g'
+  );
+  IF pg_catalog.char_length(v_visible_reason) < 5
+     OR pg_catalog.char_length(v_reason) > 300 THEN
+    RAISE EXCEPTION 'A cost change reason of 5 to 300 characters is required.'
       USING ERRCODE = '22023';
   END IF;
 
@@ -642,7 +851,7 @@ BEGIN
     'hex'
   );
 
-  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR KEY SHARE;
+  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Authenticated retailer account required.'
       USING ERRCODE = '42501';
@@ -669,6 +878,13 @@ BEGIN
     AND p.business_id = v_business_id
   FOR UPDATE;
 
+  -- Ownership was checked above and the locked business row cannot change; this
+  -- covers a product that is no longer there.
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Product not found or access denied.'
+      USING ERRCODE = '42501';
+  END IF;
+
   SELECT c.*
   INTO v_existing
   FROM public.product_cost_changes AS c
@@ -684,9 +900,9 @@ BEGIN
     RETURN pg_catalog.jsonb_build_object(
       'product_id', v_existing.product_id,
       'cost_change_id', v_existing.id,
-      'old_unit_cost', v_existing.old_unit_cost,
-      'new_unit_cost', v_existing.new_unit_cost,
-      'cost_revision', v_existing.cost_revision,
+      'old_unit_cost', v_existing.unit_cost_before,
+      'new_unit_cost', v_existing.unit_cost_after,
+      'cost_revision', v_existing.cost_revision_after,
       'replayed', true
     );
   END IF;
@@ -696,26 +912,35 @@ BEGIN
       USING ERRCODE = '22023', HINT = 'cost_unchanged';
   END IF;
 
-  -- Suppress the generic audit row; this function writes the full row below.
-  -- AFTER ROW triggers fire at the end of the UPDATE statement, before reset.
-  PERFORM pg_catalog.set_config('ri.cost_change_logged_by_caller', 'on', true);
+  -- Write cost first, then its exact audit row under the same product lock.
+  -- Restore deferred mode for repeated RPC calls in a single transaction.
+  SET CONSTRAINTS public.products_cost_transition_logged,
+    public.product_cost_changes_revision_reached DEFERRED;
 
-  UPDATE public.products
-  SET unit_cost = v_cost
-  WHERE id = v_product.id
-  RETURNING cost_revision INTO v_revision;
+  BEGIN
+    UPDATE public.products SET unit_cost = v_cost
+    WHERE id = v_product.id RETURNING cost_revision INTO v_revision;
+    IF v_revision IS DISTINCT FROM v_product.cost_revision + 1 THEN
+      RAISE EXCEPTION 'The cost change could not be recorded. Nothing was saved.' USING ERRCODE = 'P0001';
+    END IF;
+    v_change_id := public.write_product_cost_change(
+      v_business_id, v_product.id, v_product.unit_cost, v_cost,
+      v_product.cost_revision, v_revision, 'update_product_unit_cost', NULL,
+      v_reason, p_idempotency_key, v_fingerprint, v_uid
+    );
+  EXCEPTION WHEN unique_violation THEN
+    -- Same key used at the same moment for another product. Raising here undoes
+    -- the whole call.
+    GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
+    IF v_constraint = 'idx_product_cost_changes_business_idempotency' THEN
+      RAISE EXCEPTION 'This idempotency key was already used for a different cost change.'
+        USING ERRCODE = '22023', HINT = 'idempotency_key_conflict';
+    END IF;
+    RAISE;
+  END;
 
-  PERFORM pg_catalog.set_config('ri.cost_change_logged_by_caller', '', true);
-
-  INSERT INTO public.product_cost_changes (
-    business_id, product_id, cost_revision, old_unit_cost, new_unit_cost,
-    change_source, reason, idempotency_key, request_fingerprint, created_by
-  )
-  VALUES (
-    v_business_id, v_product.id, v_revision, v_product.unit_cost, v_cost,
-    'update_product_unit_cost', v_reason, p_idempotency_key, v_fingerprint, v_uid
-  )
-  RETURNING id INTO v_change_id;
+  SET CONSTRAINTS public.products_cost_transition_logged,
+    public.product_cost_changes_revision_reached IMMEDIATE;
 
   RETURN pg_catalog.jsonb_build_object(
     'product_id', v_product.id,
@@ -732,5 +957,382 @@ ALTER FUNCTION public.update_product_unit_cost(uuid, uuid, numeric, text) OWNER 
 REVOKE ALL ON FUNCTION public.update_product_unit_cost(uuid, uuid, numeric, text)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.update_product_unit_cost(uuid, uuid, numeric, text) TO authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 8. Reorder lifecycle: queue, amend, order or cancel
+-- Lock order: profiles (SHARE) -> businesses (SHARE) -> reorder_queue_items
+-- (UPDATE) -> products (UPDATE), as in receive_reorder_item().
+--   - queue_reorder_item has no reorder row yet, so it locks only the product.
+--     It may still wait for the unique index of queued reorders. That cannot
+--     deadlock: a transaction that changes a queued reorder never waits for its
+--     product, and two queue calls for one product take turns on the product.
+--   - amend and transition change nothing about the product and do not lock it;
+--     a reorder of an archived product must stay cancellable.
+-- Each function returns the saved row. amend and transition return NULL when the
+-- reorder no longer has the expected status. The rules in the table's trigger
+-- protect_reorder_queue_columns() still apply to every write.
+-- -----------------------------------------------------------------------------
+CREATE FUNCTION public.queue_reorder_item(
+  p_business_id uuid,
+  p_product_id uuid,
+  p_suggested_quantity numeric,
+  p_note text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+SET lock_timeout = '5s'
+AS $$
+DECLARE
+  v_uid uuid;
+  v_product_active boolean;
+  v_clean_note text;
+  v_reorder public.reorder_queue_items%ROWTYPE;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL OR NOT public.is_retailer() THEN
+    RAISE EXCEPTION 'Authenticated retailer account required.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_business_id IS NULL THEN
+    RAISE EXCEPTION 'p_business_id is required.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_product_id IS NULL THEN
+    RAISE EXCEPTION 'p_product_id is required.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_suggested_quantity IS NOT NULL
+    AND NOT (p_suggested_quantity > 0 AND p_suggested_quantity <= 999999999.999) THEN
+    RAISE EXCEPTION 'p_suggested_quantity must be a finite positive number within bounds.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_suggested_quantity <> pg_catalog.round(p_suggested_quantity, 3) THEN
+    RAISE EXCEPTION 'p_suggested_quantity supports at most 3 decimal places.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  v_clean_note := NULLIF(pg_catalog.btrim(COALESCE(p_note, '')), '');
+  IF v_clean_note IS NOT NULL AND pg_catalog.char_length(v_clean_note) > 300 THEN
+    RAISE EXCEPTION 'Reorder note must be 300 characters or fewer.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Authenticated retailer account required.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  PERFORM 1
+  FROM public.businesses AS b
+  WHERE b.id = p_business_id
+    AND b.owner_user_id = v_uid
+    AND b.is_active = true
+  FOR SHARE OF b;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Business not found or access denied.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  -- Locked, so that the product cannot be archived before the reorder is saved.
+  SELECT p.is_active
+  INTO v_product_active
+  FROM public.products AS p
+  WHERE p.id = p_product_id
+    AND p.business_id = p_business_id
+  FOR UPDATE OF p;
+
+  IF NOT FOUND OR v_product_active IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Cannot queue reorder for an inactive or missing product.'
+      USING ERRCODE = '23503';
+  END IF;
+
+  -- A second queued reorder of the same product fails with 23505 from
+  -- idx_reorder_active_per_product, exactly as the direct INSERT did.
+  INSERT INTO public.reorder_queue_items (business_id, product_id, suggested_quantity, note)
+  VALUES (p_business_id, p_product_id, p_suggested_quantity, v_clean_note)
+  RETURNING * INTO v_reorder;
+
+  RETURN pg_catalog.to_jsonb(v_reorder);
+END;
+$$;
+
+ALTER FUNCTION public.queue_reorder_item(uuid, uuid, numeric, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.queue_reorder_item(uuid, uuid, numeric, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.queue_reorder_item(uuid, uuid, numeric, text) TO authenticated;
+
+CREATE FUNCTION public.amend_reorder_item(
+  p_business_id uuid,
+  p_reorder_id uuid,
+  p_expected_status text,
+  p_suggested_quantity numeric,
+  p_note text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+SET lock_timeout = '5s'
+AS $$
+DECLARE
+  v_uid uuid;
+  v_clean_note text;
+  v_reorder public.reorder_queue_items%ROWTYPE;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL OR NOT public.is_retailer() THEN
+    RAISE EXCEPTION 'Authenticated retailer account required.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_business_id IS NULL THEN
+    RAISE EXCEPTION 'p_business_id is required.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_reorder_id IS NULL THEN
+    RAISE EXCEPTION 'p_reorder_id is required.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_expected_status IS NULL OR p_expected_status NOT IN ('queued', 'ordered') THEN
+    RAISE EXCEPTION 'p_expected_status must be queued or ordered.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_suggested_quantity IS NOT NULL
+    AND NOT (p_suggested_quantity > 0 AND p_suggested_quantity <= 999999999.999) THEN
+    RAISE EXCEPTION 'p_suggested_quantity must be a finite positive number within bounds.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_suggested_quantity <> pg_catalog.round(p_suggested_quantity, 3) THEN
+    RAISE EXCEPTION 'p_suggested_quantity supports at most 3 decimal places.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  v_clean_note := NULLIF(pg_catalog.btrim(COALESCE(p_note, '')), '');
+  IF v_clean_note IS NOT NULL AND pg_catalog.char_length(v_clean_note) > 300 THEN
+    RAISE EXCEPTION 'Reorder note must be 300 characters or fewer.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Authenticated retailer account required.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  PERFORM 1
+  FROM public.businesses AS b
+  WHERE b.id = p_business_id
+    AND b.owner_user_id = v_uid
+    AND b.is_active = true
+  FOR SHARE OF b;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Reorder item not found or access denied.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT r.*
+  INTO v_reorder
+  FROM public.reorder_queue_items AS r
+  WHERE r.id = p_reorder_id
+    AND r.business_id = p_business_id
+  FOR UPDATE OF r;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Reorder item not found or access denied.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  -- Changed by someone else in the meantime: nothing is saved, and NULL tells
+  -- the caller to show the current state.
+  IF v_reorder.status <> p_expected_status THEN
+    RETURN NULL;
+  END IF;
+
+  UPDATE public.reorder_queue_items
+  SET suggested_quantity = p_suggested_quantity,
+      note = v_clean_note
+  WHERE id = v_reorder.id
+  RETURNING * INTO v_reorder;
+
+  RETURN pg_catalog.to_jsonb(v_reorder);
+END;
+$$;
+
+ALTER FUNCTION public.amend_reorder_item(uuid, uuid, text, numeric, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.amend_reorder_item(uuid, uuid, text, numeric, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.amend_reorder_item(uuid, uuid, text, numeric, text) TO authenticated;
+
+CREATE FUNCTION public.transition_reorder_item(
+  p_business_id uuid,
+  p_reorder_id uuid,
+  p_expected_status text,
+  p_next_status text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+SET lock_timeout = '5s'
+AS $$
+DECLARE
+  v_uid uuid;
+  v_reorder public.reorder_queue_items%ROWTYPE;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL OR NOT public.is_retailer() THEN
+    RAISE EXCEPTION 'Authenticated retailer account required.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_business_id IS NULL THEN
+    RAISE EXCEPTION 'p_business_id is required.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_reorder_id IS NULL THEN
+    RAISE EXCEPTION 'p_reorder_id is required.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_expected_status IS NULL OR p_expected_status NOT IN ('queued', 'ordered') THEN
+    RAISE EXCEPTION 'p_expected_status must be queued or ordered.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  -- This function runs as postgres, so the trigger alone would accept 'received'.
+  IF p_next_status = 'received' THEN
+    RAISE EXCEPTION 'Reorder items can only be marked received through receive_reorder_item.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_next_status IS NULL
+    OR NOT ((p_expected_status = 'queued' AND p_next_status IN ('ordered', 'cancelled'))
+         OR (p_expected_status = 'ordered' AND p_next_status = 'cancelled')) THEN
+    RAISE EXCEPTION 'Invalid reorder status transition from % to %.', p_expected_status, COALESCE(p_next_status, '<NULL>')
+      USING ERRCODE = '22023';
+  END IF;
+
+  PERFORM 1 FROM public.profiles AS pr WHERE pr.id = v_uid FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Authenticated retailer account required.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  PERFORM 1
+  FROM public.businesses AS b
+  WHERE b.id = p_business_id
+    AND b.owner_user_id = v_uid
+    AND b.is_active = true
+  FOR SHARE OF b;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Reorder item not found or access denied.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT r.*
+  INTO v_reorder
+  FROM public.reorder_queue_items AS r
+  WHERE r.id = p_reorder_id
+    AND r.business_id = p_business_id
+  FOR UPDATE OF r;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Reorder item not found or access denied.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  -- Changed by someone else in the meantime: nothing is saved, and NULL tells
+  -- the caller to show the current state.
+  IF v_reorder.status <> p_expected_status THEN
+    RETURN NULL;
+  END IF;
+
+  UPDATE public.reorder_queue_items
+  SET status = p_next_status
+  WHERE id = v_reorder.id
+  RETURNING * INTO v_reorder;
+
+  RETURN pg_catalog.to_jsonb(v_reorder);
+END;
+$$;
+
+ALTER FUNCTION public.transition_reorder_item(uuid, uuid, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.transition_reorder_item(uuid, uuid, text, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.transition_reorder_item(uuid, uuid, text, text) TO authenticated;
+
+-- Direct writes end here. The application keeps reading its own rows through RLS;
+-- the INSERT and UPDATE policies of 002 stay, but no application role can use them.
+REVOKE ALL ON TABLE public.reorder_queue_items FROM PUBLIC, anon, authenticated, service_role;
+REVOKE INSERT (business_id, product_id, suggested_quantity, note),
+  UPDATE (status, suggested_quantity, note)
+  ON public.reorder_queue_items FROM authenticated;
+GRANT SELECT ON TABLE public.reorder_queue_items TO authenticated, service_role;
+
+-- Fail closed if deployment-specific role inheritance or default privileges
+-- defeat the intended application boundary. This is not a defence against
+-- arbitrary postgres-owned code.
+DO $post$
+DECLARE
+  v_role text;
+  v_table text;
+  v_function text;
+BEGIN
+  FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
+    IF pg_catalog.has_column_privilege(v_role, 'public.products', 'unit_cost', 'INSERT, UPDATE')
+       OR pg_catalog.has_column_privilege(v_role, 'public.products', 'cost_revision', 'INSERT, UPDATE')
+       OR pg_catalog.has_column_privilege(v_role, 'public.products', 'cost_updated_at', 'INSERT, UPDATE')
+       OR pg_catalog.has_table_privilege(v_role, 'public.products', 'TRIGGER')
+       OR pg_catalog.has_table_privilege(v_role, 'public.inventory_movements', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
+       OR pg_catalog.has_table_privilege(v_role, 'public.reorder_queue_items', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
+       OR pg_catalog.has_any_column_privilege(v_role, 'public.reorder_queue_items', 'INSERT, UPDATE')
+       OR pg_catalog.has_table_privilege(v_role, 'public.product_cost_changes', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
+       OR pg_catalog.has_table_privilege(v_role, 'public.inventory_import_batches', 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
+       OR pg_catalog.has_function_privilege(v_role, 'public.import_inventory_batch(uuid,jsonb,text,boolean)', 'EXECUTE')
+       OR pg_catalog.has_function_privilege(v_role, 'public.write_product_cost_change(uuid,uuid,numeric,numeric,bigint,bigint,text,uuid,text,uuid,text,uuid)', 'EXECUTE') THEN
+      RAISE EXCEPTION '014: unexpected effective mutation privileges for role %.', v_role
+        USING ERRCODE = '42501';
+    END IF;
+  END LOOP;
+  FOREACH v_table IN ARRAY ARRAY['public.businesses', 'public.products', 'public.reorder_queue_items',
+    'public.inventory_movements', 'public.inventory_import_batches', 'public.product_cost_changes'] LOOP
+    IF pg_catalog.has_table_privilege('service_role', v_table, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+       OR pg_catalog.has_any_column_privilege('service_role', v_table, 'INSERT, UPDATE, REFERENCES') THEN
+      RAISE EXCEPTION '014: unexpected effective service_role write privileges on %.', v_table
+        USING ERRCODE = '42501';
+    END IF;
+  END LOOP;
+  FOREACH v_function IN ARRAY ARRAY['public.queue_reorder_item(uuid,uuid,numeric,text)',
+    'public.amend_reorder_item(uuid,uuid,text,numeric,text)', 'public.transition_reorder_item(uuid,uuid,text,text)'] LOOP
+    IF pg_catalog.has_function_privilege('anon', v_function, 'EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role', v_function, 'EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated', v_function, 'EXECUTE') THEN
+      RAISE EXCEPTION '014: unexpected execution privileges on %.', v_function USING ERRCODE = '42501';
+    END IF;
+  END LOOP;
+  IF pg_catalog.has_function_privilege('service_role', 'public.update_product_unit_cost(uuid,uuid,numeric,text)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('service_role', 'public.import_inventory_batch_v2(uuid,uuid,jsonb,text,boolean)', 'EXECUTE') THEN
+    RAISE EXCEPTION '014: service_role has unexpected public cost RPC execution.' USING ERRCODE = '42501';
+  END IF;
+END
+$post$;
 
 COMMIT;
