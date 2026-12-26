@@ -209,3 +209,111 @@ describe('overpassProvider caching, deduplication, and error handling', () => {
     assert.match(COVERAGE_NOTICE, /OpenStreetMap contributors/)
   })
 })
+
+describe('Vercel /api/overpass proxy validation, fallback, and timeouts', () => {
+  it('validates Overpass QL queries strictly and rejects non-Overpass or oversized payloads', async () => {
+    const proxy = await import('../../api/overpass.js')
+    const valid = buildOverpassQuery({
+      center: JAIPUR,
+      radiusKm: 10,
+      categories: ['food'],
+    })
+    assert.equal(proxy.validateOverpassQuery(valid).ok, true)
+    assert.equal(proxy.validateOverpassQuery('').ok, false)
+    assert.equal(proxy.validateOverpassQuery(null).ok, false)
+    assert.equal(proxy.validateOverpassQuery('SELECT * FROM users').ok, false)
+    assert.equal(proxy.validateOverpassQuery('[out:json];\u0000out center tags;').ok, false)
+    assert.equal(
+      proxy.validateOverpassQuery(`[out:json];${'a'.repeat(proxy.MAX_QUERY_LENGTH + 10)}out center tags;`).ok,
+      false,
+    )
+  })
+
+  it('falls back across mirrors on failure, returns 504 on timeouts, and 502 on invalid JSON', async () => {
+    const proxy = await import('../../api/overpass.js')
+    const valid = buildOverpassQuery({ center: JAIPUR, radiusKm: 10, categories: ['food'] })
+
+    // Fallback to second mirror when first fails
+    let attempts = 0
+    const fallbackRes = await proxy.fetchFromOverpassMirrors(valid, {
+      endpoints: ['https://m1.example/api', 'https://m2.example/api'],
+      fetchFn: (async () => {
+        attempts += 1
+        if (attempts === 1) throw new TypeError('Failed to fetch')
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { elements: [{ type: 'node', id: 1, lat: 26.91, lon: 75.79, tags: { name: 'Demo Cafe', amenity: 'cafe' } }] }
+          },
+        }
+      }) as unknown as typeof fetch,
+    })
+    assert.equal(attempts, 2)
+    assert.equal(fallbackRes.ok, true)
+    assert.equal(fallbackRes.status, 200)
+
+    // All mirrors time out -> 504
+    const timeoutRes = await proxy.fetchFromOverpassMirrors(valid, {
+      endpoints: ['https://m1.example/api'],
+      fetchFn: (async () => {
+        throw Object.assign(new Error('Aborted'), { name: 'AbortError' })
+      }) as unknown as typeof fetch,
+    })
+    assert.equal(timeoutRes.ok, false)
+    assert.equal(timeoutRes.status, 504)
+
+    // Invalid payload -> 502
+    const invalidRes = await proxy.fetchFromOverpassMirrors(valid, {
+      endpoints: ['https://m1.example/api'],
+      fetchFn: (async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+          return { unexpected: true }
+        },
+      })) as unknown as typeof fetch,
+    })
+    assert.equal(invalidRes.ok, false)
+    assert.equal(invalidRes.status, 502)
+  })
+
+  it('rejects non-GET requests (405) and bad queries (400) in handler', async () => {
+    const proxy = await import('../../api/overpass.js')
+    const makeRes = () => {
+      const headers: Record<string, string> = {}
+      let statusCode = 0
+      let body: unknown = null
+      return {
+        setHeader(k: string, v: string) { headers[k] = v },
+        status(code: number) {
+          statusCode = code
+          return this
+        },
+        json(payload: unknown) {
+          body = payload
+          return this
+        },
+        snapshot: () => ({ statusCode, body, headers }),
+      }
+    }
+
+    const r405 = makeRes()
+    await proxy.default({ method: 'POST', query: {} }, r405)
+    assert.equal(r405.snapshot().statusCode, 405)
+
+    const r400 = makeRes()
+    await proxy.default({ method: 'GET', query: { data: 'invalid' } }, r400)
+    assert.equal(r400.snapshot().statusCode, 400)
+  })
+
+  it('ensures useCompetitorSearch catches rejected provider searches so Buyers never hangs in loading', async () => {
+    const { readFileSync } = await import('node:fs')
+    const hookSrc = readFileSync(new URL('../../src/hooks/useCompetitorSearch.ts', import.meta.url), 'utf8')
+    assert.match(hookSrc, /try\s*\{\s*result = await provider\.search\(query\)\s*\}\s*catch/)
+    const vercelCfg = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8')) as {
+      rewrites: { source: string; destination: string }[]
+    }
+    assert.equal(vercelCfg.rewrites[0].source, '/((?!api/).*)')
+  })
+})

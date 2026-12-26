@@ -43,7 +43,7 @@ export function SelectInput<T extends string>({
 
   return (
     <div
-      className={`${layoutClass} ${containerClassName}`.trim()}
+      className={`min-w-0 ${layoutClass} ${containerClassName}`.trim()}
     >
       <label
         htmlFor={selectId}

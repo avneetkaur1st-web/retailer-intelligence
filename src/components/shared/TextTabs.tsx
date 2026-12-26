@@ -13,7 +13,7 @@ export function TextTabs<T extends string>({
   onChange,
 }: TextTabsProps<T>) {
   return (
-    <div role="group" aria-label={ariaLabel} className="flex gap-gutter-lg">
+    <div role="group" aria-label={ariaLabel} className="flex flex-wrap gap-x-gutter-lg gap-y-gutter-xs max-w-full">
       {options.map((option) => (
         <button
           key={option.value}
