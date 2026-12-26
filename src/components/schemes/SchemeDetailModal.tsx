@@ -4,9 +4,9 @@ import type { DemoDocumentReadiness, GovernmentScheme } from '../../types/scheme
 import { getButtonClasses } from '../ui/buttonStyles.ts'
 import { Modal } from '../ui/Modal.tsx'
 
-/** Readiness belongs to the sample shop, so the words say so. */
+/** Readiness reflects flags present in the retailer's store profile. */
 const READINESS_LABELS: Record<DemoDocumentReadiness, string> = {
-  illustrative_ready: 'Ready in the sample',
+  illustrative_ready: 'Marked in profile',
   verify_required: 'To be verified',
   not_applicable: 'Not applicable',
 }
@@ -89,7 +89,7 @@ export function SchemeDetails({ scheme }: { scheme: GovernmentScheme }) {
           ))}
         </ul>
         <p className="font-body text-body-sm text-on-surface">
-          For privacy and safety, this frontend demo does not collect Aadhaar, PAN, GSTIN, or bank details. Prepare and submit documents only on the official portal or at your bank branch.
+          Preliminary indicator only — not government approval or guaranteed eligibility. For privacy and safety, Retailer Intelligence does not collect Aadhaar, PAN, GSTIN, or bank details. Prepare and submit documents only on the official portal or at your bank branch.
         </p>
       </Part>
 

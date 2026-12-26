@@ -13,7 +13,7 @@ export function SchemeMatchSummary({ profile, demoNotice, stats }: SchemeMatchSu
   const counts = [
     ['Preliminary matches', stats.preliminaryCount],
     ['Central or joint', stats.centralOrJointCount],
-    ['Maharashtra State', stats.stateOnlyCount],
+    ['State schemes', stats.stateOnlyCount],
   ] as const
   const isIncomplete = profile.hasCompleteProfile === false
   return (

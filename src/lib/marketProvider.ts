@@ -14,5 +14,5 @@ export const OVERPASS_ENDPOINTS = [
 // Overpass CORS failures while preserving server-side mirror fallback and timeouts.
 export const marketProvider: MarketDataProvider = createOverpassProvider({
   endpoints: [OVERPASS_PROXY_ENDPOINT],
-  timeoutMs: 18_000,
+  timeoutMs: 12_000,
 })

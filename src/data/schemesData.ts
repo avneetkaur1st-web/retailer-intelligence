@@ -45,7 +45,7 @@ export const SCHEME_LOCATION_OPTIONS: readonly SelectOption<SchemeLocationFilter
     },
     {
       value: 'all',
-      label: 'All Locations (India & MH)',
+      label: 'All Locations (Pan-India + State)',
     },
     {
       value: 'pan_india_only',
@@ -58,7 +58,7 @@ export const SCHEME_GOVERNANCE_OPTIONS: readonly FilterOption<SchemeGovernanceFi
     { value: 'all', label: 'All Levels' },
     { value: 'central', label: 'Central Govt' },
     { value: 'central_state', label: 'Central + State' },
-    { value: 'state', label: 'Maharashtra State' },
+    { value: 'state', label: 'State Govt' },
   ]
 
 export const SCHEME_CATEGORY_OPTIONS: readonly FilterOption<SchemeBusinessCategory>[] =
@@ -121,8 +121,8 @@ export const GOVERNMENT_SCHEMES: readonly GovernmentScheme[] = [
     ],
     eligibilityConditions: [
       'Retail and wholesale traders operating under NIC codes 45, 46, or 47 are permitted to register on the official Udyam portal.',
-      'Issues a permanent Udyam Registration Certificate with a dynamic QR code.',
-      'Enables banks and financial institutions to classify eligible loans under Priority Sector Lending (PSL).',
+      'Revised MSME composite classification criteria (effective April 1, 2025, S.O. 1364(E)): Micro ≤ ₹2.5 Cr investment & ≤ ₹10 Cr turnover; Small ≤ ₹25 Cr & ≤ ₹100 Cr; Medium ≤ ₹125 Cr & ≤ ₹500 Cr.',
+      'Issues a permanent Udyam Registration Certificate with a dynamic QR code and enables Priority Sector Lending (PSL) classification with banks.',
     ],
     keyExclusions: [
       'Benefits for retail and wholesale traders are strictly restricted to Priority Sector Lending (PSL) — Udyam registration does NOT automatically qualify a retail shop for manufacturing-oriented MSME subsidies.',
@@ -492,7 +492,7 @@ export const GOVERNMENT_SCHEMES: readonly GovernmentScheme[] = [
     shortSummary:
       'Maharashtra state credit-linked margin money subsidy (15%–35%) strictly for setting up brand-new enterprises — capped at ₹20 Lakh for service/business ventures and ₹50 Lakh for manufacturing.',
     matchRationale:
-      'Scope Restricted for Demo Store: Because Shree Ganesh Supermart is an existing running store, it does NOT qualify for CMEGP. Shown here for Maharashtra awareness if an eligible first-time family applicant plans a separate qualifying new venture (subject to DIC scrutiny).',
+      'Scope Restricted: Existing running stores do NOT qualify for CMEGP. Applies only to eligible first-time applicants setting up a qualifying new venture in Maharashtra (subject to DIC scrutiny).',
     financialSummary: [
       {
         label: 'Service / Business Cap',
@@ -570,13 +570,13 @@ export const GOVERNMENT_SCHEMES: readonly GovernmentScheme[] = [
     confirmationNote:
       'Restricted strictly to urban street vendors/hawkers holding a Certificate of Vending (CoV) or ULB Letter of Recommendation (LoR). Fixed brick-and-mortar shops do not qualify.',
     shortSummary:
-      'Micro working-capital loans (₹10,000 / ₹20,000 / ₹50,000) with 7% annual interest subsidy and digital payment incentives — exclusively for registered urban street vendors.',
+      'Restructured micro working-capital loans (₹15,000 / ₹25,000 / ₹50,000, extended to March 2030) with 7% annual interest subsidy and UPI-linked RuPay credit card — exclusively for registered street vendors.',
     matchRationale:
-      'Scope Restricted for Demo Store: Included for completeness across Indian micro-retailers, but fixed brick-and-mortar kirana stores like Shree Ganesh Supermart are ineligible; applies only to urban street vendors/cart retailers with ULB vending credentials.',
+      'Scope Restricted: Included for completeness across Indian micro-retailers, but fixed brick-and-mortar retail stores are ineligible; applies only to registered street vendors/hawkers holding ULB vending credentials.',
     financialSummary: [
       {
-        label: 'Loan Tranches',
-        value: '₹10K / ₹20K / ₹50K',
+        label: 'Loan Tranches (2025)',
+        value: '₹15K / ₹25K / ₹50K',
         tone: 'accent',
       },
       {
@@ -591,9 +591,9 @@ export const GOVERNMENT_SCHEMES: readonly GovernmentScheme[] = [
       },
     ],
     eligibilityConditions: [
-      'Targeted exclusively at urban street vendors, hawkers, and mobile cart retailers operating in urban local body (ULB) areas.',
+      'Targeted exclusively at street vendors, hawkers, and mobile cart retailers in urban, census-town, and peri-urban areas.',
       'Must possess a Certificate of Vending (CoV), Vending Identity Card issued by ULB, or a Letter of Recommendation (LoR) from the ULB/Town Vending Committee.',
-      'Provides progressive collateral-free tranches of ₹10,000, ₹20,000, and ₹50,000 upon timely repayment, plus 7% annual interest subsidy and UPI/QR cashback incentives.',
+      'Provides progressive collateral-free tranches of ₹15,000, ₹25,000, and ₹50,000 (extended to March 31, 2030), 7% annual interest subsidy, digital cashback up to ₹1,600, and a UPI-linked RuPay credit card (up to ₹30,000) after 2nd loan repayment.',
     ],
     keyExclusions: [
       'Fixed brick-and-mortar retail stores and permanent supermarkets are NOT eligible.',

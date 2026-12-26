@@ -17,8 +17,32 @@ export const UPSTREAM_OVERPASS_ENDPOINTS = Object.freeze([
 ])
 
 export const MAX_QUERY_LENGTH = 4096
-export const PER_MIRROR_TIMEOUT_MS = 7500
-export const TOTAL_BUDGET_MS = 16500
+export const PER_MIRROR_TIMEOUT_MS = 4500
+export const TOTAL_BUDGET_MS = 9000
+export const MAX_RETURNED_ELEMENTS = 400
+export const BROAD_QUERY_UPSTREAM_LIMIT = 450
+
+const RELEVANT_OSM_TAGS = new Set([
+  'name',
+  'name:en',
+  'brand',
+  'shop',
+  'amenity',
+  'tourism',
+  'leisure',
+  'office',
+  'addr:full',
+  'addr:housename',
+  'addr:housenumber',
+  'addr:street',
+  'addr:suburb',
+  'addr:neighbourhood',
+  'addr:city',
+  'addr:state',
+  'addr:postcode',
+])
+
+const OUT_CENTER_TAGS_RE = /out center tags(?:\s+(\d{1,4}))?;$/
 
 export function validateOverpassQuery(raw) {
   if (typeof raw !== 'string') {
@@ -38,13 +62,118 @@ export function validateOverpassQuery(raw) {
       return { ok: false, error: 'Overpass query contains disallowed control characters.' }
     }
   }
-  if (!trimmed.startsWith('[out:json]') || !trimmed.endsWith('out center tags;')) {
+  const match = OUT_CENTER_TAGS_RE.exec(trimmed)
+  if (!trimmed.startsWith('[out:json]') || !match) {
     return {
       ok: false,
       error: 'Only JSON bounding-box Overpass queries ending with "out center tags;" are permitted.',
     }
   }
+  if (match[1] !== undefined) {
+    const requestedLimit = Number(match[1])
+    if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 1000) {
+      return { ok: false, error: 'Overpass element limit must be between 1 and 1000.' }
+    }
+  }
   return { ok: true, query: trimmed }
+}
+
+/**
+ * Bounds broad multi-selector or unfiltered `nw["shop"]` queries before sending
+ * upstream so Overpass does not serialize multi-megabyte metro payloads.
+ */
+export function boundBroadOverpassQuery(query, limit = BROAD_QUERY_UPSTREAM_LIMIT) {
+  if (/out center tags\s+\d+;$/i.test(query)) {
+    return query
+  }
+  const isBroadShop = query.includes('nw["shop"](')
+  const selectorCount = (query.match(/^\s*nw\[/gm) ?? []).length
+  if (isBroadShop || selectorCount >= 3) {
+    return query.replace(/out center tags;$/, `out center tags ${limit};`)
+  }
+  return query
+}
+
+const BBOX_RE = /\((-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\)/
+
+/**
+ * Parses the first bounding box `(south,west,north,east)` from an Overpass QL
+ * query and returns its midpoint `{ lat, lon }`, or `null` if unavailable.
+ */
+export function extractBboxCenter(query) {
+  if (typeof query !== 'string') return null
+  const m = BBOX_RE.exec(query)
+  if (!m) return null
+  const south = Number(m[1])
+  const west = Number(m[2])
+  const north = Number(m[3])
+  const east = Number(m[4])
+  if (![south, west, north, east].every(Number.isFinite)) return null
+  return { lat: (south + north) / 2, lon: (west + east) / 2 }
+}
+
+/**
+ * Trims upstream Overpass responses server-side to named node/way elements and
+ * only the tags required by competitor, buyer, and insights parsing. When a
+ * bounding-box center is supplied, elements are sorted by geographic proximity
+ * before applying `maxElements` so nearby shops are never dropped by OSM ID order.
+ */
+export function trimOverpassPayload(
+  payload,
+  maxElements = MAX_RETURNED_ELEMENTS,
+  center = null,
+) {
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.elements)) {
+    return null
+  }
+  const candidates = []
+  for (const el of payload.elements) {
+    if (!el || (el.type !== 'node' && el.type !== 'way')) continue
+    if (!el.tags || typeof el.tags !== 'object') continue
+    const hasName = Boolean(
+      (typeof el.tags.name === 'string' && el.tags.name.trim()) ||
+        (typeof el.tags['name:en'] === 'string' && el.tags['name:en'].trim()) ||
+        (typeof el.tags.brand === 'string' && el.tags.brand.trim()),
+    )
+    if (!hasName) continue
+
+    const lat = el.type === 'node' ? el.lat : el.center?.lat
+    const lon = el.type === 'node' ? el.lon : el.center?.lon
+    if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      continue
+    }
+
+    const filteredTags = {}
+    for (const [k, v] of Object.entries(el.tags)) {
+      if (RELEVANT_OSM_TAGS.has(k) && typeof v === 'string') {
+        filteredTags[k] = v
+      }
+    }
+
+    const slim = {
+      type: el.type,
+      id: el.id,
+      tags: filteredTags,
+    }
+    if (el.type === 'node') {
+      slim.lat = lat
+      slim.lon = lon
+    } else {
+      slim.center = { lat, lon }
+    }
+
+    const distSq =
+      center && Number.isFinite(center.lat) && Number.isFinite(center.lon)
+        ? (lat - center.lat) ** 2 + (lon - center.lon) ** 2
+        : 0
+    candidates.push({ slim, distSq })
+  }
+
+  if (center && Number.isFinite(center.lat) && Number.isFinite(center.lon)) {
+    candidates.sort((a, b) => a.distSq - b.distSq)
+  }
+
+  return { elements: candidates.slice(0, maxElements).map((c) => c.slim) }
 }
 
 export async function fetchFromOverpassMirrors(
@@ -57,6 +186,7 @@ export async function fetchFromOverpassMirrors(
   const totalBudgetMs = options.totalBudgetMs ?? TOTAL_BUDGET_MS
   const now = options.now ?? Date.now
 
+  const upstreamQuery = boundBroadOverpassQuery(query)
   const deadline = now() + totalBudgetMs
   let sawTimeout = false
   let sawInvalidPayload = false
@@ -80,7 +210,7 @@ export async function fetchFromOverpassMirrors(
           Accept: 'application/json',
           'User-Agent': 'RetailerIntelligence-MarketProxy/1.0',
         },
-        body: `data=${encodeURIComponent(query)}`,
+        body: `data=${encodeURIComponent(upstreamQuery)}`,
         redirect: 'error',
         signal: controller.signal,
       })
@@ -93,12 +223,17 @@ export async function fetchFromOverpassMirrors(
       }
 
       const payload = await response.json()
-      if (!payload || typeof payload !== 'object' || !Array.isArray(payload.elements)) {
+      const slimPayload = trimOverpassPayload(
+        payload,
+        MAX_RETURNED_ELEMENTS,
+        extractBboxCenter(upstreamQuery),
+      )
+      if (!slimPayload) {
         sawInvalidPayload = true
         continue
       }
 
-      return { ok: true, status: 200, payload }
+      return { ok: true, status: 200, payload: slimPayload }
     } catch (err) {
       if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
         sawTimeout = true

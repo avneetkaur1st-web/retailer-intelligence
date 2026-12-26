@@ -268,8 +268,8 @@ function AiCopilotSession({
           <h2 className="font-headline text-headline-sm text-on-surface">AI Business Co-Pilot</h2>
           <p lang={language} className="font-body text-body-md text-on-surface-variant">
             {language === 'hi'
-              ? 'अपने स्टोर के व्यवसाय के बारे में प्रश्न पूछें (सिमुलेटेड डेमो उत्तर)'
-              : 'Ask questions about your retail business performance (simulated demo responses)'}
+              ? 'अपने स्टोर के सत्यापित बिक्री और इन्वेंटरी डेटा के बारे में प्रश्न पूछें (स्थानीय नियम-आधारित सहायक)'
+              : 'Ask questions about your store’s verified sales and inventory data (local rule-based assistant)'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-gutter-sm">
@@ -290,7 +290,7 @@ function AiCopilotSession({
         </div>
       </header>
 
-      <StatusBanner tone="info" title="Demo answers" description={COPILOT_DEMO_NOTICE} />
+      <StatusBanner tone="info" title="Local store assistant" description={COPILOT_DEMO_NOTICE} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)] items-start gap-gutter-md lg:gap-gutter-lg">
         <section aria-label="Suggested business questions" className="min-w-0 flex flex-col gap-gutter-sm">

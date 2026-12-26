@@ -17,6 +17,10 @@ const CATEGORY_LABELS: Record<BusinessCategory, string> = {
 }
 
 const TURNOVER_LABELS: Record<string, string> = {
+  under_40l: 'Under ₹40 Lakhs',
+  '40l_to_1cr': '₹40 Lakhs – ₹1 Cr',
+  '1cr_to_5cr': '₹1 Cr – ₹5 Cr',
+  above_5cr: 'Above ₹5 Cr',
   below_20_lakhs: 'Below ₹20 Lakhs',
   '20_lakhs_to_1_cr': '₹20 Lakhs – ₹1 Cr',
   '1_cr_to_5_cr': '₹1 Cr – ₹5 Cr',
@@ -92,6 +96,40 @@ export function defaultSchemeFiltersForBusiness(
   }
 }
 
+function evaluateDocumentReadiness(
+  scheme: GovernmentScheme,
+  business: BusinessRecord,
+  matchStatus: PreliminaryMatchStatus,
+): GovernmentScheme['requiredDocuments'] {
+  const hasNic = Boolean(business.nicCode?.trim())
+  return scheme.requiredDocuments.map((doc) => {
+    if (matchStatus === 'restricted_scope') {
+      return { ...doc, demoReadiness: 'not_applicable' as const }
+    }
+    const id = doc.id.toLowerCase()
+    const label = doc.label.toLowerCase()
+    if (id.includes('udyam') && !id.includes('nic') && !id.includes('gst') && !id.includes('aadhaar')) {
+      return {
+        ...doc,
+        demoReadiness: business.udyamRegistered ? ('illustrative_ready' as const) : ('verify_required' as const),
+      }
+    }
+    if (id.includes('nic') || label.includes('nic code')) {
+      return {
+        ...doc,
+        demoReadiness: hasNic ? ('illustrative_ready' as const) : ('verify_required' as const),
+      }
+    }
+    if (id.includes('fssai') || label.includes('fssai')) {
+      return {
+        ...doc,
+        demoReadiness: business.fssaiApplicable ? ('illustrative_ready' as const) : ('verify_required' as const),
+      }
+    }
+    return { ...doc, demoReadiness: 'verify_required' as const }
+  })
+}
+
 export function evaluateSchemesForBusiness(
   schemes: readonly GovernmentScheme[],
   business: BusinessRecord | null,
@@ -101,36 +139,119 @@ export function evaluateSchemesForBusiness(
   if (!business || !profile.hasCompleteProfile) {
     return schemes.map((scheme) => ({
       ...scheme,
-      matchStatus: 'conditional_verify',
-      matchBadgeLabel: 'Profile incomplete — verify',
+      matchStatus: scheme.matchStatus === 'restricted_scope' ? 'restricted_scope' : 'conditional_verify',
+      matchBadgeLabel:
+        scheme.matchStatus === 'restricted_scope'
+          ? scheme.matchBadgeLabel
+          : 'Profile incomplete — verify',
       matchRationale:
-        'Your business profile is missing required details (state, category, or turnover band). Complete Business Setup to see tailored eligibility.',
+        scheme.matchStatus === 'restricted_scope'
+          ? scheme.matchRationale
+          : 'Your business profile is missing required details (state, category, or turnover band). Complete Business Setup to see tailored preliminary guidance.',
+      requiredDocuments: scheme.requiredDocuments.map((doc) => ({
+        ...doc,
+        demoReadiness: scheme.matchStatus === 'restricted_scope' ? 'not_applicable' : 'verify_required',
+      })),
     }))
   }
 
   const isMaharashtra = business.state.trim().toLowerCase() === 'maharashtra'
   const isPlanned = business.enterpriseStage === 'new_venture'
+  const nicTrimmed = business.nicCode?.trim() ?? ''
+  const hasRetailNic = /^(45|46|47)/.test(nicTrimmed)
+  const isHighTurnover =
+    business.annualTurnoverBand === 'above_5cr' ||
+    (business.annualTurnoverBand as string) === 'above_5_cr'
+  const udyamNote = business.udyamRegistered
+    ? 'Udyam marked registered in your profile'
+    : 'Udyam not yet marked registered in your profile'
+  const fssaiNote = business.fssaiApplicable
+    ? 'FSSAI marked applicable'
+    : 'FSSAI not marked applicable'
+  const nicNote = nicTrimmed
+    ? `NIC ${nicTrimmed}${hasRetailNic ? ' (retail/wholesale trade)' : ''}`
+    : 'NIC code not set'
 
   return schemes.map((scheme) => {
+    const withDocs = (
+      matchStatus: PreliminaryMatchStatus,
+      matchBadgeLabel: string,
+      matchRationale: string,
+    ): GovernmentScheme => ({
+      ...scheme,
+      matchStatus,
+      matchBadgeLabel,
+      matchRationale,
+      requiredDocuments: evaluateDocumentReadiness(scheme, business, matchStatus),
+    })
+
+    // Never promote a baseline restricted_scope scheme (e.g. street-vendor-only PM SVANidhi)
+    if (scheme.matchStatus === 'restricted_scope' && scheme.stateScope !== 'Maharashtra') {
+      return withDocs(
+        'restricted_scope',
+        scheme.matchBadgeLabel,
+        `Restricted scope: ${scheme.confirmationNote} (${business.storeName} is registered as a fixed ${profile.primarySectorLabel} business; not an automatic match.)`,
+      )
+    }
+
     if (scheme.stateScope === 'Maharashtra' && !isMaharashtra) {
-      return {
-        ...scheme,
-        matchStatus: 'restricted_scope',
-        matchBadgeLabel: 'Maharashtra only',
-        matchRationale: `Restricted to Maharashtra units. ${business.storeName} is registered in ${business.state}.`,
-      }
+      return withDocs(
+        'restricted_scope',
+        'Maharashtra only',
+        `Restricted to Maharashtra units. ${business.storeName} is registered in ${business.state}.`,
+      )
     }
 
     const isNewVentureOnly =
       scheme.businessCategories.length === 1 &&
       scheme.businessCategories[0] === 'new_venture'
     if (isNewVentureOnly && !isPlanned) {
-      return {
-        ...scheme,
-        matchStatus: 'restricted_scope',
-        matchBadgeLabel: 'New ventures only',
-        matchRationale: `${business.storeName} is an existing store; this scheme targets new first-time ventures.`,
-      }
+      return withDocs(
+        'restricted_scope',
+        'New ventures only',
+        `${business.storeName} is an existing store; this scheme targets new first-time ventures.`,
+      )
+    }
+
+    // ONDC / TEAM requires Udyam + SNP onboarding verification (never unconditional preliminary match)
+    if (scheme.id === 'msme-team-ondc') {
+      return withDocs(
+        'conditional_verify',
+        'Verify ONDC & Udyam fit',
+        `Preliminary indicator for ${business.storeName} (${profile.locationLabel}, ${udyamNote}). Digital enablement via ONDC requires valid Udyam registration and Seller Network Participant onboarding — confirm on ${scheme.officialSourceDomain}.`,
+      )
+    }
+
+    // PMFME applies to food processing units, not pure kirana retail
+    if (scheme.id === 'pmfme-food-processing') {
+      const isFoodManufacturing =
+        business.businessCategory === 'food_cold_chain' &&
+        business.businessModel === 'manufacturing'
+      return withDocs(
+        isFoodManufacturing ? 'preliminary_match' : 'conditional_verify',
+        isFoodManufacturing ? 'Preliminary match • Food processing' : 'Verify food-processing fit',
+        isFoodManufacturing
+          ? `Preliminary match for ${business.storeName} (${profile.locationLabel}, food/cold-chain manufacturing, ${fssaiNote}). Pure retail trading is excluded — verify eligibility on ${scheme.officialSourceDomain}.`
+          : `${scheme.shortTitle} targets micro food-processing units (${fssaiNote}). Pure retail trading is excluded — verify on ${scheme.officialSourceDomain}.`,
+      )
+    }
+
+    // Udyam PSL applies across retail/wholesale trade categories
+    if (scheme.id === 'udyam-retail-psl') {
+      return withDocs(
+        'preliminary_match',
+        'Preliminary match • PSL scope only',
+        `Preliminary match for ${business.storeName} (${profile.locationLabel}, ${profile.primarySectorLabel}, ${profile.annualTurnoverBand}; ${udyamNote}; ${nicNote}). Retail Udyam benefits are limited to Priority Sector Lending — verify on ${scheme.officialSourceDomain}.`,
+      )
+    }
+
+    // MUDRA requires ticket-size / repayment verification, especially for higher turnover bands
+    if (scheme.id === 'pm-mudra-yojana' && isHighTurnover) {
+      return withDocs(
+        'conditional_verify',
+        'Verify loan ceiling fit',
+        `${business.storeName} reports turnover ${profile.annualTurnoverBand} (${udyamNote}). PMMY caps loans at ₹20L (Tarun Plus requires prior repaid Tarun loan) — verify lender fit on ${scheme.officialSourceDomain}.`,
+      )
     }
 
     const categoryMatch =
@@ -138,24 +259,21 @@ export function evaluateSchemesForBusiness(
         scheme.businessCategories.includes('fmcg_kirana')) ||
       (business.businessCategory === 'food_cold_chain' &&
         (scheme.businessCategories.includes('food_cold_chain') ||
-          scheme.businessCategories.includes('fmcg_kirana'))) ||
-      scheme.businessCategories.includes('digital_ondc')
+          scheme.businessCategories.includes('fmcg_kirana')))
 
     if (!categoryMatch) {
-      return {
-        ...scheme,
-        matchStatus: 'conditional_verify',
-        matchBadgeLabel: 'Verify sector fit',
-        matchRationale: `Evaluate ${scheme.shortTitle} on the official portal for ${CATEGORY_LABELS[business.businessCategory]} (${profile.annualTurnoverBand}).`,
-      }
+      return withDocs(
+        'conditional_verify',
+        'Verify sector fit',
+        `Preliminary check for ${business.storeName} (${CATEGORY_LABELS[business.businessCategory]}, ${profile.annualTurnoverBand}; ${udyamNote}; ${nicNote}). Confirm final eligibility on ${scheme.officialSourceDomain}.`,
+      )
     }
 
-    return {
-      ...scheme,
-      matchStatus: 'preliminary_match',
-      matchBadgeLabel: 'Preliminary match',
-      matchRationale: `Matches ${business.storeName} (${profile.locationLabel}, ${profile.primarySectorLabel}, ${profile.annualTurnoverBand}). Verify final terms on ${scheme.officialSourceDomain}.`,
-    }
+    return withDocs(
+      'preliminary_match',
+      'Preliminary match',
+      `Preliminary match for ${business.storeName} (${profile.locationLabel}, ${profile.primarySectorLabel}, ${profile.annualTurnoverBand}; ${udyamNote}; ${nicNote}). Not guaranteed eligibility — verify final terms on ${scheme.officialSourceDomain}.`,
+    )
   })
 }
 
@@ -282,18 +400,21 @@ export function computeSchemeSummaryStats(
 
 export const DEFAULT_SCHEME_FILTERS: SchemeFilterState = {
   searchQuery: '',
-  location: 'maharashtra',
+  location: 'all',
   governance: 'all',
   businessCategory: 'all',
   schemeType: 'all',
 }
 
-export function hasActiveSchemeFilters(filters: SchemeFilterState): boolean {
+export function hasActiveSchemeFilters(
+  filters: SchemeFilterState,
+  baseline: SchemeFilterState = DEFAULT_SCHEME_FILTERS,
+): boolean {
   return (
     filters.searchQuery.trim() !== '' ||
-    filters.location !== DEFAULT_SCHEME_FILTERS.location ||
-    filters.governance !== 'all' ||
-    filters.businessCategory !== 'all' ||
-    filters.schemeType !== 'all'
+    filters.location !== baseline.location ||
+    filters.governance !== baseline.governance ||
+    filters.businessCategory !== baseline.businessCategory ||
+    filters.schemeType !== baseline.schemeType
   )
 }

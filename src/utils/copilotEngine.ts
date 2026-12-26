@@ -106,11 +106,19 @@ function buildTodaySalesResponse(
     }
   }
 
-  const { istDate, saleCount, totalRevenuePaise, paidAmountPaise, creditAmountPaise } =
-    liveContext.todaySales
+  const {
+    istDate,
+    saleCount,
+    totalRevenuePaise,
+    paidAmountPaise,
+    creditAmountPaise,
+    grossProfitPaise,
+  } = liveContext.todaySales
   const formattedTotal = formatPaiseInr(totalRevenuePaise)
   const formattedPaid = formatPaiseInr(paidAmountPaise)
   const formattedCredit = formatPaiseInr(creditAmountPaise)
+  const formattedGrossProfit =
+    typeof grossProfitPaise === 'bigint' ? formatPaiseInr(grossProfitPaise) : null
 
   if (saleCount === 0) {
     return {
@@ -127,30 +135,43 @@ function buildTodaySalesResponse(
   }
 
   if (language === 'hi') {
+    const hiBullets = [
+      `प्राप्त भुगतान: ${formattedPaid}`,
+      `उधार (खाता): ${formattedCredit}`,
+      ...(formattedGrossProfit ? [`सत्यापित सकल लाभ: ${formattedGrossProfit}`] : []),
+    ]
+    const hiMetrics: ResponseDraft['metrics'] = [
+      { label: 'आज की कुल बिक्री', value: formattedTotal, tone: 'success' },
+      { label: 'सत्यापित बिल', value: String(saleCount), tone: 'accent' },
+      ...(formattedGrossProfit
+        ? [{ label: 'सत्यापित सकल लाभ', value: formattedGrossProfit, tone: 'success' as const }]
+        : []),
+    ]
     return {
       text: `${storeName} की आज (${istDate} IST) की सत्यापित कुल बिक्री ${formattedTotal} है (${saleCount} बिल)।`,
-      bullets: [
-        `प्राप्त भुगतान: ${formattedPaid}`,
-        `उधार (खाता): ${formattedCredit}`,
-      ],
-      metrics: [
-        { label: 'आज की कुल बिक्री', value: formattedTotal, tone: 'success' },
-        { label: 'सत्यापित बिल', value: String(saleCount), tone: 'accent' },
-      ],
+      bullets: hiBullets,
+      metrics: hiMetrics,
       actionLink: { label: 'बिक्री इतिहास देखें', to: '/sales-history' },
     }
   }
 
+  const enBullets = [
+    `Paid amount collected: ${formattedPaid}`,
+    `Credit (khata) amount: ${formattedCredit}`,
+    ...(formattedGrossProfit ? [`Verified gross profit: ${formattedGrossProfit}`] : []),
+  ]
+  const enMetrics: ResponseDraft['metrics'] = [
+    { label: 'Today’s Verified Sales', value: formattedTotal, tone: 'success' },
+    { label: 'Verified Bills', value: String(saleCount), tone: 'accent' },
+    ...(formattedGrossProfit
+      ? [{ label: 'Verified Gross Profit', value: formattedGrossProfit, tone: 'success' as const }]
+      : []),
+  ]
+
   return {
     text: `${storeName} sold ${formattedTotal} today (${istDate} IST) across ${saleCount} verified ${saleCount === 1 ? 'sale' : 'sales'}.`,
-    bullets: [
-      `Paid amount collected: ${formattedPaid}`,
-      `Credit (khata) amount: ${formattedCredit}`,
-    ],
-    metrics: [
-      { label: 'Today’s Verified Sales', value: formattedTotal, tone: 'success' },
-      { label: 'Verified Bills', value: String(saleCount), tone: 'accent' },
-    ],
+    bullets: enBullets,
+    metrics: enMetrics,
     actionLink: { label: 'View Sales History', to: '/sales-history' },
   }
 }
@@ -410,30 +431,37 @@ function matchDraftResponse(
 ): ResponseDraft {
   const q = query.trim().toLowerCase()
 
-  const isTodaySales =
-    q.includes('today') ||
-    q.includes('sell') ||
-    q.includes('sold') ||
-    q.includes('आज') ||
-    q.includes('बिक्री')
+  // Specific intents must be evaluated before broad sales keywords so
+  // "best-selling" ('sell') and "unsold" ('sold') route to their dedicated handlers.
+  const isBestSelling =
+    /\bbest[- ]selling\b/.test(q) ||
+    /\btop[- ]selling\b/.test(q) ||
+    /\bmost sold\b/.test(q) ||
+    /\bpopular\b/.test(q) ||
+    q.includes('सबसे ज्यादा बिकने') ||
+    q.includes('बिकने वाले')
 
-  if (isTodaySales) {
-    return buildTodaySalesResponse(language, liveContext)
+  if (isBestSelling) {
+    return buildBestSellingResponse(language, liveContext)
   }
 
+  const hasInventoryStockContext =
+    /\b(unsold|dead[- ]stock|stock|inventory|aging)\b/.test(q) ||
+    q.includes('स्टॉक') ||
+    q.includes('बिना बिके') ||
+    q.includes('बिना बिका')
+
   const isLockedMoney =
-    q.includes('locked') ||
-    q.includes('money') ||
-    q.includes('capital') ||
+    /\blocked\b/.test(q) ||
+    ((/\bmoney\b/.test(q) || /\bcapital\b/.test(q)) && hasInventoryStockContext) ||
     q.includes('फंसा') ||
     q.includes('पूंजी') ||
-    q.includes('पैसा')
+    (q.includes('पैसा') && hasInventoryStockContext)
 
   const isDeadStock =
-    q.includes('dead stock') ||
-    q.includes('dead-stock') ||
-    q.includes('unsold') ||
-    q.includes('aging') ||
+    /\bdead[- ]stock\b/.test(q) ||
+    /\bunsold\b/.test(q) ||
+    /\baging\b/.test(q) ||
     q.includes('डेड स्टॉक') ||
     q.includes('बिना बिके') ||
     q.includes('बिना बिका')
@@ -442,11 +470,21 @@ function matchDraftResponse(
     return buildDeadStockResponse(language, isLockedMoney, liveContext)
   }
 
+  const isTodaySales =
+    /\btoday\b/.test(q) ||
+    /\bsell\b/.test(q) ||
+    /\bsold\b/.test(q) ||
+    q.includes('आज') ||
+    q.includes('बिक्री')
+
+  if (isTodaySales) {
+    return buildTodaySalesResponse(language, liveContext)
+  }
+
   const isReorder =
-    q.includes('reorder') ||
-    q.includes('low stock') ||
-    q.includes('low-stock') ||
-    q.includes('restock') ||
+    /\breorder\b/.test(q) ||
+    /\blow[- ]stock\b/.test(q) ||
+    /\brestock\b/.test(q) ||
     q.includes('रीऑर्डर') ||
     q.includes('कम स्टॉक')
 
@@ -454,33 +492,16 @@ function matchDraftResponse(
     return buildReorderResponse(language, liveContext)
   }
 
-  const isBestSelling =
-    q.includes('best-selling') ||
-    q.includes('best selling') ||
-    q.includes('top selling') ||
-    q.includes('most sold') ||
-    q.includes('popular') ||
-    q.includes('सबसे ज्यादा बिकने') ||
-    q.includes('बिकने वाले')
-
-  if (isBestSelling) {
-    return buildBestSellingResponse(language, liveContext)
-  }
-
   const isImproveMargin =
-    (q.includes('improve') || q.includes('increase') || q.includes('boost') || q.includes('बढ़ा')) &&
-    (q.includes('margin') || q.includes('profit') || q.includes('मार्जिन'))
+    (/\b(improve|increase|boost)\b/.test(q) || q.includes('बढ़ा')) &&
+    (/\b(margin|profit)\b/.test(q) || q.includes('मार्जिन'))
 
   if (isImproveMargin) {
     return buildMarginImprovementResponse(language, liveContext)
   }
 
   const isProfitOrDecrease =
-    q.includes('profit') ||
-    q.includes('decreasing') ||
-    q.includes('decrease') ||
-    q.includes('margin') ||
-    q.includes('revenue') ||
+    /\b(profit|decreasing|decrease|margin|revenue)\b/.test(q) ||
     q.includes('मुनाफा') ||
     q.includes('लाभ') ||
     q.includes('मार्जिन') ||

@@ -132,7 +132,7 @@ function GovernmentSchemesContent({ business }: { business: BusinessRecord | nul
     setIsDialogOpen(true)
   }
 
-  const filtersModified = hasActiveSchemeFilters(filters)
+  const filtersModified = hasActiveSchemeFilters(filters, defaultFilters)
 
   const handleResetFilters = () => {
     setFilters(defaultFilters)
@@ -144,7 +144,7 @@ function GovernmentSchemesContent({ business }: { business: BusinessRecord | nul
         <div className="min-w-0 max-w-3xl">
           <h2 className="font-headline text-headline-sm text-on-surface">Government scheme discovery</h2>
           <p className="font-body text-body-md text-on-surface-variant">
-            Explore official Central and Maharashtra State MSME, credit-guarantee, food-processing, and ONDC digital enablement programmes relevant to small Indian retailers.
+            Explore official Central and State MSME, credit-guarantee, food-processing, and ONDC digital enablement programmes relevant to small Indian retailers. Matches are preliminary indicators only and do not guarantee eligibility or government approval.
           </p>
         </div>
         <a
