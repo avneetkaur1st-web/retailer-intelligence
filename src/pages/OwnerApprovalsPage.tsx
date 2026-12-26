@@ -1,59 +1,149 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApprovalDetails } from '../components/approvals/ApprovalDetails.tsx'
 import { APPROVAL_STATUS_LABELS } from '../components/approvals/approvalLabels.ts'
 import { ApprovalRequestCard } from '../components/approvals/ApprovalRequestCard.tsx'
 import { IdentityConsentModal } from '../components/approvals/IdentityConsentModal.tsx'
-import { SimulatedDisclosureModal } from '../components/marketplace/SimulatedDisclosureModal.tsx'
+import { RetailerBlindPitchPanel } from '../components/approvals/RetailerBlindPitchPanel.tsx'
+import { DisclosedIdentityModal } from '../components/marketplace/DisclosedIdentityModal.tsx'
 import { CountTabs, EmptyPanel } from '../components/staff/StaffPageParts.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { Modal } from '../components/ui/Modal.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { buildRetailerPitchIdentity } from '../context/marketplaceStore.ts'
 import { useBusiness } from '../hooks/useBusiness.ts'
-import { useDemoMarketplace } from '../hooks/useDemoMarketplace.ts'
 import { useMediaQuery } from '../hooks/useMediaQuery.ts'
+import { supabase } from '../lib/supabase.ts'
+import {
+  asMarketplaceClient,
+  decidePitchInterest,
+  fetchRetailerBlindPitch,
+  fetchRetailerIncomingRequests,
+} from '../services/marketplaceService.ts'
 import type {
   InterestStatusFilter,
-  InvestorInterestRequest,
+  PersistentInterestRequest,
+  RetailerBlindPitch,
 } from '../types/marketplace.ts'
 import { formatInr } from '../utils/formatCurrency.ts'
 import { countByStatus } from '../utils/marketplaceDisplay.ts'
 
 export function OwnerApprovalsPage() {
   const { business } = useBusiness()
-  const {
-    currentRetailerPitchId,
-    currentRetailerIdentity,
-    retailerIncomingRequests: contextIncomingRequests,
-    approveRequestWithConsent,
-    rejectRequest,
-  } = useDemoMarketplace()
+  const businessId = business?.id ?? null
 
   const resolvedIdentity = useMemo(
-    () => currentRetailerIdentity ?? buildRetailerPitchIdentity(business),
-    [currentRetailerIdentity, business],
+    () => buildRetailerPitchIdentity(business),
+    [business],
   )
-  const resolvedPitchId = currentRetailerPitchId || resolvedIdentity?.pitchId || ''
-  const retailerIncomingRequests = useMemo(
-    () =>
-      resolvedPitchId
-        ? contextIncomingRequests.filter((req) => req.targetPitchId === resolvedPitchId)
-        : [],
-    [contextIncomingRequests, resolvedPitchId],
+
+  const [pitch, setPitch] = useState<RetailerBlindPitch | null>(null)
+  const [isPitchLoading, setIsPitchLoading] = useState(Boolean(businessId))
+  const [pitchError, setPitchError] = useState<string | null>(null)
+  const [pitchReloadTick, setPitchReloadTick] = useState(0)
+
+  const [requests, setRequests] = useState<readonly PersistentInterestRequest[]>(
+    [],
   )
+  const [isRequestsLoading, setIsRequestsLoading] = useState(Boolean(businessId))
+  const [requestsError, setRequestsError] = useState<string | null>(null)
+  const [requestsReloadTick, setRequestsReloadTick] = useState(0)
 
   const [statusFilter, setStatusFilter] = useState<InterestStatusFilter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
   const isWide = useMediaQuery('(min-width: 1280px)')
+
   const [consentTargetRequest, setConsentTargetRequest] =
-    useState<InvestorInterestRequest | null>(null)
+    useState<PersistentInterestRequest | null>(null)
+  const [consentModalError, setConsentModalError] = useState<string | null>(
+    null,
+  )
   const [disclosureTargetRequest, setDisclosureTargetRequest] =
-    useState<InvestorInterestRequest | null>(null)
+    useState<PersistentInterestRequest | null>(null)
+  const [isDeciding, setIsDeciding] = useState(false)
   const [actionFeedback, setActionFeedback] = useState<{
-    tone: 'success' | 'info'
+    tone: 'success' | 'info' | 'warning'
+    title: string
     text: string
   } | null>(null)
+
+  // Preserves the same decision idempotency key per (requestId, decision) across retries.
+  const decisionKeysRef = useRef<Map<string, string>>(new Map())
+
+  const getDecisionKey = (
+    requestId: string,
+    decision: 'approved_disclosure' | 'rejected',
+  ): string => {
+    const cacheKey = `${requestId}:${decision}`
+    const existing = decisionKeysRef.current.get(cacheKey)
+    if (existing) return existing
+    const fresh = crypto.randomUUID()
+    decisionKeysRef.current.set(cacheKey, fresh)
+    return fresh
+  }
+
+  const clearDecisionKey = (
+    requestId: string,
+    decision: 'approved_disclosure' | 'rejected',
+  ) => {
+    decisionKeysRef.current.delete(`${requestId}:${decision}`)
+  }
+
+  const triggerPitchReload = () => {
+    if (!businessId) return
+    setIsPitchLoading(true)
+    setPitchError(null)
+    setPitchReloadTick((t) => t + 1)
+  }
+
+  const triggerRequestsReload = () => {
+    if (!businessId) return
+    setIsRequestsLoading(true)
+    setRequestsError(null)
+    setRequestsReloadTick((t) => t + 1)
+  }
+
+  useEffect(() => {
+    if (!businessId) return
+    let cancelled = false
+    void fetchRetailerBlindPitch(
+      asMarketplaceClient(supabase),
+      businessId,
+    ).then((result) => {
+      if (cancelled) return
+      if (result.ok) {
+        setPitch(result.value)
+        setPitchError(null)
+      } else {
+        setPitchError(result.error.message)
+      }
+      setIsPitchLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [businessId, pitchReloadTick])
+
+  useEffect(() => {
+    if (!businessId) return
+    let cancelled = false
+    void fetchRetailerIncomingRequests(
+      asMarketplaceClient(supabase),
+      businessId,
+    ).then((result) => {
+      if (cancelled) return
+      if (result.ok) {
+        setRequests(result.value)
+        setRequestsError(null)
+      } else {
+        setRequestsError(result.error.message)
+      }
+      setIsRequestsLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [businessId, requestsReloadTick])
 
   const kpiStats = useMemo(() => {
     let pendingCount = 0
@@ -61,17 +151,16 @@ export function OwnerApprovalsPage() {
     const approvedInvestorIds = new Set<string>()
     const nonRejectedInvestorIds = new Set<string>()
 
-    for (const req of retailerIncomingRequests) {
+    for (const req of requests) {
       if (req.status === 'pending') {
         pendingCount += 1
         totalCapitalProposedInr += req.proposedAmountInr
-        nonRejectedInvestorIds.add(req.investorAccountId)
+        nonRejectedInvestorIds.add(req.investorUserId)
       } else if (req.status === 'approved_disclosure') {
-        approvedInvestorIds.add(req.investorAccountId)
-        nonRejectedInvestorIds.add(req.investorAccountId)
+        approvedInvestorIds.add(req.investorUserId)
+        nonRejectedInvestorIds.add(req.investorUserId)
         totalCapitalProposedInr += req.proposedAmountInr
       }
-      // Explicitly exclude rejected requests from Total Capital Proposed and distinct investor counts
     }
 
     return {
@@ -80,151 +169,306 @@ export function OwnerApprovalsPage() {
       nonRejectedInvestorsCount: nonRejectedInvestorIds.size,
       totalCapitalProposedInr,
     }
-  }, [retailerIncomingRequests])
+  }, [requests])
 
   const filteredRequests = useMemo(
     () =>
       statusFilter === 'all'
-        ? retailerIncomingRequests
-        : retailerIncomingRequests.filter((req) => req.status === statusFilter),
-    [retailerIncomingRequests, statusFilter],
+        ? requests
+        : requests.filter((req) => req.status === statusFilter),
+    [requests, statusFilter],
   )
 
   const selected = filteredRequests.find((r) => r.id === selectedId) ?? null
-  // Beside the list there is always one open; in a dialog only after a click.
   const shown = isWide ? (selected ?? filteredRequests[0] ?? null) : null
 
-  const handleReject = (request: InvestorInterestRequest) => {
+  const applyUpdatedRequest = (updated: PersistentInterestRequest) => {
+    setRequests((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item)),
+    )
+  }
+
+  const handleReject = async (request: PersistentInterestRequest) => {
+    setIsDeciding(true)
+    setActionFeedback(null)
+    const idempotencyKey = getDecisionKey(request.id, 'rejected')
+    const result = await decidePitchInterest(asMarketplaceClient(supabase), {
+      idempotencyKey,
+      requestId: request.id,
+      decision: 'rejected',
+      consentAccepted: false,
+    })
+    setIsDeciding(false)
+
+    if (!result.ok) {
+      if (result.error.kind !== 'unconfirmed') {
+        clearDecisionKey(request.id, 'rejected')
+      }
+      setActionFeedback({
+        tone: 'warning',
+        title: 'Could not decline request',
+        text: result.error.message,
+      })
+      if (result.error.kind === 'state_conflict') {
+        triggerRequestsReload()
+      }
+      return
+    }
+
+    clearDecisionKey(request.id, 'rejected')
+    applyUpdatedRequest(result.value)
     setIsDetailsOpen(false)
-    rejectRequest(request.id)
     setActionFeedback({
       tone: 'info',
-      text: `Declined ${request.id} (${request.investorFirm}) in local demo state. Store identity remains confidential.`,
+      title: 'Request declined',
+      text: `Declined ${request.investorFirm}'s request. Your store identity remains confidential.`,
     })
   }
 
-  const handleConfirmConsent = (request: InvestorInterestRequest) => {
-    approveRequestWithConsent(request.id)
+  const handleConfirmConsent = async (request: PersistentInterestRequest) => {
+    setIsDeciding(true)
+    setConsentModalError(null)
+    setActionFeedback(null)
+    const idempotencyKey = getDecisionKey(request.id, 'approved_disclosure')
+    const result = await decidePitchInterest(asMarketplaceClient(supabase), {
+      idempotencyKey,
+      requestId: request.id,
+      decision: 'approved_disclosure',
+      consentAccepted: true,
+    })
+    setIsDeciding(false)
+
+    if (!result.ok) {
+      if (result.error.kind !== 'unconfirmed') {
+        clearDecisionKey(request.id, 'approved_disclosure')
+      }
+      setConsentModalError(result.error.message)
+      if (result.error.kind === 'state_conflict') {
+        triggerRequestsReload()
+      }
+      return
+    }
+
+    clearDecisionKey(request.id, 'approved_disclosure')
+    applyUpdatedRequest(result.value)
     setConsentTargetRequest(null)
+    setConsentModalError(null)
     setActionFeedback({
       tone: 'success',
-      text: `Recorded simulated owner consent for ${request.id} (${request.investorFirm}). No legally binding NDA or real communication was sent.`,
+      title: 'Disclosure consent recorded',
+      text: `Approved ${request.investorFirm} and recorded your explicit consent. They can now view your verified business identity.`,
     })
   }
 
   const detailActions = {
-    onReject: handleReject,
-    onRequestConsent: (request: InvestorInterestRequest) => {
+    isDeciding,
+    onReject: (request: PersistentInterestRequest) => {
+      void handleReject(request)
+    },
+    onRequestConsent: (request: PersistentInterestRequest) => {
       setIsDetailsOpen(false)
+      setConsentModalError(null)
       setConsentTargetRequest(request)
     },
-    onViewDisclosure: (request: InvestorInterestRequest) => {
+    onViewDisclosure: (request: PersistentInterestRequest) => {
       setIsDetailsOpen(false)
       setDisclosureTargetRequest(request)
     },
   }
 
-  const consentGateNotice = resolvedIdentity
-    ? `Owner Consent Gate (Profile #${resolvedPitchId} • ${resolvedIdentity.storeName}) — Shows only incoming requests targeting your store profile. Granting consent updates local browser state only and does NOT create a legally binding NDA.`
-    : 'Owner Consent Gate — No active business profile selected. Only requests targeting your authenticated business profile appear here.'
+  const openDetails = (request: PersistentInterestRequest) => {
+    setSelectedId(request.id)
+    if (!isWide) setIsDetailsOpen(true)
+  }
 
   return (
     <div className="flex flex-col gap-gutter-lg min-w-0">
-      <header>
-        <h2 className="font-headline text-headline-sm text-on-surface">Nobody sees the shop’s name until you say yes</h2>
-        <p className="font-body text-body-md text-on-surface-variant">
-          {resolvedIdentity
-            ? `Requests for ${resolvedIdentity.storeName} (profile #${resolvedPitchId})`
-            : 'No active store profile selected'}
+      <header className="flex flex-col gap-gutter-xs">
+        <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-on-surface">
+          Investor requests
+        </h2>
+        <p className="max-w-2xl font-body text-body-md text-on-surface-variant">
+          Manage your anonymized blind pitch and review incoming investor
+          interest. Your shop name, owner details, and contacts stay hidden
+          until you explicitly approve disclosure.
         </p>
       </header>
 
-      <StatusBanner tone="privacy" title="Owner consent gate" description={consentGateNotice} />
-
-      {actionFeedback ? (
-        <StatusBanner
-          tone={actionFeedback.tone}
-          announce
-          description={actionFeedback.text}
+      {business ? (
+        <RetailerBlindPitchPanel
+          business={business}
+          pitch={pitch}
+          isLoading={isPitchLoading}
+          loadError={pitchError}
+          onRetryLoad={triggerPitchReload}
+          onPitchUpdated={setPitch}
         />
       ) : null}
 
       <section
-        aria-label="Owner approval summary"
-        className="min-w-0 rounded-xl bg-surface-container p-gutter-md sm:p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md"
+        aria-label="Approval summary metrics"
+        className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md"
       >
-        <div>
-          <p className="font-title text-title-md text-on-surface">Total capital proposed</p>
-          <p className="font-headline text-headline-lg-mobile sm:text-headline-lg tabular-nums text-on-surface">{formatInr(kpiStats.totalCapitalProposedInr)}</p>
+        <div className="rounded-xl bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-sm text-on-surface-variant">
+            Pending requests
+          </span>
+          <span className="font-headline text-headline-md text-on-surface tabular-nums">
+            {kpiStats.pendingCount}
+          </span>
+          <span className="font-body text-body-sm text-on-surface-variant">
+            Awaiting your review
+          </span>
         </div>
-        <p className="min-w-0 flex-1 basis-64 max-w-xl font-body text-body-md text-on-surface-variant">
-          From {kpiStats.nonRejectedInvestorsCount} {kpiStats.nonRejectedInvestorsCount === 1 ? 'investor' : 'investors'}: {kpiStats.pendingCount} waiting for you, {kpiStats.approvedInvestorsCount} approved. Declined requests are not counted.
-        </p>
+        <div className="rounded-xl bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-sm text-on-surface-variant">
+            Approved disclosures
+          </span>
+          <span className="font-headline text-headline-md text-on-surface tabular-nums">
+            {kpiStats.approvedInvestorsCount}
+          </span>
+          <span className="font-body text-body-sm text-on-surface-variant">
+            Investors with recorded consent
+          </span>
+        </div>
+        <div className="rounded-xl bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-sm text-on-surface-variant">
+            Active proposed capital
+          </span>
+          <span className="font-headline text-headline-md text-on-surface tabular-nums">
+            {formatInr(kpiStats.totalCapitalProposedInr)}
+          </span>
+          <span className="font-body text-body-sm text-on-surface-variant">
+            Across {kpiStats.nonRejectedInvestorsCount} active investor
+            {kpiStats.nonRejectedInvestorsCount === 1 ? '' : 's'}
+          </span>
+        </div>
       </section>
 
-      <CountTabs<InterestStatusFilter>
-        ariaLabel="Filter incoming requests by approval status"
-        options={countByStatus(retailerIncomingRequests, APPROVAL_STATUS_LABELS)}
-        value={statusFilter}
-        onChange={setStatusFilter}
-      />
+      {actionFeedback ? (
+        <StatusBanner
+          tone={actionFeedback.tone}
+          title={actionFeedback.title}
+          description={actionFeedback.text}
+        />
+      ) : null}
 
-      {filteredRequests.length === 0 ? (
-        <EmptyPanel title="No investor requests in this status">
-          <p>
-            {resolvedPitchId
-              ? `Switch back to all requests for profile #${resolvedPitchId}.`
-              : 'No active store profile selected.'}
+      {requestsError ? (
+        <div className="rounded-xl bg-surface-container border border-outline-variant p-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+          <p role="alert" className="font-body text-body-md text-error">
+            {requestsError}
           </p>
-          <Button onClick={() => setStatusFilter('all')}>Show all requests</Button>
+          <Button variant="secondary" size="sm" onClick={triggerRequestsReload}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <CountTabs<InterestStatusFilter>
+          ariaLabel="Filter investor interest requests by status"
+          options={countByStatus(requests, APPROVAL_STATUS_LABELS)}
+          value={statusFilter}
+          onChange={setStatusFilter}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={isRequestsLoading}
+          onClick={triggerRequestsReload}
+        >
+          {isRequestsLoading ? 'Refreshing…' : 'Refresh'}
+        </Button>
+      </div>
+
+      {isRequestsLoading ? (
+        <p className="font-body text-body-md text-on-surface-variant">
+          Loading incoming investor requests…
+        </p>
+      ) : filteredRequests.length === 0 ? (
+        <EmptyPanel title="No requests in this status">
+          <p>
+            {statusFilter !== 'all'
+              ? 'Show every request again to review pending or completed decisions.'
+              : pitch?.isPublished
+                ? 'No investors have expressed interest in your published pitch yet.'
+                : 'Publish your anonymized blind pitch above so verified investors can discover your shop and submit interest.'}
+          </p>
+          {statusFilter !== 'all' ? (
+            <Button
+              variant="secondary"
+              onClick={() => setStatusFilter('all')}
+            >
+              Show all requests
+            </Button>
+          ) : null}
         </EmptyPanel>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-gutter-md">
-          <section aria-label="Incoming investor interest requests" className="min-w-0 flex flex-col gap-gutter-sm">
+        <section
+          aria-label="Incoming investor interest requests"
+          className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_28rem] gap-gutter-lg items-start"
+        >
+          <div className="min-w-0 flex flex-col gap-gutter-md">
             {filteredRequests.map((request) => (
               <ApprovalRequestCard
                 key={request.id}
                 request={request}
-                isSelected={request.id === shown?.id}
-                onOpen={(item) => {
-                  setSelectedId(item.id)
-                  setIsDetailsOpen(true)
-                }}
+                isSelected={shown?.id === request.id}
+                onOpen={openDetails}
               />
             ))}
-          </section>
+          </div>
+
           {shown ? (
-            <aside aria-label="Selected request" className="min-w-0 sticky top-20">
-              <ApprovalDetails request={shown} {...detailActions} />
+            <aside
+              aria-label="Selected request details"
+              className="hidden xl:block sticky top-gutter-lg"
+            >
+              <ApprovalDetails
+                request={shown}
+                pitch={pitch}
+                {...detailActions}
+              />
             </aside>
           ) : null}
-        </div>
+        </section>
       )}
 
-      {!isWide && isDetailsOpen && selected ? (
+      {selected ? (
         <Modal
-          isOpen
+          isOpen={isDetailsOpen && !isWide}
           onClose={() => setIsDetailsOpen(false)}
-          title="Investor request"
-          size="lg"
-          borderTone="default"
-          closeLabel="Close investor request"
+          eyebrow={`Pitch ${selected.pitchCode}`}
+          title={selected.investorFirm}
+          subtitle={`${selected.investorName} · ${formatInr(selected.proposedAmountInr)}`}
+          size="md"
+          closeLabel="Close request details"
         >
-          <ApprovalDetails request={selected} {...detailActions} />
+          <ApprovalDetails
+            request={selected}
+            pitch={pitch}
+            {...detailActions}
+          />
         </Modal>
       ) : null}
 
       <IdentityConsentModal
         request={consentTargetRequest}
         retailerIdentity={resolvedIdentity}
-        onClose={() => setConsentTargetRequest(null)}
-        onConfirmConsent={handleConfirmConsent}
+        isSubmitting={isDeciding}
+        errorMessage={consentModalError}
+        onClose={() => {
+          if (!isDeciding) {
+            setConsentTargetRequest(null)
+            setConsentModalError(null)
+          }
+        }}
+        onConfirmConsent={(req) => void handleConfirmConsent(req)}
       />
 
-      <SimulatedDisclosureModal
+      <DisclosedIdentityModal
         request={disclosureTargetRequest}
         viewerRole="retailer"
-        retailerIdentity={resolvedIdentity}
         onClose={() => setDisclosureTargetRequest(null)}
       />
     </div>

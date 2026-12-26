@@ -9,7 +9,6 @@ import { RetailerAppShell } from './components/layout/RetailerAppShell.tsx'
 import { getButtonClasses } from './components/ui/buttonStyles.ts'
 import { AuthProvider } from './context/AuthContext.tsx'
 import { BusinessProvider } from './context/BusinessContext.tsx'
-import { DemoMarketplaceProvider } from './context/DemoMarketplaceContext.tsx'
 import { MarketLocationProvider } from './context/MarketLocationContext.tsx'
 import { AiCopilotPage } from './pages/AiCopilotPage.tsx'
 import { AuthCallbackPage } from './pages/AuthCallbackPage.tsx'
@@ -71,8 +70,7 @@ function BusinessScopeLayout() {
 export function App() {
   return (
     <AuthProvider>
-      <DemoMarketplaceProvider>
-        <Routes>
+      <Routes>
           <Route
             path="/"
             element={
@@ -282,7 +280,6 @@ export function App() {
             }
           />
         </Routes>
-      </DemoMarketplaceProvider>
     </AuthProvider>
   )
 }

@@ -1,22 +1,28 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { SimulatedDisclosureModal } from '../components/marketplace/SimulatedDisclosureModal.tsx'
+import { DisclosedIdentityModal } from '../components/marketplace/DisclosedIdentityModal.tsx'
 import { CountTabs, EmptyPanel } from '../components/staff/StaffPageParts.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { getButtonClasses } from '../components/ui/buttonStyles.ts'
+import { useAuth } from '../hooks/useAuth.ts'
+import { supabase } from '../lib/supabase.ts'
 import {
-  ANONYMIZED_PITCH_PROFILES,
-  DEMO_RETAILER_DISCLOSED_IDENTITIES,
-  MY_INTERESTS_DEMO_NOTICE,
-} from '../data/marketplaceData.ts'
-import { useDemoMarketplace } from '../hooks/useDemoMarketplace.ts'
+  asMarketplaceClient,
+  fetchInvestorInterestRequests,
+} from '../services/marketplaceService.ts'
 import type {
   InterestStatusFilter,
-  InvestorInterestRequest,
+  InvestorSubmittedInterestRecord,
 } from '../types/marketplace.ts'
 import { formatInr } from '../utils/formatCurrency.ts'
-import { countByStatus, interestSteps, pitchColour, type InterestStep } from '../utils/marketplaceDisplay.ts'
+import {
+  countByStatus,
+  formatMarketplaceDate,
+  interestSteps,
+  pitchColour,
+  type InterestStep,
+} from '../utils/marketplaceDisplay.ts'
 
 /** Words for the investor. The shop owner's page has its own. */
 const STATUS_LABELS: Readonly<Record<InterestStatusFilter, string>> = {
@@ -27,62 +33,144 @@ const STATUS_LABELS: Readonly<Record<InterestStatusFilter, string>> = {
 }
 
 export function MySubmittedInterestsPage() {
-  const { currentInvestor, investorSubmittedInterests } = useDemoMarketplace()
+  const { profile } = useAuth()
+  const investorFirm =
+    profile?.organizationName?.trim() || 'Independent Investor'
+
+  const [interests, setInterests] = useState<
+    readonly InvestorSubmittedInterestRecord[]
+  >([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<InterestStatusFilter>('all')
   const [selectedDisclosureRequest, setSelectedDisclosureRequest] =
-    useState<InvestorInterestRequest | null>(null)
+    useState<InvestorSubmittedInterestRecord | null>(null)
+
+  const [reloadTick, setReloadTick] = useState(0)
+
+  const triggerReload = () => {
+    setIsLoading(true)
+    setLoadError(null)
+    setReloadTick((t) => t + 1)
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchInvestorInterestRequests(asMarketplaceClient(supabase)).then(
+      (result) => {
+        if (cancelled) return
+        if (result.ok) {
+          setInterests(result.value)
+          setLoadError(null)
+        } else {
+          setLoadError(result.error.message)
+        }
+        setIsLoading(false)
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [reloadTick])
 
   const filteredInterests = useMemo(
     () =>
       statusFilter === 'all'
-        ? investorSubmittedInterests
-        : investorSubmittedInterests.filter(
-            (item) => item.status === statusFilter,
-          ),
-    [investorSubmittedInterests, statusFilter],
+        ? interests
+        : interests.filter((item) => item.status === statusFilter),
+    [interests, statusFilter],
   )
 
   return (
     <div className="flex flex-col gap-gutter-lg min-w-0">
       <header className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div className="min-w-0">
-          <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-on-surface">My interests</h2>
+          <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-on-surface">
+            My interests
+          </h2>
           <p className="font-body text-body-md text-on-surface-variant">
-            Sent by the demo account {currentInvestor.firmName}, newest first
+            Submitted by {investorFirm}, newest first
           </p>
         </div>
-        <Link to="/marketplace" className={getButtonClasses()}>
-          Find more shops
-        </Link>
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={isLoading}
+            onClick={triggerReload}
+          >
+            {isLoading ? 'Refreshing…' : 'Refresh'}
+          </Button>
+          <Link to="/marketplace" className={getButtonClasses()}>
+            Find more shops
+          </Link>
+        </div>
       </header>
 
-      <StatusBanner tone="privacy" title="Investor-only demo view" description={MY_INTERESTS_DEMO_NOTICE} />
+      <StatusBanner
+        tone="privacy"
+        title="Consent-gated identity disclosure"
+        description="Retailer business identities remain hidden until the shop owner explicitly approves your request and records consent."
+      />
+
+      {loadError ? (
+        <div className="rounded-xl bg-surface-container border border-outline-variant p-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+          <p role="alert" className="font-body text-body-md text-error">
+            {loadError}
+          </p>
+          <Button variant="secondary" size="sm" onClick={triggerReload}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
 
       <CountTabs<InterestStatusFilter>
         ariaLabel="Filter my submitted interests by status"
-        options={countByStatus(investorSubmittedInterests, STATUS_LABELS)}
+        options={countByStatus(interests, STATUS_LABELS)}
         value={statusFilter}
         onChange={setStatusFilter}
       />
 
-      {filteredInterests.length === 0 ? (
+      {isLoading ? (
+        <p className="font-body text-body-md text-on-surface-variant">
+          Loading your submitted interests…
+        </p>
+      ) : filteredInterests.length === 0 ? (
         <EmptyPanel title="No submitted interests in this status">
-          <p>Show every request again, or look for more anonymized shops.</p>
+          <p>
+            {statusFilter !== 'all'
+              ? 'Show every request again, or explore more anonymized shops.'
+              : 'You have not expressed interest in any published shops yet.'}
+          </p>
           {statusFilter !== 'all' ? (
-            <Button variant="secondary" onClick={() => setStatusFilter('all')}>
+            <Button
+              variant="secondary"
+              onClick={() => setStatusFilter('all')}
+            >
               Show all my interests
             </Button>
-          ) : null}
+          ) : (
+            <Link to="/marketplace" className={getButtonClasses()}>
+              Browse Blind Pitch Marketplace
+            </Link>
+          )}
         </EmptyPanel>
       ) : (
-        <section aria-label="My submitted interest requests" className="flex flex-col gap-gutter-md">
+        <section
+          aria-label="My submitted interest requests"
+          className="flex flex-col gap-gutter-md"
+        >
           {filteredInterests.map((request) => (
-            <InterestRow key={request.id} request={request} onViewDisclosure={setSelectedDisclosureRequest} />
+            <InterestRow
+              key={request.id}
+              request={request}
+              onViewDisclosure={setSelectedDisclosureRequest}
+            />
           ))}
         </section>
       )}
 
-      <SimulatedDisclosureModal
+      <DisclosedIdentityModal
         request={selectedDisclosureRequest}
         viewerRole="investor"
         onClose={() => setSelectedDisclosureRequest(null)}
@@ -91,86 +179,93 @@ export function MySubmittedInterestsPage() {
   )
 }
 
-function InterestRow({ request, onViewDisclosure }: {
-  request: InvestorInterestRequest
-  onViewDisclosure: (request: InvestorInterestRequest) => void
+function InterestRow({
+  request,
+  onViewDisclosure,
+}: {
+  request: InvestorSubmittedInterestRecord
+  onViewDisclosure: (request: InvestorSubmittedInterestRecord) => void
 }) {
-  // The identity is looked up only after the owner's consent.
-  const disclosed =
-    request.status === 'approved_disclosure'
-      ? DEMO_RETAILER_DISCLOSED_IDENTITIES[request.targetPitchId]
-      : undefined
+  const isApproved = request.status === 'approved_disclosure'
 
   return (
-    <article aria-label={`${request.id}, profile ${request.targetPitchId}`} className="min-w-0 rounded-xl overflow-hidden bg-surface-container text-on-surface grid grid-cols-1 md:grid-cols-[13rem_minmax(0,1fr)]">
-      <div className={`${pitchColour(request.targetPitchId, ANONYMIZED_PITCH_PROFILES)} text-chocolate p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-md`}>
-        <p className="font-mono text-mono-md font-bold">{request.targetPitchId}</p>
+    <article
+      aria-label={`Interest for ${request.pitchCode}`}
+      className="min-w-0 rounded-xl overflow-hidden bg-surface-container text-on-surface grid grid-cols-1 md:grid-cols-[13rem_minmax(0,1fr)]"
+    >
+      <div
+        className={`${pitchColour(request.pitchCode)} text-chocolate p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-md`}
+      >
+        <p className="font-mono text-mono-md font-bold">{request.pitchCode}</p>
         <div>
-          <p className="font-headline text-headline-sm tabular-nums whitespace-nowrap">{formatInr(request.proposedAmountInr)}</p>
-          <p className="font-body text-body-sm">Sent {request.submittedAtLabel}</p>
+          <p className="font-headline text-headline-sm tabular-nums whitespace-nowrap">
+            {formatInr(request.proposedAmountInr)}
+          </p>
+          <p className="font-body text-body-sm">
+            Sent {formatMarketplaceDate(request.createdAt)}
+          </p>
         </div>
       </div>
 
       <div className="min-w-0 p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
           <div className="min-w-0">
-            <h3 className="font-headline text-headline-sm break-words">{request.targetPitchTitle}</h3>
-            <p className="font-body text-body-sm text-on-surface-variant">{request.id}</p>
-          </div>
-          {disclosed ? (
-            <Button size="sm" onClick={() => onViewDisclosure(request)}>See shop details</Button>
-          ) : (
-            <p className="font-body text-body-md text-on-surface-variant">
-              {request.status === 'pending' ? 'Nothing to do yet' : 'Closed'}
+            <h3 className="font-headline text-headline-sm break-words">
+              {request.targetPitchTitle}
+            </h3>
+            <p className="font-body text-body-sm text-on-surface-variant">
+              {request.proposedTermsSummary}
             </p>
-          )}
+          </div>
+          {isApproved ? (
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => onViewDisclosure(request)}
+            >
+              View disclosed identity
+            </Button>
+          ) : null}
         </div>
 
-        <Steps request={request} />
-
-        <p className="font-body text-body-md text-on-surface">
-          {disclosed
-            ? `The owner agreed ${request.consentRecordedDateLabel ?? '(demo)'}: ${disclosed.legalStoreName}, ${disclosed.ownerAndCity}. Simulated consent, no binding NDA.`
-            : request.status === 'rejected'
-              ? 'The owner declined. Their details stay private.'
-              : 'The owner is deciding. The shop name, owner contact details and tax identifiers are still hidden.'}
+        <p className="font-body text-body-md text-on-surface-variant">
+          {request.thesis}
         </p>
 
-        <details className="border-t border-outline-variant pt-gutter-sm">
-          <summary className="cursor-pointer rounded font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">My message and terms</summary>
-          <p className="pt-gutter-sm font-label text-label-lg">{request.proposedTermsSummary}</p>
-          <p className="font-body text-body-md text-on-surface-variant break-words">{request.thesis}</p>
-        </details>
+        <ol
+          aria-label="Request progress"
+          className="flex flex-wrap items-center gap-gutter-sm border-t border-outline-variant pt-gutter-sm"
+        >
+          {interestSteps(request.status).map((step, index) => (
+            <StepChip key={step.label} index={index + 1} step={step} />
+          ))}
+        </ol>
       </div>
     </article>
   )
 }
 
-const DOT_CLASSES: Record<InterestStep, string> = {
-  done: 'bg-orange',
-  current: 'bg-orange ring-4 ring-golden',
-  waiting: 'bg-outline-variant',
-  declined: 'bg-error ring-4 ring-golden',
-}
+function StepChip({
+  index,
+  step,
+}: {
+  index: number
+  step: { label: string; state: InterestStep }
+}) {
+  const tone =
+    step.state === 'done'
+      ? 'bg-success-container text-on-success-container'
+      : step.state === 'current'
+        ? 'bg-golden text-chocolate'
+        : step.state === 'declined'
+          ? 'bg-error-container text-on-error-container'
+          : 'bg-surface-container-highest text-on-surface-variant'
 
-function Steps({ request }: { request: InvestorInterestRequest }) {
-  const steps = interestSteps(request.status)
   return (
-    <ol className="grid grid-cols-3 pt-1">
-      {steps.map(({ label, state }, i) => {
-        const next = steps[i + 1]
-        return (
-          <li key={label} aria-current={state === 'current' || state === 'declined' ? 'step' : undefined} className="relative min-w-0 pl-1 pr-gutter-xs">
-            {next ? (
-              <span aria-hidden="true" className={`absolute left-3 right-0 top-[7px] h-0.5 -mr-3 ${next.state === 'waiting' ? 'bg-outline-variant' : next.state === 'declined' ? 'bg-error' : 'bg-orange'}`} />
-            ) : null}
-            <span aria-hidden="true" className={`relative block w-4 h-4 rounded-full ${DOT_CLASSES[state]}`} />
-            <span className={`block pt-gutter-sm font-body text-body-md break-words ${state === 'current' || state === 'declined' ? 'font-bold text-on-surface' : 'text-on-surface-variant'}`}>
-              {label}
-            </span>
-          </li>
-        )
-      })}
-    </ol>
+    <li
+      className={`rounded-full px-gutter-sm py-gutter-xs font-label text-label-sm ${tone}`}
+    >
+      {index}. {step.label}
+    </li>
   )
 }

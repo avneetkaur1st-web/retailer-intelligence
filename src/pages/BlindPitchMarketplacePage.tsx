@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExpressInterestModal } from '../components/marketplace/ExpressInterestModal.tsx'
+import {
+  ExpressInterestModal,
+  type ExpressInterestSubmitPayload,
+} from '../components/marketplace/ExpressInterestModal.tsx'
 import { PitchProfileCard } from '../components/marketplace/PitchProfileCard.tsx'
 import { EmptyPanel } from '../components/staff/StaffPageParts.tsx'
 import { Button } from '../components/ui/Button.tsx'
@@ -8,67 +11,135 @@ import { SearchInput } from '../components/ui/SearchInput.tsx'
 import { SelectInput, type SelectOption } from '../components/ui/SelectInput.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
 import { getButtonClasses } from '../components/ui/buttonStyles.ts'
+import { useAuth } from '../hooks/useAuth.ts'
+import { supabase } from '../lib/supabase.ts'
 import {
-  ANONYMIZED_PITCH_PROFILES,
-  MARKETPLACE_DEMO_NOTICE,
-  PITCH_SECTOR_OPTIONS,
-} from '../data/marketplaceData.ts'
-import { useDemoMarketplace } from '../hooks/useDemoMarketplace.ts'
-import type {
-  AnonymizedPitchProfile,
-  PitchSector,
+  asMarketplaceClient,
+  expressPitchInterest,
+  fetchInvestorInterestRequests,
+  fetchPublishedBlindPitches,
+} from '../services/marketplaceService.ts'
+import {
+  PERSISTENT_PITCH_SECTORS,
+  type InvestorSubmittedInterestRecord,
+  type PersistentPitchSector,
+  type PublishedBlindPitch,
 } from '../types/marketplace.ts'
+import {
+  PERSISTENT_SECTOR_LABELS,
+  revenueScaleCrores,
+} from '../utils/marketplaceDisplay.ts'
+
+type SectorFilter = 'all' | PersistentPitchSector
+
+const ALL_SECTOR_VALUES: readonly SectorFilter[] = [
+  'all',
+  ...PERSISTENT_PITCH_SECTORS,
+]
 
 export function BlindPitchMarketplacePage() {
-  const {
-    currentInvestor,
-    getInterestForPitchByCurrentInvestor,
-    expressInterest,
-  } = useDemoMarketplace()
+  const { profile } = useAuth()
+  const investorName = profile?.fullName?.trim() || 'Verified Investor'
+  const investorFirm =
+    profile?.organizationName?.trim() || 'Independent Investor'
 
-  const [selectedSector, setSelectedSector] = useState<PitchSector>('all')
+  const [pitches, setPitches] = useState<readonly PublishedBlindPitch[]>([])
+  const [submittedInterests, setSubmittedInterests] = useState<
+    readonly InvestorSubmittedInterestRecord[]
+  >([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const [selectedSector, setSelectedSector] = useState<SectorFilter>('all')
   const [searchQuery, setSearchQuery] = useState('')
-  const [modalPitch, setModalPitch] = useState<AnonymizedPitchProfile | null>(
-    null,
-  )
+  const [modalPitch, setModalPitch] = useState<PublishedBlindPitch | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [modalError, setModalError] = useState<string | null>(null)
   const [submissionFeedback, setSubmissionFeedback] = useState<string | null>(
     null,
   )
 
-  const sectorOptionsWithCounts: readonly SelectOption<PitchSector>[] = useMemo(
+  const [reloadTick, setReloadTick] = useState(0)
+
+  const triggerReload = () => {
+    setIsLoading(true)
+    setLoadError(null)
+    setReloadTick((t) => t + 1)
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    const client = asMarketplaceClient(supabase)
+    void Promise.all([
+      fetchPublishedBlindPitches(client),
+      fetchInvestorInterestRequests(client),
+    ]).then(([pitchesResult, interestsResult]) => {
+      if (cancelled) return
+      if (!pitchesResult.ok) {
+        setLoadError(pitchesResult.error.message)
+        setPitches([])
+        setIsLoading(false)
+        return
+      }
+      setPitches(pitchesResult.value)
+      if (interestsResult.ok) {
+        setSubmittedInterests(interestsResult.value)
+        setLoadError(null)
+      } else {
+        setLoadError(interestsResult.error.message)
+      }
+      setIsLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [reloadTick])
+
+  const interestByPitchId = useMemo(() => {
+    const map = new Map<string, InvestorSubmittedInterestRecord>()
+    for (const item of submittedInterests) {
+      if (!map.has(item.pitchId)) {
+        map.set(item.pitchId, item)
+      }
+    }
+    return map
+  }, [submittedInterests])
+
+  const sectorOptionsWithCounts: readonly SelectOption<SectorFilter>[] = useMemo(
     () =>
-      PITCH_SECTOR_OPTIONS.map(({ value, label }) => ({
+      ALL_SECTOR_VALUES.map((value) => ({
         value,
-        label: `${label} (${
+        label: `${PERSISTENT_SECTOR_LABELS[value]} (${
           value === 'all'
-            ? ANONYMIZED_PITCH_PROFILES.length
-            : ANONYMIZED_PITCH_PROFILES.filter((pitch) => pitch.sector === value).length
+            ? pitches.length
+            : pitches.filter((pitch) => pitch.sector === value).length
         })`,
       })),
-    [],
+    [pitches],
   )
 
   const filteredPitches = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
-    return ANONYMIZED_PITCH_PROFILES.filter((pitch) => {
+    return pitches.filter((pitch) => {
       if (selectedSector !== 'all' && pitch.sector !== selectedSector) {
         return false
       }
       if (query) {
         const matches = [
-          pitch.id,
-          pitch.eyebrow,
+          pitch.pitchCode,
           pitch.sectorTitle,
           pitch.coarseLocation,
           pitch.growthOpportunity,
           pitch.raiseStructureLabel,
+          PERSISTENT_SECTOR_LABELS[pitch.sector],
         ].some((field) => field.toLowerCase().includes(query))
         if (!matches) return false
       }
       return true
     })
-  }, [searchQuery, selectedSector])
+  }, [pitches, searchQuery, selectedSector])
 
+  const scaleCrores = useMemo(() => revenueScaleCrores(pitches), [pitches])
   const hasFilters = selectedSector !== 'all' || searchQuery.trim() !== ''
 
   const handleResetFilters = () => {
@@ -76,15 +147,37 @@ export function BlindPitchMarketplacePage() {
     setSearchQuery('')
   }
 
-  const handleSubmitInterest = (payload: {
-    pitch: AnonymizedPitchProfile
-    proposedAmountInr: number
-    thesis: string
-  }) => {
-    const created = expressInterest(payload)
+  const handleSubmitInterest = async (
+    payload: ExpressInterestSubmitPayload,
+  ) => {
+    setIsSubmitting(true)
+    setModalError(null)
+    const result = await expressPitchInterest(asMarketplaceClient(supabase), {
+      idempotencyKey: payload.idempotencyKey,
+      pitchId: payload.pitch.id,
+      proposedAmountInr: payload.proposedAmountInr,
+      thesis: payload.thesis,
+    })
+    setIsSubmitting(false)
+
+    if (!result.ok) {
+      setModalError(result.error.message)
+      if (result.error.kind === 'duplicate_interest') {
+        triggerReload()
+      }
+      return
+    }
+
+    const { businessId: _omitted, ...investorSafeRecord } = result.value
+    void _omitted
+    setSubmittedInterests((prev) => [
+      investorSafeRecord,
+      ...prev.filter((item) => item.id !== investorSafeRecord.id),
+    ])
     setModalPitch(null)
+    setModalError(null)
     setSubmissionFeedback(
-      `Submitted simulated interest (${created.id}) for ${payload.pitch.eyebrow}. Store identity remains hidden unless the owner grants consent.`,
+      `Submitted interest for ${payload.pitch.pitchCode}. Store identity remains hidden unless the shop owner explicitly grants consent.`,
     )
   }
 
@@ -92,20 +185,24 @@ export function BlindPitchMarketplacePage() {
     <div className="flex flex-col gap-gutter-lg min-w-0">
       <header className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="min-w-0 flex-1 basis-80">
-          <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-on-surface">Shops looking for funding</h2>
+          <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-on-surface">
+            Shops looking for funding
+          </h2>
           <p className="max-w-2xl font-body text-body-md text-on-surface-variant">
-            Store names, contact details and tax IDs stay hidden until the owner agrees. You are browsing as the demo account {currentInvestor.firmName}.
+            Store names, owner names, and contact details stay hidden until the
+            shop owner explicitly approves your request. Signed in as{' '}
+            {investorFirm}.
           </p>
         </div>
         <div className="w-full sm:w-auto flex flex-wrap items-center gap-gutter-sm">
           <SearchInput
             label="Search blind pitches"
-            placeholder="ID, sector or structure"
+            placeholder="Pitch code, sector or structure"
             value={searchQuery}
             onChange={setSearchQuery}
             className="w-full sm:w-64 max-w-none!"
           />
-          <SelectInput<PitchSector>
+          <SelectInput<SectorFilter>
             label="Sector"
             hideLabel
             options={sectorOptionsWithCounts}
@@ -116,45 +213,81 @@ export function BlindPitchMarketplacePage() {
         </div>
       </header>
 
-      <StatusBanner tone="info" title="Demo profiles" description={MARKETPLACE_DEMO_NOTICE} />
+      <StatusBanner
+        tone="privacy"
+        title="Verified anonymized marketplace"
+        description="Only retailers who explicitly opted in to publish appear here. Business identities are disclosed server-side only after owner consent."
+      />
 
       {submissionFeedback ? (
         <StatusBanner
           tone="success"
-          announce
+          title="Interest submitted"
           description={submissionFeedback}
           actions={
             <Link
               to="/marketplace/interests"
               className={getButtonClasses({ variant: 'secondary', size: 'sm' })}
             >
-              See my interests
+              View my interests
             </Link>
           }
         />
       ) : null}
 
-      {hasFilters ? (
-        <div className="flex flex-wrap items-center gap-gutter-md">
-          <p role="status" className="font-body text-body-md text-on-surface-variant tabular-nums">
-            Showing {filteredPitches.length} of {ANONYMIZED_PITCH_PROFILES.length} anonymized profiles
+      {loadError ? (
+        <div className="rounded-xl bg-surface-container border border-outline-variant p-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+          <p role="alert" className="font-body text-body-md text-error">
+            {loadError}
           </p>
-          <Button variant="secondary" size="sm" onClick={handleResetFilters}>Reset filters</Button>
+          <Button variant="secondary" size="sm" onClick={triggerReload}>
+            Retry
+          </Button>
         </div>
       ) : null}
 
-      {filteredPitches.length === 0 ? (
-        <EmptyPanel title="No anonymized pitches match your filters">
-          <p>Clear the search or choose another sector to see every sample profile.</p>
+      {isLoading ? (
+        <p className="font-body text-body-md text-on-surface-variant">
+          Loading published blind pitches…
+        </p>
+      ) : filteredPitches.length === 0 ? (
+        <EmptyPanel
+          title={
+            hasFilters
+              ? 'No shops match these filters'
+              : 'No published blind pitches yet'
+          }
+        >
+          <p>
+            {hasFilters
+              ? 'Clear the search or sector filter to see all published listings.'
+              : 'No retailers have published an anonymized pitch yet. Check back soon or refresh to load new listings.'}
+          </p>
+          {hasFilters ? (
+            <Button variant="secondary" onClick={handleResetFilters}>
+              Reset filters
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={triggerReload}>
+              Refresh marketplace
+            </Button>
+          )}
         </EmptyPanel>
       ) : (
-        <section aria-label="Anonymized business profiles" className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md">
+        <section
+          aria-label="Anonymized retailer pitch profiles"
+          className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg"
+        >
           {filteredPitches.map((pitch) => (
             <PitchProfileCard
               key={pitch.id}
               pitch={pitch}
-              submittedRequest={getInterestForPitchByCurrentInvestor(pitch.id)}
-              onExpressInterest={(item) => setModalPitch(item)}
+              scaleCrores={scaleCrores}
+              submittedRequest={interestByPitchId.get(pitch.id)}
+              onExpressInterest={(selected) => {
+                setModalError(null)
+                setModalPitch(selected)
+              }}
             />
           ))}
         </section>
@@ -162,9 +295,17 @@ export function BlindPitchMarketplacePage() {
 
       <ExpressInterestModal
         pitch={modalPitch}
-        investor={currentInvestor}
-        onClose={() => setModalPitch(null)}
-        onSubmit={handleSubmitInterest}
+        investorName={investorName}
+        investorFirm={investorFirm}
+        isSubmitting={isSubmitting}
+        serverError={modalError}
+        onClose={() => {
+          if (!isSubmitting) {
+            setModalPitch(null)
+            setModalError(null)
+          }
+        }}
+        onSubmit={(payload) => void handleSubmitInterest(payload)}
       />
     </div>
   )

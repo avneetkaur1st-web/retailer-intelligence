@@ -1,33 +1,55 @@
 import { useId, useState } from 'react'
 import type { RetailerPitchIdentity } from '../../context/marketplaceStore.ts'
-import type { InvestorInterestRequest } from '../../types/marketplace.ts'
+import type {
+  InvestorInterestRequest,
+  PersistentInterestRequest,
+} from '../../types/marketplace.ts'
 import { Button } from '../ui/Button.tsx'
 import { Modal } from '../ui/Modal.tsx'
 
-export interface IdentityConsentModalProps {
-  request: InvestorInterestRequest | null
+type ConsentRequestLike = PersistentInterestRequest | InvestorInterestRequest
+
+export interface IdentityConsentModalProps<
+  TRequest extends ConsentRequestLike = PersistentInterestRequest,
+> {
+  request: TRequest | null
   retailerIdentity?: RetailerPitchIdentity | null
+  isSubmitting?: boolean
+  errorMessage?: string | null
   onClose: () => void
-  onConfirmConsent: (request: InvestorInterestRequest) => void
+  onConfirmConsent: (request: TRequest) => void
 }
 
-interface ConsentFormBodyProps {
-  request: InvestorInterestRequest
-  retailerIdentity?: RetailerPitchIdentity | null
-  onClose: () => void
-  onConfirmConsent: (request: InvestorInterestRequest) => void
+function getPitchLabel(request: ConsentRequestLike): string {
+  return 'pitchCode' in request ? request.pitchCode : request.targetPitchId
 }
 
-function ConsentFormBody({
+interface ConsentFormBodyProps<TRequest extends ConsentRequestLike> {
+  request: TRequest
+  retailerIdentity?: RetailerPitchIdentity | null
+  isSubmitting: boolean
+  errorMessage: string | null
+  onClose: () => void
+  onConfirmConsent: (request: TRequest) => void
+}
+
+function ConsentFormBody<TRequest extends ConsentRequestLike>({
   request,
   retailerIdentity,
+  isSubmitting,
+  errorMessage,
   onClose,
   onConfirmConsent,
-}: ConsentFormBodyProps) {
+}: ConsentFormBodyProps<TRequest>) {
   const checkboxId = useId()
   const [hasConsented, setHasConsented] = useState(false)
-  const storeName = retailerIdentity?.legalName || retailerIdentity?.storeName || `Profile #${request.targetPitchId}`
-  const ownerAndCity = retailerIdentity?.ownerAndCity || 'Authenticated store owner'
+  const pitchLabel = getPitchLabel(request)
+  const storeName =
+    retailerIdentity?.legalName ||
+    retailerIdentity?.storeName ||
+    `Profile #${pitchLabel}`
+  const ownerAndCity =
+    retailerIdentity?.ownerAndCity || 'Authenticated store owner'
 
   return (
     <div className="flex flex-col gap-gutter-md">
@@ -57,7 +79,10 @@ function ConsentFormBody({
 
       <div className="rounded-md bg-golden/60 p-gutter-md">
         <p className="font-body text-body-md text-on-surface">
-          Consent notice: Confirming here updates local browser state only. It does NOT create, sign, or enforce a legally binding NDA and does NOT send real communications to the investor.
+          Persistent disclosure notice: Confirming records your explicit owner
+          consent in the database and authorizes this investor to view your
+          verified business identity and contact details. Once recorded, this
+          decision cannot be reversed.
         </p>
       </div>
 
@@ -69,11 +94,13 @@ function ConsentFormBody({
           id={checkboxId}
           type="checkbox"
           checked={hasConsented}
+          disabled={isSubmitting}
           onChange={(e) => setHasConsented(e.target.checked)}
           className="mt-1 h-4 w-4 shrink-0 rounded border-outline-variant bg-surface-container text-primary focus:ring-2 focus:ring-accent cursor-pointer"
         />
         <span className="font-body text-body-md text-on-surface">
-          I explicitly consent to reveal my store identity ({storeName}) to{' '}
+          I explicitly authorize disclosing my verified business identity (
+          {storeName}) and contact details to{' '}
           <strong>
             {request.investorName} ({request.investorFirm})
           </strong>
@@ -81,38 +108,55 @@ function ConsentFormBody({
         </span>
       </label>
 
+      {errorMessage ? (
+        <p role="alert" className="font-label text-label-sm text-error">
+          {errorMessage}
+        </p>
+      ) : null}
+
       <div className="pt-gutter-sm border-t border-outline-variant flex flex-wrap items-center justify-end gap-gutter-sm">
-        <Button variant="secondary" size="md" onClick={onClose}>
+        <Button
+          variant="secondary"
+          size="md"
+          disabled={isSubmitting}
+          onClick={onClose}
+        >
           Cancel
         </Button>
         <Button
           variant="primary"
           size="md"
-          disabled={!hasConsented}
+          disabled={!hasConsented || isSubmitting}
           onClick={() => onConfirmConsent(request)}
         >
-          Confirm and share identity
+          {isSubmitting ? 'Recording consent…' : 'Confirm and share identity'}
         </Button>
       </div>
     </div>
   )
 }
 
-export function IdentityConsentModal({
+export function IdentityConsentModal<
+  TRequest extends ConsentRequestLike = PersistentInterestRequest,
+>({
   request,
   retailerIdentity,
+  isSubmitting = false,
+  errorMessage = null,
   onClose,
   onConfirmConsent,
-}: IdentityConsentModalProps) {
+}: IdentityConsentModalProps<TRequest>) {
   if (!request) {
     return null
   }
+
+  const pitchLabel = getPitchLabel(request)
 
   return (
     <Modal
       isOpen={Boolean(request)}
       onClose={onClose}
-      eyebrow={`${request.id}, profile #${request.targetPitchId}`}
+      eyebrow={`Pitch #${pitchLabel}`}
       title="Confirm identity reveal consent"
       subtitle={`${request.investorName}, ${request.investorFirm}`}
       size="md"
@@ -123,6 +167,8 @@ export function IdentityConsentModal({
         key={request.id}
         request={request}
         retailerIdentity={retailerIdentity}
+        isSubmitting={isSubmitting}
+        errorMessage={errorMessage}
         onClose={onClose}
         onConfirmConsent={onConfirmConsent}
       />

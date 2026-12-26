@@ -1,37 +1,42 @@
-import { useId, useState } from 'react'
-import type {
-  AnonymizedPitchProfile,
-  InvestorAccountProfile,
-} from '../../types/marketplace.ts'
+import { useId, useRef, useState } from 'react'
+import type { PublishedBlindPitch } from '../../types/marketplace.ts'
 import { formatInr } from '../../utils/formatCurrency.ts'
 import { Button } from '../ui/Button.tsx'
 import { Modal } from '../ui/Modal.tsx'
 
+export interface ExpressInterestSubmitPayload {
+  readonly idempotencyKey: string
+  readonly pitch: PublishedBlindPitch
+  readonly proposedAmountInr: number
+  readonly thesis: string
+}
+
 export interface ExpressInterestModalProps {
-  pitch: AnonymizedPitchProfile | null
-  investor: InvestorAccountProfile
+  pitch: PublishedBlindPitch | null
+  investorName: string
+  investorFirm: string
+  isSubmitting?: boolean
+  serverError?: string | null
   onClose: () => void
-  onSubmit: (payload: {
-    pitch: AnonymizedPitchProfile
-    proposedAmountInr: number
-    thesis: string
-  }) => void
+  onSubmit: (payload: ExpressInterestSubmitPayload) => void
 }
 
 interface ExpressInterestFormBodyProps {
-  pitch: AnonymizedPitchProfile
-  investor: InvestorAccountProfile
+  pitch: PublishedBlindPitch
+  investorName: string
+  investorFirm: string
+  isSubmitting: boolean
+  serverError: string | null
   onClose: () => void
-  onSubmit: (payload: {
-    pitch: AnonymizedPitchProfile
-    proposedAmountInr: number
-    thesis: string
-  }) => void
+  onSubmit: (payload: ExpressInterestSubmitPayload) => void
 }
 
 function ExpressInterestFormBody({
   pitch,
-  investor,
+  investorName,
+  investorFirm,
+  isSubmitting,
+  serverError,
   onClose,
   onSubmit,
 }: ExpressInterestFormBodyProps) {
@@ -41,42 +46,68 @@ function ExpressInterestFormBody({
     String(pitch.defaultTicketAmountInr),
   )
   const [thesis, setThesis] = useState(
-    `Interested in ${pitch.sectorTitle} (${pitch.raiseStructureLabel}). Requesting owner consent to review store metrics under simulated disclosure.`,
+    `Interested in ${pitch.sectorTitle} (${pitch.raiseStructureLabel}). Requesting owner approval to review verified store metrics and identity.`,
   )
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [validationError, setValidationError] = useState<string | null>(null)
+
+  // Stable idempotency key per distinct (amount, thesis) attempt so retries after network/unconfirmed errors safely replay.
+  const attemptRef = useRef<{
+    signature: string
+    key: string
+  } | null>(null)
 
   const handleConfirm = () => {
     const parsedAmount = Number(amountInput)
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setErrorMessage('Enter a valid positive proposed capital amount in INR.')
+    if (
+      !Number.isFinite(parsedAmount) ||
+      parsedAmount < 50_000 ||
+      parsedAmount > 500_000_000
+    ) {
+      setValidationError(
+        'Enter a proposed capital amount between ₹50,000 and ₹50,00,00,000.',
+      )
       return
     }
-    if (thesis.trim().length < 15) {
-      setErrorMessage(
-        'Please enter a brief investment thesis (at least 15 characters).',
+    const trimmedThesis = thesis.trim()
+    if (trimmedThesis.length < 15 || trimmedThesis.length > 1000) {
+      setValidationError(
+        'Please enter an investment thesis between 15 and 1000 characters.',
       )
       return
     }
 
-    setErrorMessage(null)
+    setValidationError(null)
+    const roundedAmount = Math.round(parsedAmount * 100) / 100
+    const signature = `${pitch.id}|${roundedAmount}|${trimmedThesis}`
+    if (!attemptRef.current || attemptRef.current.signature !== signature) {
+      attemptRef.current = {
+        signature,
+        key: crypto.randomUUID(),
+      }
+    }
+
     onSubmit({
+      idempotencyKey: attemptRef.current.key,
       pitch,
-      proposedAmountInr: Math.round(parsedAmount),
-      thesis: thesis.trim(),
+      proposedAmountInr: roundedAmount,
+      thesis: trimmedThesis,
     })
   }
+
+  const displayError = validationError ?? serverError
 
   return (
     <div className="flex flex-col gap-gutter-md">
       <div className="border-t border-outline-variant pt-gutter-md flex flex-col gap-gutter-xs">
         <span className="font-label text-label-sm text-on-surface-variant">
-          Demo investor account sending this request
+          Investor account sending this request
         </span>
         <p className="font-title text-title-md text-on-surface">
-          {investor.contactName}, {investor.firmName}
+          {investorName}, {investorFirm}
         </p>
         <p className="font-body text-body-md text-on-surface-variant">
-          Target listing: {pitch.eyebrow} ({pitch.sectorTitle}, {pitch.coarseLocation})
+          Target listing: {pitch.pitchCode} ({pitch.sectorTitle},{' '}
+          {pitch.coarseLocation})
         </p>
       </div>
 
@@ -85,20 +116,23 @@ function ExpressInterestFormBody({
           htmlFor={amountId}
           className="font-label text-label-sm text-on-surface"
         >
-          Proposed capital / ticket size (₹ INR, illustrative)
+          Proposed capital / ticket size (₹ INR)
         </label>
         <input
           id={amountId}
           type="number"
-          min={100000}
-          step={50000}
+          min={50000}
+          max={500000000}
+          step={10000}
+          disabled={isSubmitting}
           value={amountInput}
           onChange={(e) => setAmountInput(e.target.value)}
           className="w-full h-10 rounded bg-surface-container-low border border-outline-variant px-gutter-md font-body text-body-md tabular-nums text-on-surface focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
         />
         {Number.isFinite(Number(amountInput)) && Number(amountInput) > 0 ? (
           <span className="font-label text-label-sm text-on-surface tabular-nums">
-            Formatted: {formatInr(Number(amountInput))} ({pitch.raiseStructureLabel})
+            Formatted: {formatInr(Number(amountInput))} (
+            {pitch.raiseStructureLabel})
           </span>
         ) : null}
       </div>
@@ -113,32 +147,41 @@ function ExpressInterestFormBody({
         <textarea
           id={thesisId}
           rows={3}
+          disabled={isSubmitting}
           value={thesis}
           onChange={(e) => setThesis(e.target.value)}
           className="w-full rounded bg-surface-container-low border border-outline-variant p-gutter-md font-body text-body-md text-on-surface focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
         />
       </div>
 
-      {errorMessage ? (
+      {displayError ? (
         <p role="alert" className="font-label text-label-sm text-error">
-          {errorMessage}
+          {displayError}
         </p>
       ) : null}
 
       <p className="font-label text-label-sm text-on-surface-variant">
-        Simulated demo action: Submitting adds this request to local browser state only. The retailer’s identity remains hidden unless the owner explicitly grants consent.
+        Submitting records your interest securely for the shop owner to review.
+        The retailer&apos;s business identity and contact details remain hidden
+        unless the owner explicitly grants consent.
       </p>
 
       <div className="pt-gutter-sm border-t border-outline-variant flex flex-wrap items-center justify-end gap-gutter-sm">
-        <Button variant="secondary" size="md" onClick={onClose}>
+        <Button
+          variant="secondary"
+          size="md"
+          disabled={isSubmitting}
+          onClick={onClose}
+        >
           Cancel
         </Button>
         <Button
           variant="primary"
           size="md"
+          disabled={isSubmitting}
           onClick={handleConfirm}
         >
-          Submit demo interest
+          {isSubmitting ? 'Submitting…' : 'Submit interest request'}
         </Button>
       </div>
     </div>
@@ -147,7 +190,10 @@ function ExpressInterestFormBody({
 
 export function ExpressInterestModal({
   pitch,
-  investor,
+  investorName,
+  investorFirm,
+  isSubmitting = false,
+  serverError = null,
   onClose,
   onSubmit,
 }: ExpressInterestModalProps) {
@@ -159,17 +205,20 @@ export function ExpressInterestModal({
     <Modal
       isOpen={Boolean(pitch)}
       onClose={onClose}
-      eyebrow={pitch.eyebrow}
+      eyebrow={`Pitch ${pitch.pitchCode}`}
       title="Express investor interest"
-      subtitle={`${pitch.sectorTitle}, ${pitch.raiseAmountLabel}`}
+      subtitle={`${pitch.sectorTitle}, Raising ${formatInr(pitch.raiseAmountInr)}`}
       size="md"
       borderTone="default"
-      closeLabel={`Cancel expressing interest in ${pitch.eyebrow}`}
+      closeLabel={`Cancel expressing interest in ${pitch.pitchCode}`}
     >
       <ExpressInterestFormBody
         key={pitch.id}
         pitch={pitch}
-        investor={investor}
+        investorName={investorName}
+        investorFirm={investorFirm}
+        isSubmitting={isSubmitting}
+        serverError={serverError}
         onClose={onClose}
         onSubmit={onSubmit}
       />
