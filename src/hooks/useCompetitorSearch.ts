@@ -40,7 +40,16 @@ export function useCompetitorSearch(provider: MarketDataProvider) {
   const search = useCallback(async (query: MarketQuery) => {
     const run = (latest.current += 1)
     setState({ status: 'loading', query })
-    const result = await provider.search(query)
+    let result: MarketSearchResult
+    try {
+      result = await provider.search(query)
+    } catch {
+      result = {
+        status: 'unavailable',
+        reason: 'data_unavailable',
+        problems: [{ kind: 'unavailable_file', file: 'overpass' }],
+      }
+    }
     if (latest.current !== run) return
     const remembered =
       known.current && samePoint(known.current.center, query.center)
@@ -54,10 +63,14 @@ export function useCompetitorSearch(provider: MarketDataProvider) {
       setState({ status: 'done', query, result, coverage: direct })
       return
     }
-    const coverage = await findCoverage(provider, query, result)
-    if (latest.current !== run || coverage === 'unknown') return
-    known.current = { center: query.center, coverage }
-    setState({ status: 'done', query, result, coverage })
+    try {
+      const coverage = await findCoverage(provider, query, result)
+      if (latest.current !== run || coverage === 'unknown') return
+      known.current = { center: query.center, coverage }
+      setState({ status: 'done', query, result, coverage })
+    } catch {
+      return
+    }
   }, [provider])
 
   const reset = useCallback(() => {

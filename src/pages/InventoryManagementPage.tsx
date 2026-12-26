@@ -702,7 +702,7 @@ export function InventoryManagementPage() {
           <TextTabs ariaLabel="Stock views" options={TABS} value={tab} onChange={setTab} />
         </div>
 
-        <div className="w-full lg:w-auto flex flex-wrap items-center gap-gutter-sm">
+        <div className="w-full min-w-0 lg:w-auto flex flex-wrap items-center gap-gutter-sm">
           <SearchInput
             value={searchQuery}
             onChange={(val) => {
@@ -821,7 +821,7 @@ export function InventoryManagementPage() {
           onInspectProduct={setInspectedItem}
         />
       ) : tab === 'todo' ? (
-        <div className="flex flex-col gap-gutter-md">
+        <div className="min-w-0 flex flex-col gap-gutter-md">
           <StockSuggestions
             hasManufacturing={business?.businessModel === 'manufacturing'}
             overview={overviewStats}
@@ -872,7 +872,7 @@ export function InventoryManagementPage() {
                       isActive ? 'outline-2 -outline-offset-2 outline-chocolate' : ''
                     }`}
                   >
-                    <span className="font-label text-label-sm sm:text-label-lg">{label}</span>
+                    <span className="font-label text-label-sm sm:text-label-lg break-words">{label}</span>
                     <span className="font-headline text-headline-lg-mobile tabular-nums">
                       {count.toLocaleString('en-IN')}
                     </span>
@@ -885,10 +885,11 @@ export function InventoryManagementPage() {
               aria-label="Products"
               className="min-w-0 rounded-xl bg-surface-container py-gutter-md flex flex-col gap-gutter-md"
             >
-              <div className="px-gutter-md sm:px-gutter-lg grid grid-cols-2 md:grid-cols-3 gap-gutter-sm">
+              <div className="px-gutter-md sm:px-gutter-lg grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-gutter-sm">
                 <SelectInput
                   layout="stacked"
                   label="Category"
+                  containerClassName="min-w-0"
                   options={categoryOptions}
                   value={effectiveCategory}
                   onChange={(val) => {
@@ -899,6 +900,7 @@ export function InventoryManagementPage() {
                 <SelectInput
                   layout="stacked"
                   label="Show"
+                  containerClassName="min-w-0"
                   options={visibilityOptionsWithCounts.map(({ value, label, count }) => ({
                     value,
                     label: `${label} (${count ?? 0})`,
@@ -912,7 +914,7 @@ export function InventoryManagementPage() {
                 <SelectInput
                   layout="stacked"
                   label="Sort by"
-                  containerClassName="col-span-2 md:col-span-1"
+                  containerClassName="min-w-0 sm:col-span-2 md:col-span-1"
                   options={INVENTORY_SORT_OPTIONS}
                   value={sortBy}
                   onChange={(val) => {
