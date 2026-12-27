@@ -1,4 +1,7 @@
+import { plural } from '../../utils/plural.ts'
 import { Loader2 } from 'lucide-react'
+import { CAPPED_MESSAGE } from '../../marketIntelligence/messages.ts'
+import { INSIGHTS_RADIUS_KM, marketSourceLabel } from '../../utils/marketInsights.ts'
 import {
   INSIGHTS_PERIOD_OPTIONS,
   type DailySalesPoint,
@@ -60,7 +63,7 @@ function SalesTrendBars({ points }: { readonly points: readonly DailySalesPoint[
                 <div
                   className="w-full max-w-6 rounded-t bg-accent"
                   style={{ height: `${heightPct}%` }}
-                  title={`${point.date}: ${formatPaiseInr(point.grossPaise)} (${point.saleCount} sales)`}
+                  title={`${point.date}: ${formatPaiseInr(point.grossPaise)} (${plural(point.saleCount, 'sale')})`}
                 />
               </div>
               <span className="font-label text-[11px] text-on-surface-variant truncate w-full text-center tabular-nums">
@@ -92,11 +95,11 @@ export function InsightsView({
   onRetry,
 }: InsightsViewProps) {
   return (
-    <div className="flex flex-col gap-gutter-md sm:gap-gutter-lg min-w-0">
+    <div className="mi-glow-panel rounded-2xl border border-outline-variant/70 bg-surface-container-low/40 p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md sm:gap-gutter-lg min-w-0">
       <header className="flex flex-col gap-gutter-md">
         {hideTabs ? null : <MarketIntelligenceTabs active="insights" />}
         <div>
-          <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg font-extrabold text-on-surface">
+          <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg font-extrabold text-on-surface mi-headline-sweep">
             AI Market Insights
           </h2>
           <p className="mt-gutter-xs font-body text-body-md text-on-surface-variant">
@@ -222,10 +225,10 @@ export function InsightsView({
             />
           ) : null}
 
-          {report.excludedSampleCount > 0 ? (
+          {report.sampleProductCount > 0 ? (
             <StatusBanner
               tone="info"
-              description={`${report.excludedSampleCount} demo/sample ${report.excludedSampleCount === 1 ? 'product was' : 'products were'} excluded from verified insights.`}
+              description={`${report.sampleProductCount} ${report.sampleProductCount === 1 ? 'product tagged Sample is' : 'products tagged Sample are'} included, as in Inventory and the Dashboard.`}
             />
           ) : null}
 
@@ -359,17 +362,21 @@ export function InsightsView({
               <h3 className="font-title text-title-md text-on-surface">Public market directory context</h3>
               <Badge variant={report.marketDirectory.available ? 'accent' : 'neutral'}>
                 {report.marketDirectory.available
-                  ? `Release ${report.marketDirectory.release}`
+                  ? marketSourceLabel(report.marketDirectory.release)
                   : 'Market data unavailable'}
               </Badge>
             </div>
             {report.marketDirectory.available ? (
               <>
                 <p className="font-body text-body-md text-on-surface">
-                  {report.marketDirectory.totalBusinesses.toLocaleString('en-IN')} listed businesses nearby (
-                  {report.marketDirectory.buyerFitCount.toLocaleString('en-IN')} possible buyer fits,{' '}
-                  {report.marketDirectory.competitorCount.toLocaleString('en-IN')} same-category shops).
+                  {report.marketDirectory.isIncomplete ? 'At least ' : ''}
+                  {report.marketDirectory.totalBusinesses.toLocaleString('en-IN')} listed businesses within {INSIGHTS_RADIUS_KM} km of your shop (
+                  {plural(report.marketDirectory.buyerFitCount, 'possible buyer fit')},{' '}
+                  {plural(report.marketDirectory.competitorCount, 'same-category shop')}).
                 </p>
+                {report.marketDirectory.isIncomplete ? (
+                  <StatusBanner tone="warning" description={CAPPED_MESSAGE} />
+                ) : null}
                 <p className="font-body text-body-sm text-on-surface-variant">
                   Directory counts reflect public listings only — they do not show competitor revenue, pricing, market share, customer counts, or footfall.
                 </p>

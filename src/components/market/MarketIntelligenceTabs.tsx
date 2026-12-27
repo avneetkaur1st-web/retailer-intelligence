@@ -24,7 +24,7 @@ export function MarketIntelligenceTabs({ active }: MarketIntelligenceTabsProps) 
             aria-current={isCurrent ? 'page' : undefined}
             className={`py-gutter-xs border-b-2 font-label text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               isCurrent
-                ? 'border-chocolate font-bold text-on-surface'
+                ? 'border-chocolate font-bold text-on-surface mi-tab-active'
                 : 'border-transparent text-on-surface-variant hover:text-on-surface'
             }`}
           >

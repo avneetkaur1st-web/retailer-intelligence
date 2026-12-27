@@ -11,9 +11,10 @@ interface TextFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'onChange' | 'className'> {
   label: string
   onValueChange: (value: string) => void
+  error?: string
 }
 
-export function TextField({ label, onValueChange, ...inputProps }: TextFieldProps) {
+export function TextField({ label, onValueChange, error, ...inputProps }: TextFieldProps) {
   const id = useId()
 
   return (
@@ -25,8 +26,15 @@ export function TextField({ label, onValueChange, ...inputProps }: TextFieldProp
         {...inputProps}
         id={id}
         onChange={(e) => onValueChange(e.target.value)}
-        className={AUTH_CONTROL_CLASSES}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={`${AUTH_CONTROL_CLASSES} ${error ? 'border-error!' : ''}`}
       />
+      {error ? (
+        <p id={`${id}-error`} className="font-body text-body-sm text-error">
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

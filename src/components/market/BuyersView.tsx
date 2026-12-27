@@ -54,11 +54,11 @@ export function BuyersView({
   }, [provider, location, state.status, applied, search])
 
   return (
-    <div className="flex flex-col gap-gutter-md sm:gap-gutter-lg">
+    <div className="mi-glow-panel rounded-2xl border border-outline-variant/70 bg-surface-container-low/40 p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md sm:gap-gutter-lg">
       <header className="flex flex-col gap-gutter-md">
         {hideTabs ? null : <MarketIntelligenceTabs active="buyers" />}
         <div>
-          <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg font-extrabold text-on-surface">
+          <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg font-extrabold text-on-surface mi-headline-sweep">
             Potential buyers
           </h2>
           <p className="mt-gutter-xs font-body text-body-md text-on-surface-variant">{BUYER_MATCH_DISCLAIMER}</p>
@@ -92,7 +92,8 @@ export function BuyersView({
               <span className="font-bold">Your shop:</span>{' '}
               <span className="tabular-nums">{formatPoint(location)}</span>
               <span className="block text-body-sm text-on-surface-variant">
-                Kept on this page only. Not saved or sent anywhere.
+                Not saved. It is sent through our server to public OpenStreetMap (Overpass)
+                search servers to find nearby businesses.
               </span>
             </p>
             <Button variant="secondary" size="sm" onClick={() => setIsEditingLocation(true)}>

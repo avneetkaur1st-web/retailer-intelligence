@@ -15,6 +15,7 @@ import { Panel } from '../shared/Panel.tsx'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { agingText, categoryEarnings } from './stockDisplay.ts'
+import { unitFor } from '../../utils/plural.ts'
 
 export interface StockSuggestionsProps {
   readonly overview: InventoryOverviewStats
@@ -148,7 +149,7 @@ export function StockSuggestions({
                     <p className="font-label text-label-lg tabular-nums">
                       {rec.urgency === 'out_of_stock'
                         ? 'Out of stock'
-                        : `${rec.currentStock} ${rec.product.unitLabel} left`}
+                        : `${rec.currentStock} ${unitFor(rec.currentStock, rec.product.unitLabel)} left`}
                       , buy {rec.suggestedQuantity} for {formatInr(rec.estimatedCost)}
                       {purchaseGuidance?.predictedWeeklyDemand !== null &&
                       purchaseGuidance?.predictedWeeklyDemand !== undefined
@@ -157,7 +158,7 @@ export function StockSuggestions({
                     </p>
                     <p className="font-body text-body-sm break-words">
                       {rec.orderedCount > 0
-                        ? `${rec.orderedQuantity} ${rec.product.unitLabel} already ordered. `
+                        ? `${rec.orderedQuantity} ${unitFor(rec.orderedQuantity, rec.product.unitLabel)} already ordered. `
                         : ''}
                       {rec.calculationBasis}
                     </p>
@@ -251,7 +252,7 @@ export function StockSuggestions({
                         {product.productName}
                       </button>
                       <p className="font-body text-body-sm break-words">
-                        {product.currentStock} {product.unitLabel} left, {agingText(product)}
+                        {product.currentStock} {unitFor(product.currentStock, product.unitLabel)} left, {agingText(product)}
                       </p>
                     </div>
                     <span className="shrink-0 font-title text-title-md font-extrabold tabular-nums">
@@ -262,7 +263,7 @@ export function StockSuggestions({
               </ul>
               <p className="font-body text-body-sm">
                 {overview.deadStockCount > topDeadStock.length
-                  ? `These ${topDeadStock.length} hold the most money, of ${overview.deadStockCount} products. `
+                  ? `These ${topDeadStock.length} hold the most money, of ${overview.deadStockCount} ${overview.deadStockCount === 1 ? 'product' : 'products'}. `
                   : ''}
                 Amounts are what you paid. At today’s prices this stock would sell
                 for {formatInr(overview.deadStockRetailValue)}.

@@ -100,7 +100,7 @@ export function SalesSummaryPanel({ sales, isComplete }: SalesSummaryPanelProps)
         <p className="pb-gutter-sm font-body text-body-sm text-on-surface-variant">
           {isComplete
             ? 'Total of the bills listed'
-            : `Total of the ${count} bills loaded so far. Load more in the list to include them.`}
+            : `Total of the ${count} ${String(count) === '1' ? 'bill' : 'bills'} loaded so far. Load more in the list to include them.`}
         </p>
         <ul className="border-t border-outline-variant divide-y divide-outline-variant">
           {methods.map((row) => (

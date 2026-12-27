@@ -8,6 +8,7 @@ import {
   type StaffClient,
 } from '../../services/staffService.ts'
 import { useStaffSubmit } from '../../hooks/useStaffSubmit.ts'
+import { useTouched } from '../../hooks/useTouched.ts'
 import type {
   CompensationRecord,
   EmployeeRecord,
@@ -54,7 +55,11 @@ export function AddEmployeeDialog({
     monthlySalary: '',
     attendanceDeductionsEnabled: false,
   }))
-  const [errors, setErrors] = useState<FieldErrors<keyof typeof form>>({})
+  const { touch, shown } = useTouched()
+  const live = validateNewEmployee(form)
+  const errors: FieldErrors<keyof typeof form> = live.ok ? {} : live.errors
+  const labels: Partial<Record<keyof typeof form, string>> = { fullName: 'Full name', designation: 'Job title', phone: 'Phone', joinedOn: 'Joining date', monthlySalary: 'Monthly salary' }
+  const invalidFields = Object.keys(errors).map((key) => labels[key as keyof typeof form] ?? key)
   const { submit, error, isSubmitting } = useStaffSubmit(
     () => onSaved(`${form.fullName.trim()} was added.`),
     onStale,
@@ -77,11 +82,11 @@ export function AddEmployeeDialog({
       <StaffForm
         submitLabel="Add employee"
         error={error}
+        invalidFields={invalidFields}
         isSubmitting={isSubmitting}
         onCancel={close}
         onSubmit={() => {
           const checked = validateNewEmployee(form)
-          setErrors(checked.ok ? {} : checked.errors)
           if (!checked.ok) return
           void submit((idempotencyKey) =>
             createEmployee(client, { businessId, idempotencyKey, employee: checked.value }),
@@ -93,7 +98,8 @@ export function AddEmployeeDialog({
             label="Full name"
             value={form.fullName}
             onChange={set('fullName')}
-            error={errors.fullName}
+            error={shown(errors, 'fullName')}
+            onBlur={() => touch('fullName')}
             maxLength={MAX_NAME_LENGTH}
             disabled={isSubmitting}
             autoComplete="off"
@@ -102,7 +108,8 @@ export function AddEmployeeDialog({
             label="Job title"
             value={form.designation}
             onChange={set('designation')}
-            error={errors.designation}
+            error={shown(errors, 'designation')}
+            onBlur={() => touch('designation')}
             maxLength={MAX_DESIGNATION_LENGTH}
             placeholder="e.g., Cashier"
             disabled={isSubmitting}
@@ -112,7 +119,8 @@ export function AddEmployeeDialog({
             type="tel"
             value={form.phone}
             onChange={set('phone')}
-            error={errors.phone}
+            error={shown(errors, 'phone')}
+            onBlur={() => touch('phone')}
             disabled={isSubmitting}
             autoComplete="off"
           />
@@ -121,7 +129,8 @@ export function AddEmployeeDialog({
             type="date"
             value={form.joinedOn}
             onChange={set('joinedOn')}
-            error={errors.joinedOn}
+            error={shown(errors, 'joinedOn')}
+            onBlur={() => touch('joinedOn')}
             help="Cannot be changed after saving."
             disabled={isSubmitting}
           />
@@ -130,7 +139,8 @@ export function AddEmployeeDialog({
             inputMode="decimal"
             value={form.monthlySalary}
             onChange={set('monthlySalary')}
-            error={errors.monthlySalary}
+            error={shown(errors, 'monthlySalary')}
+            onBlur={() => touch('monthlySalary')}
             help="Applies from the joining date."
             placeholder="e.g., 15000"
             disabled={isSubmitting}
@@ -163,7 +173,11 @@ export function EditEmployeeDialog({
     phone: employee.phone ?? '',
     designation: employee.designation,
   }))
-  const [errors, setErrors] = useState<FieldErrors<keyof typeof form>>({})
+  const { touch, shown } = useTouched()
+  const live = validateEmployeeDetails(form)
+  const errors: FieldErrors<keyof typeof form> = live.ok ? {} : live.errors
+  const labels: Partial<Record<keyof typeof form, string>> = { fullName: 'Full name', designation: 'Job title', phone: 'Phone' }
+  const invalidFields = Object.keys(errors).map((key) => labels[key as keyof typeof form] ?? key)
   const { submit, error, isSubmitting } = useStaffSubmit(
     () => onSaved(`${form.fullName.trim()}’s details were saved.`),
     onStale,
@@ -186,11 +200,11 @@ export function EditEmployeeDialog({
       <StaffForm
         submitLabel="Save details"
         error={error}
+        invalidFields={invalidFields}
         isSubmitting={isSubmitting}
         onCancel={close}
         onSubmit={() => {
           const checked = validateEmployeeDetails(form)
-          setErrors(checked.ok ? {} : checked.errors)
           if (!checked.ok) return
           void submit(() =>
             updateEmployeeDetails(client, {
@@ -205,7 +219,8 @@ export function EditEmployeeDialog({
           label="Full name"
           value={form.fullName}
           onChange={set('fullName')}
-          error={errors.fullName}
+          error={shown(errors, 'fullName')}
+            onBlur={() => touch('fullName')}
           maxLength={MAX_NAME_LENGTH}
           disabled={isSubmitting}
           autoComplete="off"
@@ -214,7 +229,8 @@ export function EditEmployeeDialog({
           label="Job title"
           value={form.designation}
           onChange={set('designation')}
-          error={errors.designation}
+          error={shown(errors, 'designation')}
+            onBlur={() => touch('designation')}
           maxLength={MAX_DESIGNATION_LENGTH}
           disabled={isSubmitting}
         />
@@ -223,7 +239,8 @@ export function EditEmployeeDialog({
           type="tel"
           value={form.phone}
           onChange={set('phone')}
-          error={errors.phone}
+          error={shown(errors, 'phone')}
+            onBlur={() => touch('phone')}
           disabled={isSubmitting}
           autoComplete="off"
         />
@@ -322,7 +339,11 @@ export function ChangeSalaryDialog({
       reason: '',
     }
   })
-  const [errors, setErrors] = useState<FieldErrors<keyof typeof form>>({})
+  const { touch, shown } = useTouched()
+  const live = validateSalaryChange(form, employee)
+  const errors: FieldErrors<keyof typeof form> = live.ok ? {} : live.errors
+  const labels: Partial<Record<keyof typeof form, string>> = { effectiveFrom: 'Applies from', monthlySalary: 'Monthly salary', reason: 'Reason' }
+  const invalidFields = Object.keys(errors).map((key) => labels[key as keyof typeof form] ?? key)
   const { submit, error, isSubmitting } = useStaffSubmit(
     () => onSaved(`${employee.fullName}’s salary change was saved.`),
     onStale,
@@ -345,11 +366,11 @@ export function ChangeSalaryDialog({
       <StaffForm
         submitLabel="Save salary"
         error={error}
+        invalidFields={invalidFields}
         isSubmitting={isSubmitting}
         onCancel={close}
         onSubmit={() => {
           const checked = validateSalaryChange(form, employee)
-          setErrors(checked.ok ? {} : checked.errors)
           if (!checked.ok) return
           void submit((idempotencyKey) =>
             setEmployeeCompensation(client, {
@@ -366,7 +387,8 @@ export function ChangeSalaryDialog({
           value={form.effectiveFrom}
           min={employee.joinedOn}
           onChange={set('effectiveFrom')}
-          error={errors.effectiveFrom}
+          error={shown(errors, 'effectiveFrom')}
+            onBlur={() => touch('effectiveFrom')}
           help="A second change for the same date replaces the first."
           disabled={isSubmitting}
         />
@@ -375,7 +397,8 @@ export function ChangeSalaryDialog({
           inputMode="decimal"
           value={form.monthlySalary}
           onChange={set('monthlySalary')}
-          error={errors.monthlySalary}
+          error={shown(errors, 'monthlySalary')}
+            onBlur={() => touch('monthlySalary')}
           disabled={isSubmitting}
         />
         <TextField
@@ -383,7 +406,8 @@ export function ChangeSalaryDialog({
           value={form.reason}
           maxLength={MAX_REASON_LENGTH}
           onChange={set('reason')}
-          error={errors.reason}
+          error={shown(errors, 'reason')}
+            onBlur={() => touch('reason')}
           placeholder="e.g., Annual increment"
           disabled={isSubmitting}
         />

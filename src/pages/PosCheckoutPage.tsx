@@ -26,14 +26,17 @@ import {
   clearCart,
   decreaseQuantity,
   estimateCart,
+  hasCartLineProblem,
   increaseQuantity,
   removeProduct,
+  restoreCart,
   setQuantity,
   type CartFailure,
   type CartUpdate,
   type PosCart,
 } from '../utils/posCart.ts'
 import { MAX_SALE_LINES, isUuid } from '../utils/saleValidation.ts'
+import { readSessionState, removeSessionState, writeSessionState } from '../utils/sessionState.ts'
 
 const CART_FAILURE_MESSAGES: Record<CartFailure, string> = {
   invalid_product: 'This product could not be added to the cart.',
@@ -43,6 +46,19 @@ const CART_FAILURE_MESSAGES: Record<CartFailure, string> = {
   cart_full: `A single sale can have at most ${MAX_SALE_LINES} items.`,
   not_in_cart: 'That item is no longer in the cart.',
 }
+
+// Only product ids and quantities are kept across a refresh: never the
+// customer's name, phone, note or payment details.
+const CART_STATE_NAME = 'pos-cart'
+
+/** While a sale is being sent or reconciled, no saved copy of the cart is kept. */
+const UNSAVED_CART_PHASES: ReadonlySet<string> = new Set([
+  'waiting_for_tab',
+  'submitting',
+  'retry_wait',
+  'needs_attention',
+  'reconcile',
+])
 
 export function PosCheckoutPage() {
   const { user } = useAuth()
@@ -82,7 +98,10 @@ export function PosCheckoutPage() {
   >(null)
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [cart, setCart] = useState<PosCart>(EMPTY_CART)
+  const cartOwner = ownerUserId && businessId ? `${ownerUserId}:${businessId}` : ''
+  const [cart, setCart] = useState<PosCart>(() =>
+    cartOwner ? restoreCart(readSessionState(CART_STATE_NAME, cartOwner)) : EMPTY_CART,
+  )
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -93,7 +112,7 @@ export function PosCheckoutPage() {
   if (activeBusinessId !== businessId) {
     setActiveBusinessId(businessId)
     setSearchQuery('')
-    setCart(clearCart())
+    setCart(cartOwner ? restoreCart(readSessionState(CART_STATE_NAME, cartOwner)) : clearCart())
     setPaymentMethod('cash')
     setCustomerName('')
     setCustomerPhone('')
@@ -126,6 +145,16 @@ export function PosCheckoutPage() {
     setNote('')
     setCartNotice(null)
   }
+
+  const checkoutPhase = checkout.state.phase
+  useEffect(() => {
+    if (!cartOwner || activeBusinessId !== businessId) return
+    if (cart.lines.length === 0 || UNSAVED_CART_PHASES.has(checkoutPhase)) {
+      removeSessionState(CART_STATE_NAME)
+      return
+    }
+    writeSessionState(CART_STATE_NAME, cartOwner, cart)
+  }, [cartOwner, activeBusinessId, businessId, cart, checkoutPhase])
 
   const reloadCatalog = catalog.reload
   useEffect(() => {
@@ -277,8 +306,10 @@ export function PosCheckoutPage() {
     )
   }
 
+  const cartHasProblem = hasCartLineProblem(cart, (id) => productsById.get(id))
+
   const handleSubmitSale = () => {
-    if (!canSubmit) return
+    if (!canSubmit || cartHasProblem) return
     void checkout.submit(draft)
   }
 
@@ -301,7 +332,7 @@ export function PosCheckoutPage() {
           void checkout.continueAfterReconciliation()
         }}
         onContinueWithCurrentCart={() => {
-          void checkout.continueWithCurrentCart(draft)
+          if (!cartHasProblem) void checkout.continueWithCurrentCart(draft)
         }}
         onRetryReceiptDetail={() => {
           void receiptDetailController.reload()

@@ -20,6 +20,17 @@ export interface PersonalProfileFormInput {
   readonly organizationName: string
 }
 
+/** Why this phone number cannot be saved, or null. Empty is allowed. */
+export function phoneError(phone: string): string | null {
+  const value = phone.trim()
+  if (!value) return null
+  const digits = value.replace(/\D/g, '').length
+  if (value.length > 24 || !/^\+?[0-9\-()\s]+$/.test(value) || digits < 6 || digits > 15) {
+    return 'Enter a phone number with 6 to 15 digits. Spaces, hyphens, brackets and a leading + are allowed.'
+  }
+  return null
+}
+
 export function validatePersonalProfileInput(
   input: PersonalProfileFormInput,
 ): { readonly ok: true; readonly value: { fullName: string; phone: string | null; organizationName: string } } | { readonly ok: false; readonly error: string } {
@@ -28,12 +39,8 @@ export function validatePersonalProfileInput(
     return { ok: false, error: 'Full name must be between 1 and 200 characters.' }
   }
   const phoneTrimmed = input.phone.trim()
-  if (phoneTrimmed.length > 24) {
-    return { ok: false, error: 'Phone number must be 24 characters or fewer.' }
-  }
-  if (phoneTrimmed.length > 0 && !/^[0-9+\-()\s]{6,24}$/.test(phoneTrimmed)) {
-    return { ok: false, error: 'Enter a valid phone number (6–24 digits/symbols).' }
-  }
+  const badPhone = phoneError(phoneTrimmed)
+  if (badPhone) return { ok: false, error: badPhone }
   const organizationName = input.organizationName.trim()
   if (organizationName.length > 200) {
     return { ok: false, error: 'Organization name must be 200 characters or fewer.' }
@@ -153,4 +160,24 @@ export function validateBusinessCoordinatesInput(
       longitude: Number(longitude.toFixed(6)),
     },
   }
+}
+
+/** A message under each coordinate box. Both empty means no saved location. */
+export function coordinateFieldErrors(latText: string, lonText: string): { latitude?: string; longitude?: string } {
+  const errors: { latitude?: string; longitude?: string } = {}
+  const lat = latText.trim()
+  const lon = lonText.trim()
+  if (!lat && !lon) return errors
+  const check = (text: string, name: string, min: number, max: number) => {
+    if (!text) return `Enter the ${name} too, or clear both.`
+    const value = Number(text)
+    if (!Number.isFinite(value)) return `Enter the ${name} as a number.`
+    if (value < min || value > max) return `In India the ${name} is between ${min} and ${max}.`
+    return undefined
+  }
+  const latitude = check(lat, 'latitude', INDIA_LAT_MIN, INDIA_LAT_MAX)
+  const longitude = check(lon, 'longitude', INDIA_LON_MIN, INDIA_LON_MAX)
+  if (latitude) errors.latitude = latitude
+  if (longitude) errors.longitude = longitude
+  return errors
 }

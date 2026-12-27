@@ -1,4 +1,5 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { clearAllSessionState } from '../utils/sessionState.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
@@ -171,6 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setIsRecoveryMode(false)
         }
       } else if (event === 'SIGNED_OUT') {
+        clearAllSessionState()
         recoveryMarkerStore.clear()
         setIsRecoveryMode(false)
         profileRequestSeqRef.current += 1
@@ -296,6 +298,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onSuccess: () => {
         authVersionRef.current += 1
         profileRequestSeqRef.current += 1
+        clearAllSessionState()
         recoveryMarkerStore.clear()
         setIsRecoveryMode(false)
         setSession(null)

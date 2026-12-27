@@ -20,9 +20,13 @@ import {
 import { formatPaiseInr } from '../utils/money.ts'
 import {
   filterOperatingExpenses,
+  monthLabel,
+  operatingExpenseMonths,
+  operatingExpensesInPeriod,
   operatingExpenseStatusBadge,
   summarizeOperatingExpenses,
   type OperatingExpenseFilter,
+  type OperatingExpensePeriod,
 } from '../utils/operatingExpenses.ts'
 import { todayInIndia } from '../utils/staffValidation.ts'
 
@@ -57,9 +61,20 @@ export function OperatingExpensesContent({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const monthPrefix = todayInIndia().slice(0, 7)
-  const summary = summarizeOperatingExpenses(expenses, monthPrefix)
-  const visible = filterOperatingExpenses(expenses, filter, search)
+  const [period, setPeriod] = useState<OperatingExpensePeriod>('all')
+
+  const currentMonth = todayInIndia().slice(0, 7)
+  // With every expense listed, the month cards keep showing the current month.
+  const cardMonth = period === 'all' ? currentMonth : period
+  const inPeriod = operatingExpensesInPeriod(expenses, period)
+  const monthly = summarizeOperatingExpenses(expenses, cardMonth)
+  const summary = {
+    ...summarizeOperatingExpenses(inPeriod, cardMonth),
+    monthOperatingAccrualPaise: monthly.monthOperatingAccrualPaise,
+    monthCapitalPaise: monthly.monthCapitalPaise,
+  }
+  const visible = filterOperatingExpenses(inPeriod, filter, search)
+  const cardMonthLabel = period === 'all' ? 'This Month' : monthLabel(period)
   const selected: OperatingExpense | null = selectedId ? (expenses.find((e) => e.id === selectedId) ?? null) : null
 
   return (
@@ -108,21 +123,23 @@ export function OperatingExpensesContent({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-md bg-surface-container border border-outline-variant p-4">
-          <div className="text-label-md text-on-surface-variant">This Month Operating (Accrual)</div>
+          <div className="text-label-md text-on-surface-variant">{cardMonthLabel} Operating (Accrual)</div>
           <div className="mt-1 font-headline text-headline-sm text-on-surface">
             {formatPaiseInr(summary.monthOperatingAccrualPaise)}
           </div>
-          <div className="mt-1 text-body-sm text-on-surface-variant">By expense date; excludes capital</div>
+          <div className="mt-1 text-body-sm text-on-surface-variant">By expense date, less bills voided in the month; excludes capital</div>
         </div>
         <div className="rounded-md bg-surface-container border border-outline-variant p-4">
           <div className="text-label-md text-on-surface-variant">Outstanding Bills</div>
           <div className="mt-1 font-headline text-headline-sm text-on-surface">
             {formatPaiseInr(summary.outstandingPayablePaise)}
           </div>
-          <div className="mt-1 text-body-sm text-on-surface-variant">Unpaid & partially paid balance</div>
+          <div className="mt-1 text-body-sm text-on-surface-variant">
+            {period === 'all' ? 'Unpaid & partially paid balance' : `Still due on ${monthLabel(period)} bills`}
+          </div>
         </div>
         <div className="rounded-md bg-surface-container border border-outline-variant p-4">
-          <div className="text-label-md text-on-surface-variant">This Month Capital Purchases</div>
+          <div className="text-label-md text-on-surface-variant">{cardMonthLabel} Capital Purchases</div>
           <div className="mt-1 font-headline text-headline-sm text-on-surface">
             {formatPaiseInr(summary.monthCapitalPaise)}
           </div>
@@ -153,6 +170,21 @@ export function OperatingExpensesContent({
             </button>
           ))}
         </div>
+        <label className="flex items-center gap-2 font-label text-label-md text-on-surface-variant">
+          Period
+          <select
+            value={period}
+            onChange={(event) => setPeriod(event.target.value)}
+            className="h-9 rounded-md bg-surface-container border border-outline-variant px-2 font-body text-body-md text-on-surface focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+          >
+            <option value="all">All time</option>
+            {operatingExpenseMonths(expenses, currentMonth).map((month) => (
+              <option key={month} value={month}>
+                {monthLabel(month)}
+              </option>
+            ))}
+          </select>
+        </label>
         <SearchInput value={search} onChange={setSearch} placeholder="Search vendor, bill no, category..." />
       </div>
 
@@ -164,7 +196,9 @@ export function OperatingExpensesContent({
         <div className="rounded-md bg-surface-container border border-outline-variant p-8 text-center space-y-2">
           <div className="font-title text-title-md text-on-surface">No operating expenses found</div>
           <p className="text-body-md text-on-surface-variant">
-            Record rent, electricity, internet, repairs, or equipment purchases to track shop overhead.
+            {expenses.length > 0
+              ? 'Nothing matches this period, filter and search.'
+              : 'Record rent, electricity, internet, repairs, or equipment purchases to track shop overhead.'}
           </p>
         </div>
       ) : (

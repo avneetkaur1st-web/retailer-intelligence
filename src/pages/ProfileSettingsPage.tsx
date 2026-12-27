@@ -16,12 +16,15 @@ import {
   updatePersonalProfile,
   type ProfileClient,
 } from '../services/profileService.ts'
-import type { BusinessCategory } from '../types/business.ts'
+import { ANNUAL_TURNOVER_BAND_OPTIONS } from '../utils/businessValidation.ts'
+import { profileFieldErrors } from '../utils/formFieldErrors.ts'
+import type { AnnualTurnoverBand, BusinessCategory } from '../types/business.ts'
 import {
   BUSINESS_CATEGORY_LABELS,
   canEditBusinessProfile,
   canEditOrganization,
   validateBusinessProfileInput,
+  phoneError,
   validateEmailChangeInput,
   validatePasswordChangeInput,
   validatePersonalProfileInput,
@@ -83,10 +86,13 @@ export function ProfileSettingsPage() {
   const [addressSupported, setAddressSupported] = useState(true)
   const [city, setCity] = useState(business?.city ?? '')
   const [stateName, setStateName] = useState(business?.state ?? '')
+  const [turnover, setTurnover] = useState<AnnualTurnoverBand>(business?.annualTurnoverBand ?? 'under_40l')
+  const [udyam, setUdyam] = useState(business?.udyamRegistered ?? false)
+  const [nicCode, setNicCode] = useState(business?.nicCode ?? '')
   const [bizBusy, setBizBusy] = useState(false)
   const [bizMsg, setBizMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
-  const bizSyncKey = `${business?.storeName ?? ''}|${business?.businessCategory ?? 'fmcg_kirana'}|${business?.city ?? ''}|${business?.state ?? ''}`
+  const bizSyncKey = `${business?.storeName ?? ''}|${business?.businessCategory ?? 'fmcg_kirana'}|${business?.city ?? ''}|${business?.state ?? ''}|${business?.annualTurnoverBand ?? ''}|${business?.udyamRegistered ?? false}|${business?.nicCode ?? ''}`
   const [prevBizSyncKey, setPrevBizSyncKey] = useState(bizSyncKey)
   if (prevBizSyncKey !== bizSyncKey) {
     setPrevBizSyncKey(bizSyncKey)
@@ -94,6 +100,9 @@ export function ProfileSettingsPage() {
     setCategory(business?.businessCategory ?? 'fmcg_kirana')
     setCity(business?.city ?? '')
     setStateName(business?.state ?? '')
+    setTurnover(business?.annualTurnoverBand ?? 'under_40l')
+    setUdyam(business?.udyamRegistered ?? false)
+    setNicCode(business?.nicCode ?? '')
   }
 
   useEffect(() => {
@@ -123,6 +132,11 @@ export function ProfileSettingsPage() {
   const [pwMsg, setPwMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
   if (!user || !profile) return null
+
+  const bizErrors = profileFieldErrors({ storeName, city, state: stateName, nicCode })
+  const isBizInvalid = Object.keys(bizErrors).length > 0
+  const nameError = fullName.trim() ? undefined : 'Enter your full name.'
+  const phoneMessage = phoneError(phone) ?? undefined
 
   const handleSavePersonal = async (e: FormEvent) => {
     e.preventDefault()
@@ -188,6 +202,7 @@ export function ProfileSettingsPage() {
       setBizMsg({ tone: 'error', text: check.error })
       return
     }
+    const nic = nicCode.trim()
     setBizBusy(true)
     setBizMsg(null)
     const res = await updateBusinessProfile(client, business.id, user.id, {
@@ -195,6 +210,9 @@ export function ProfileSettingsPage() {
       businessCategory: check.value.businessCategory,
       city: check.value.city,
       state: check.value.state,
+      annualTurnoverBand: turnover,
+      udyamRegistered: udyam,
+      nicCode: nic || null,
       ...(addressSupported ? { address: check.value.address } : {}),
     })
     if (res.ok) {
@@ -214,6 +232,9 @@ export function ProfileSettingsPage() {
     setAddress(savedAddress)
     setCity(business.city)
     setStateName(business.state)
+    setTurnover(business.annualTurnoverBand)
+    setUdyam(business.udyamRegistered)
+    setNicCode(business.nicCode ?? '')
     setBizMsg(null)
   }
 
@@ -268,8 +289,8 @@ export function ProfileSettingsPage() {
         </div>
         {personalMsg ? <StatusBanner tone={personalMsg.tone} description={personalMsg.text} /> : null}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <TextField label="Full name" value={fullName} onValueChange={setFullName} required />
-          <TextField label="Phone number" type="tel" value={phone} onValueChange={setPhone} placeholder="+91 98765 43210" />
+          <TextField label="Full name" value={fullName} onValueChange={setFullName} error={nameError} required />
+          <TextField label="Phone number" type="tel" value={phone} onValueChange={setPhone} error={phoneMessage} placeholder="+91 98765 43210" />
           {canEditOrganization(role) ? (
             <div className="sm:col-span-2">
               <TextField
@@ -285,7 +306,7 @@ export function ProfileSettingsPage() {
           <Button type="button" variant="secondary" onClick={handleCancelPersonal} disabled={personalBusy}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" className="max-w-full" isLoading={personalBusy} loadingText="Saving…">
+          <Button type="submit" variant="primary" className="max-w-full" disabled={Boolean(nameError || phoneMessage)} isLoading={personalBusy} loadingText="Saving…">
             Save Personal Details
           </Button>
         </div>
@@ -333,7 +354,7 @@ export function ProfileSettingsPage() {
           </div>
           {bizMsg ? <StatusBanner tone={bizMsg.tone} description={bizMsg.text} /> : null}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <TextField label="Business / store name" value={storeName} onValueChange={setStoreName} required />
+            <TextField label="Business / store name" value={storeName} onValueChange={setStoreName} error={bizErrors.storeName} required />
             <SelectField label="Business type" value={category} onChange={(v) => setCategory(v as BusinessCategory)} options={CATEGORY_OPTIONS} />
             <div className="sm:col-span-2">
               {addressLoading ? (
@@ -353,8 +374,19 @@ export function ProfileSettingsPage() {
                 />
               )}
             </div>
-            <TextField label="City" value={city} onValueChange={setCity} required />
-            <TextField label="State" value={stateName} onValueChange={setStateName} required />
+            <TextField label="City" value={city} onValueChange={setCity} error={bizErrors.city} required />
+            <TextField label="State" value={stateName} onValueChange={setStateName} error={bizErrors.state} required />
+            <SelectField label="Annual turnover" value={turnover} onChange={(v) => setTurnover(v as AnnualTurnoverBand)} options={ANNUAL_TURNOVER_BAND_OPTIONS} />
+            <TextField label="NIC code (optional)" value={nicCode} onValueChange={setNicCode} error={bizErrors.nicCode} placeholder="For example 4711" />
+            <label className="sm:col-span-2 flex items-start gap-2 font-body text-body-md text-on-surface">
+              <input type="checkbox" checked={udyam} onChange={(event) => setUdyam(event.target.checked)} className="mt-1 accent-accent" />
+              <span>
+                This business has a Udyam registration
+                <span className="block text-body-sm text-on-surface-variant">
+                  Used only to check government scheme conditions. It is not verified here.
+                </span>
+              </span>
+            </label>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="secondary" onClick={handleCancelBusiness} disabled={bizBusy}>
@@ -364,7 +396,7 @@ export function ProfileSettingsPage() {
               type="submit"
               variant="primary"
               className="max-w-full"
-              disabled={addressLoading}
+              disabled={addressLoading || isBizInvalid}
               isLoading={bizBusy}
               loadingText="Saving…"
             >

@@ -576,6 +576,7 @@ export function extractProductFeatures(
   const refMs = referenceDate.getTime()
   const weekBuckets = new Array<number>(26).fill(0)
   const txBuckets = new Array<number>(26).fill(0)
+  const returnBuckets = new Array<number>(26).fill(0)
   let mostRecentSaleDays: number | null = null
   let earliestMovementMs: number | null = null
   let observedSaleEvents = 0
@@ -612,6 +613,11 @@ export function extractProductFeatures(
       if (ageDays <= 28 && mv.stockAfter <= 0) {
         recentStockoutObserved = true
       }
+      if (mv.movementType === 'return') {
+        const returnWeek = Math.floor(ageDays / 7)
+        if (returnWeek >= 0 && returnWeek < 26) returnBuckets[returnWeek] += Math.abs(mv.quantityDelta)
+        continue
+      }
       if (mv.movementType !== 'sale') continue
       const soldQty = Math.abs(mv.quantityDelta)
       if (!(soldQty > 0)) continue
@@ -628,6 +634,10 @@ export function extractProductFeatures(
         weekBuckets[weekIdx] += soldQty
         txBuckets[weekIdx] += 1
       }
+    }
+    // Returned goods were not demand. A week never goes below zero.
+    for (let week = 0; week < 26; week += 1) {
+      weekBuckets[week] = Math.max(0, weekBuckets[week] - returnBuckets[week])
     }
   }
 

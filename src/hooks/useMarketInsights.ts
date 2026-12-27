@@ -6,7 +6,7 @@ import type { MarketDataProvider, MarketPoint, MarketSearchResult } from '../mar
 import { fetchBusinessInventoryMovements, MAX_MOVEMENT_FETCH_LIMIT } from '../services/movementService.ts'
 import { asSalesAnalyticsClient } from '../services/salesAnalyticsService.ts'
 import type { InventoryMovementRecord } from '../types/inventory.ts'
-import { buildMarketInsightsReport, type InsightsPeriodWindow } from '../utils/marketInsights.ts'
+import { buildMarketInsightsReport, INSIGHTS_RADIUS_KM, type InsightsPeriodWindow } from '../utils/marketInsights.ts'
 import { useBusiness } from './useBusiness.ts'
 import { useBusinessInventory } from './useBusinessInventory.ts'
 import { useSalesAnalytics } from './useSalesAnalytics.ts'
@@ -96,7 +96,7 @@ export function useMarketInsights(
     void provider
       .search({
         center: location,
-        radiusKm: 10,
+        radiusKm: INSIGHTS_RADIUS_KM,
         categories: MARKET_CATEGORIES.map((c) => c.value),
       })
       .then((result) => {

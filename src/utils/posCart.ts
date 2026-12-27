@@ -31,6 +31,7 @@ import {
   sumEstimatedPaise,
 } from './money.ts'
 import { MAX_SALE_LINES, isUuid, trimSpacesLikePostgres } from './saleValidation.ts'
+import { unitFor } from './plural.ts'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -297,4 +298,80 @@ export function estimateCart(cart: PosCart, priceOf: CatalogPriceLookup): CartEs
   const total = sumEstimatedPaise(lines.map((line) => line.estimatedTotal as EstimatedPaise))
   if (total > MAX_MONEY_PAISE) return { lines, estimatedTotal: null, problem: 'total_too_large' }
   return { lines, estimatedTotal: total, problem: null }
+}
+
+// ---------------------------------------------------------------------------
+// Checks against the catalogue (record_sale stays the authority on stock)
+// ---------------------------------------------------------------------------
+
+/** Units that are counted, not measured. Unknown labels are left alone. */
+const COUNT_UNITS = new Set(
+  ('unit units pc pcs piece pieces no nos pack packs packet packets pkt pkts box boxes bag bags ' +
+    'bottle bottles can cans jar jars tin tins carton cartons strip strips sachet sachets pouch pouches ' +
+    'tube tubes bar bars set sets pair pairs item items').split(' '),
+)
+
+/**
+ * "packs", "500 g pack" and "box of 12" are counted: the first or last word
+ * says what is counted. "kg", "500 g" and unknown labels are not.
+ */
+export function isCountUnit(unitLabel: string): boolean {
+  const words = unitLabel.trim().toLowerCase().replace(/\./g, '').split(/\s+/)
+  return COUNT_UNITS.has(words[0]) || COUNT_UNITS.has(words[words.length - 1])
+}
+
+/** Eggs and the like: a half or quarter dozen is a whole number of items. */
+function isDozen(unitLabel: string): boolean {
+  return /^(dozens?|doz|dz)$/.test(unitLabel.trim().toLowerCase().replace(/\./g, ''))
+}
+
+export interface StockedProduct {
+  readonly unitLabel: string
+  /** Stock when the catalogue was read; null when unknown (no stock check). */
+  readonly stockMilli: QuantityMilli | null
+}
+
+/**
+ * Why this quantity cannot be sold, or null. A half-typed or unreadable
+ * quantity is reported by estimateCart, not here.
+ */
+export function cartLineProblem(
+  quantityInput: string,
+  product: StockedProduct | undefined,
+): string | null {
+  const quantity = parseCartQuantity(quantityInput)
+  if (!quantity.ok || !product) return null
+  if (isCountUnit(product.unitLabel) && quantity.milli % 1000n !== 0n) {
+    return `Enter a whole number: this product is sold by count (${product.unitLabel}).`
+  }
+  if (isDozen(product.unitLabel) && quantity.milli % 250n !== 0n) {
+    return 'Enter whole, half or quarter dozens (for example 1, 1.5 or 2.25).'
+  }
+  const stockMilli = product.stockMilli
+  if (stockMilli !== null && quantity.milli > stockMilli) {
+    return stockMilli <= 0n
+      ? 'Out of stock. Remove this item to complete the sale.'
+      : `Only ${quantityText(stockMilli)} ${unitFor(Number(stockMilli) / 1000, product.unitLabel)} in stock. Lower the quantity.`
+  }
+  return null
+}
+
+export function hasCartLineProblem(
+  cart: PosCart,
+  productOf: (productId: string) => StockedProduct | undefined,
+): boolean {
+  return cart.lines.some((line) => cartLineProblem(line.quantityInput, productOf(line.productId)) !== null)
+}
+
+/** Rebuilds a saved cart, dropping anything that is not a well-formed line. */
+export function restoreCart(value: unknown): PosCart {
+  const lines = (value as { lines?: unknown } | null)?.lines
+  if (!Array.isArray(lines)) return EMPTY_CART
+  let cart = EMPTY_CART
+  for (const line of lines.slice(0, MAX_SALE_LINES) as { productId?: unknown; quantityInput?: unknown }[]) {
+    if (typeof line?.productId !== 'string' || typeof line.quantityInput !== 'string') continue
+    const added = addProduct(cart, line.productId)
+    if (added.ok) cart = setQuantity(added.cart, line.productId, line.quantityInput).cart
+  }
+  return cart
 }

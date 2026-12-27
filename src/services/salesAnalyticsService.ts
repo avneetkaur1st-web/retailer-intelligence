@@ -267,7 +267,7 @@ export async function loadSalesAnalytics(
   let cursor: SalesCursor | null = null
   for (;;) {
     if (cancelled()) return { status: 'incomplete', reason: 'business_changed', loadedCount: rows.length, error: ANALYTICS_MESSAGES.business_changed }
-    const page = await fetchSalesPage(client, business, filters.value, cursor, pageSize)
+    const page = await fetchSalesPage(client, business, filters.value, cursor, pageSize, { omitCustomer: true })
     if (!page.ok) {
       return { status: 'incomplete', reason: 'page_error', loadedCount: rows.length, error: ANALYTICS_MESSAGES.page_error }
     }

@@ -45,6 +45,7 @@ function formatReceiptTimestamp(iso: string): string {
   return parsed.toLocaleString('en-IN', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'Asia/Kolkata',
   })
 }
 

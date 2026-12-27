@@ -124,5 +124,6 @@ export function formatMarketplaceDate(iso: string | null | undefined): string {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Kolkata',
   })
 }

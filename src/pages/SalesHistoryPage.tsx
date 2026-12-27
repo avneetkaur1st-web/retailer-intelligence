@@ -1,6 +1,6 @@
 import { AlertTriangle, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { SaleBill } from '../components/sales/SaleBill.tsx'
 import { SaleDetailModal } from '../components/sales/SaleDetailModal.tsx'
 import { SalesSummaryPanel } from '../components/sales/SalesSummaryPanel.tsx'
@@ -9,6 +9,7 @@ import {
   PAYMENT_METHOD_LABELS,
   buildSalesHistoryFilters,
   computeSaleBalanceDuePaise,
+  filterStateFromSearchParams,
   formatSaleTimestamp,
   hasActiveSalesHistoryFilters,
   type SalesHistoryFilterFormState,
@@ -93,9 +94,16 @@ function SalesHistoryContent({
 
   const history = useSalesHistory(businessId, historyDeps)
 
-  const [filterForm, setFilterForm] = useState<SalesHistoryFilterFormState>(
-    INITIAL_SALES_FILTER_STATE,
-  )
+  const [searchParams] = useSearchParams()
+  const [linkedFilters] = useState(() => filterStateFromSearchParams(searchParams))
+  const [filterForm, setFilterForm] = useState<SalesHistoryFilterFormState>(linkedFilters)
+
+  const { setFilters } = history
+  useEffect(() => {
+    if (businessId && (linkedFilters.fromDate || linkedFilters.toDate)) {
+      setFilters(buildSalesHistoryFilters(linkedFilters))
+    }
+  }, [businessId, linkedFilters, setFilters])
 
   const applyFilters = (nextForm: SalesHistoryFilterFormState) => {
     history.setFilters(buildSalesHistoryFilters(nextForm))

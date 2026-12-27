@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { PageLoading } from '../ui/PageLoading.tsx'
 import type { ReactNode } from 'react'
 import { retailerShellConfig } from '../../data/navigation.ts'
 import { useOptionalBusiness } from '../../hooks/useBusiness.ts'
@@ -21,7 +23,7 @@ export function RetailerAppShell({
       pageTitle={pageTitle}
       maxWidth={maxWidth}
     >
-      {children}
+      <Suspense fallback={<PageLoading />}>{children}</Suspense>
     </AppShellFrame>
   )
 }

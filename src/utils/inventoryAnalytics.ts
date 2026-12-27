@@ -21,6 +21,7 @@ import {
   evaluateStockStatus,
   getEffectiveReorderThreshold,
 } from './inventoryStatus.ts'
+import { plural, unitFor } from './plural.ts'
 
 function roundTo3Decimals(value: number): number {
   return Math.round(value * 1000) / 1000
@@ -301,22 +302,64 @@ const URGENCY_RANK: Record<ReorderUrgencyTier, number> = {
   replenish: 2,
 }
 
+/** Weeks of forecast demand bought on top of the reorder level. */
+export const REORDER_COVER_WEEKS = 4
+
+/** The parts of an ML prediction a reorder quantity depends on. */
+export interface ReorderForecastSignal {
+  readonly predictedWeeklyDemand: number
+  readonly isPredictedDeadStock: boolean
+  readonly isLikelyStockout: boolean
+  readonly hasVerifiedSalesHistory: boolean
+}
+
+/**
+ * How much stock to aim for. A larger order is suggested only when verified
+ * sales give a forecast of demand; otherwise it is the smallest top-up that
+ * takes the product back above its reorder level.
+ */
+function reorderTarget(
+  reorderThreshold: number,
+  unitLabel: string,
+  forecast: ReorderForecastSignal | undefined,
+): { readonly target: number; readonly basis: string } {
+  const minimum = roundTo3Decimals(reorderThreshold + 1)
+  const topUp = `Smallest top-up above the reorder level of ${reorderThreshold} ${unitLabel}`
+  if (!forecast || !forecast.hasVerifiedSalesHistory) {
+    return { target: minimum, basis: `${topUp}. Not enough sales history to forecast demand.` }
+  }
+  if (forecast.isPredictedDeadStock && !forecast.isLikelyStockout) {
+    return {
+      target: minimum,
+      basis: `${topUp}. Warning: high dead-stock risk, so buy only if you know it is selling.`,
+    }
+  }
+  const cover = Math.ceil(Math.max(0, forecast.predictedWeeklyDemand) * REORDER_COVER_WEEKS)
+  if (cover <= 0) {
+    return { target: minimum, basis: `${topUp}. The forecast shows no demand, so no extra stock is added.` }
+  }
+  return {
+    target: roundTo3Decimals(reorderThreshold + cover),
+    basis: `Reorder level ${reorderThreshold} plus ${REORDER_COVER_WEEKS} weeks of forecast sales (${cover} ${unitLabel})`,
+  }
+}
+
 /**
  * Generates deterministic, threshold-based reorder recommendations for active low-stock SKUs.
  * - Excludes archived products, dead-stock products, and SKUs already queued.
  * - Excludes finished goods, which the store makes itself instead of ordering.
  * - Sums all active 'ordered' entries per SKU and deducts them from target shortfall.
- * - Computes target level from effective reorder threshold * healthyBarMaxMultiplier.
+ * - Buys beyond the reorder level only for demand a forecast actually supports.
  * - Never fabricates sales velocity, demand forecasts, or days-of-cover.
  */
 export function computeSmartReorderRecommendations(
   products: readonly ProductRecord[],
   reorderItems: readonly ReorderQueueItemRecord[],
   thresholds: InventoryThresholds,
+  forecasts?: ReadonlyMap<string, ReorderForecastSignal>,
 ): readonly SmartReorderRecommendation[] {
   if (products.length === 0) return []
 
-  const multiplier = safeMultiplier(thresholds)
   const reorderMap = summarizeActiveReordersByProduct(reorderItems)
   const recommendations: SmartReorderRecommendation[] = []
 
@@ -335,9 +378,8 @@ export function computeSmartReorderRecommendations(
 
     // When a SKU has a zero threshold and zero stock, ensure target covers at least 1 unit
     // only if threshold > 0; threshold === 0 implies zero replenishment target.
-    const targetStockLevel = roundTo3Decimals(
-      Math.max(reorderThreshold * multiplier, reorderThreshold),
-    )
+    const plan = reorderTarget(reorderThreshold, product.unitLabel, forecasts?.get(product.id))
+    const targetStockLevel = reorderThreshold > 0 ? plan.target : 0
 
     const projectedStock = roundTo3Decimals(product.currentStock + orderedQuantity)
     const uncoveredDeficit = roundTo3Decimals(
@@ -368,11 +410,9 @@ export function computeSmartReorderRecommendations(
     )
 
     const calculationBasis =
-      `Threshold target ${targetStockLevel} ${product.unitLabel} ` +
-      `(${reorderThreshold} threshold × ${multiplier}x healthy multiplier) ` +
-      `minus ${roundTo3Decimals(product.currentStock)} on hand` +
-      (orderedQuantity > 0 ? ` and ${orderedQuantity} ordered` : '') +
-      '. Threshold-based only (no sales velocity data).'
+      `${plan.basis.replace(/\.$/, '')}; ${roundTo3Decimals(product.currentStock)} on hand` +
+      (orderedQuantity > 0 ? `, ${orderedQuantity} already ordered` : '') +
+      '.'
 
     recommendations.push({
       product,
@@ -424,6 +464,7 @@ export function buildRuleBasedInventoryInsights(
   reorderItems: readonly ReorderQueueItemRecord[],
   thresholds: InventoryThresholds,
   movements?: readonly InventoryMovementRecord[],
+  forecasts?: ReadonlyMap<string, ReorderForecastSignal>,
 ): readonly InventoryInsightRecord[] {
   const activeProducts = products.filter((item) => item.isActive)
   if (activeProducts.length === 0) return []
@@ -433,6 +474,7 @@ export function buildRuleBasedInventoryInsights(
     products,
     reorderItems,
     thresholds,
+    forecasts,
   )
   const reorderMap = summarizeActiveReordersByProduct(reorderItems)
   const insights: InventoryInsightRecord[] = []
@@ -462,7 +504,7 @@ export function buildRuleBasedInventoryInsights(
           topUrgent.orderedQuantity > 0
             ? `, ${topUrgent.orderedQuantity} ordered`
             : ''
-        }; threshold target needs ${topUrgent.suggestedQuantity} ${topUrgent.product.unitLabel}).`,
+        }; suggested order: ${topUrgent.suggestedQuantity} ${unitFor(topUrgent.suggestedQuantity, topUrgent.product.unitLabel)}).`,
       metricLabel: `${formatInr(totalEstimatedCost)} est. restock cost`,
       tone: outOfStockCount > 0 ? 'error' : 'warning',
       isRuleBased: true,
@@ -585,7 +627,7 @@ export function buildRuleBasedInventoryInsights(
         (lowStockPartiallyCovered > 0
           ? `, and ${lowStockPartiallyCovered} partially covered.`
           : '.'),
-      metricLabel: `${roundTo3Decimals(totalIncomingUnits)} units incoming`,
+      metricLabel: `${plural(roundTo3Decimals(totalIncomingUnits), 'unit')} incoming`,
       tone: 'accent',
       isRuleBased: true,
     })
@@ -619,7 +661,7 @@ export function buildRuleBasedInventoryInsights(
         title: `${shrinkageRows.length} shrinkage ${
           shrinkageRows.length === 1 ? 'entry' : 'entries'
         } recorded in stock ledger`,
-        summary: `Observed ${totalLostUnits} units deducted via shrinkage movements across audited active SKUs (${formatInr(totalShrinkageCost)} cost snapshot).`,
+        summary: `Observed ${plural(totalLostUnits, 'unit')} deducted via shrinkage movements across audited active SKUs (${formatInr(totalShrinkageCost)} cost snapshot).`,
         metricLabel: `${formatInr(totalShrinkageCost)} cost impact`,
         tone: 'warning',
         isRuleBased: true,

@@ -4,6 +4,7 @@ import type {
   CopilotMessage,
   CopilotPromptSuggestion,
 } from '../types/copilot.ts'
+import { formatIstClock } from '../utils/istTime.ts'
 
 export const COPILOT_DEMO_NOTICE =
   'Store-Scoped Co-Pilot — Responses are generated locally from your active store’s verified sales and inventory records. No external AI API is connected.'
@@ -53,8 +54,8 @@ export const COPILOT_SUGGESTED_QUESTIONS: readonly CopilotPromptSuggestion[] = [
     id: 'q-best-selling',
     textEn: 'Show me my best-selling products.',
     textHi: 'मेरे सबसे ज्यादा बिकने वाले प्रोडक्ट दिखाएं।',
-    tagEn: 'Data availability check',
-    tagHi: 'बिक्री डेटा जांच',
+    tagEn: 'Units sold, last 30 days',
+    tagHi: 'पिछले 30 दिन',
   },
   {
     id: 'q-locked-money',
@@ -71,10 +72,7 @@ export const COPILOT_SIMULATED_VOICE_QUERY: Record<CopilotLanguage, string> = {
 }
 
 export function formatCurrentTimeLabel(): string {
-  return new Date().toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return formatIstClock()
 }
 
 export function createWelcomeMessage(
@@ -106,7 +104,7 @@ export function createWelcomeMessage(
     timestampLabel: formatCurrentTimeLabel(),
     text: `Hello! I am the AI Business Co-Pilot for ${storeLabel}. I answer questions strictly from your active store’s verified sales and inventory records.`,
     bullets: [
-      'Ask about today’s verified sales, dead-stock aging, low-stock reorders, or SKU profit margins.',
+      'Ask about sales and gross profit for any date, best sellers, dead-stock aging, low-stock reorders, or SKU profit margins.',
       'If data is unavailable for your store, I will report that honestly without inventing figures.',
     ],
   }

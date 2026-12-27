@@ -78,6 +78,8 @@ interface StaffFormProps {
   isSubmitting: boolean
   submitLabel: string
   submitVariant?: 'primary' | 'danger-outline'
+  /** Fields still missing or wrong; saving is off while there are any. */
+  invalidFields?: readonly string[]
   children: ReactNode
 }
 
@@ -88,6 +90,7 @@ export function StaffForm({
   isSubmitting,
   submitLabel,
   submitVariant = 'primary',
+  invalidFields = [],
   children,
 }: StaffFormProps) {
   return (
@@ -101,6 +104,11 @@ export function StaffForm({
     >
       {children}
       {error ? <StatusBanner tone="error" description={error.message} /> : null}
+      {invalidFields.length > 0 ? (
+        <p role="status" className="font-body text-body-sm text-on-surface-variant">
+          To save, complete: {invalidFields.join(', ')}.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
         <Button variant="secondary" disabled={isSubmitting} onClick={onCancel}>
           Cancel
@@ -110,6 +118,7 @@ export function StaffForm({
           variant={submitVariant}
           isLoading={isSubmitting}
           loadingText="Saving…"
+          disabled={invalidFields.length > 0}
         >
           {submitLabel}
         </Button>

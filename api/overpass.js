@@ -42,7 +42,41 @@ const RELEVANT_OSM_TAGS = new Set([
   'addr:postcode',
 ])
 
-const OUT_CENTER_TAGS_RE = /out center tags(?:\s+(\d{1,4}))?;$/
+// Only the shape the app itself sends: a few node/way selectors on business
+// tags, each inside a small bounding box. Anything else is refused, so the proxy
+// cannot be used to run arbitrary (or very expensive) Overpass queries.
+const QUERY_RE = /^\[out:json\](?:\[timeout:(\d{1,2})\])?;\s*\(([\s\S]*)\);\s*out center tags(?:\s+(\d{1,4}))?;$/
+const SELECTOR_RE =
+  /^nw\["(?:shop|amenity|office|tourism|leisure)"(?:(?:=|~)"[A-Za-z_^$()|]{1,400}")?\]\((-?\d{1,3}(?:\.\d{1,7})?),(-?\d{1,3}(?:\.\d{1,7})?),(-?\d{1,3}(?:\.\d{1,7})?),(-?\d{1,3}(?:\.\d{1,7})?)\);$/
+export const MAX_SELECTORS = 24
+export const MAX_BBOX_DEGREES = 1.1
+export const MAX_QUERY_TIMEOUT_SECONDS = 25
+
+function isAllowedSelector(line) {
+  const match = SELECTOR_RE.exec(line)
+  if (!match) return false
+  const [south, west, north, east] = match.slice(1, 5).map(Number)
+  return (
+    south >= -90 && north <= 90 && west >= -180 && east <= 180 &&
+    north > south && east > west &&
+    north - south <= MAX_BBOX_DEGREES && east - west <= MAX_BBOX_DEGREES
+  )
+}
+
+// Best-effort limit per caller. Each serverless instance keeps its own count,
+// so this slows abuse down; it is not a hard quota.
+export const RATE_LIMIT_MAX = 30
+export const RATE_LIMIT_WINDOW_MS = 60_000
+const recentCalls = new Map()
+
+export function isRateLimited(caller, now = Date.now()) {
+  if (recentCalls.size > 5000) recentCalls.clear()
+  const calls = (recentCalls.get(caller) ?? []).filter((at) => now - at < RATE_LIMIT_WINDOW_MS)
+  const limited = calls.length >= RATE_LIMIT_MAX
+  if (!limited) calls.push(now)
+  recentCalls.set(caller, calls)
+  return limited
+}
 
 export function validateOverpassQuery(raw) {
   if (typeof raw !== 'string') {
@@ -62,15 +96,22 @@ export function validateOverpassQuery(raw) {
       return { ok: false, error: 'Overpass query contains disallowed control characters.' }
     }
   }
-  const match = OUT_CENTER_TAGS_RE.exec(trimmed)
-  if (!trimmed.startsWith('[out:json]') || !match) {
+  const match = QUERY_RE.exec(trimmed)
+  if (!match) {
     return {
       ok: false,
       error: 'Only JSON bounding-box Overpass queries ending with "out center tags;" are permitted.',
     }
   }
-  if (match[1] !== undefined) {
-    const requestedLimit = Number(match[1])
+  if (match[1] !== undefined && Number(match[1]) > MAX_QUERY_TIMEOUT_SECONDS) {
+    return { ok: false, error: 'Overpass query timeout is too long.' }
+  }
+  const selectors = match[2].split('\n').map((line) => line.trim()).filter(Boolean)
+  if (selectors.length < 1 || selectors.length > MAX_SELECTORS || !selectors.every(isAllowedSelector)) {
+    return { ok: false, error: 'Only nearby-business selectors with a small bounding box are permitted.' }
+  }
+  if (match[3] !== undefined) {
+    const requestedLimit = Number(match[3])
     if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 1000) {
       return { ok: false, error: 'Overpass element limit must be between 1 and 1000.' }
     }
@@ -173,7 +214,11 @@ export function trimOverpassPayload(
     candidates.sort((a, b) => a.distSq - b.distSq)
   }
 
-  return { elements: candidates.slice(0, maxElements).map((c) => c.slim) }
+  return {
+    elements: candidates.slice(0, maxElements).map((c) => c.slim),
+    // Said plainly so that the app never presents a cut list as a full count.
+    truncated: candidates.length > maxElements,
+  }
 }
 
 export async function fetchFromOverpassMirrors(
@@ -233,6 +278,10 @@ export async function fetchFromOverpassMirrors(
         continue
       }
 
+      if (upstreamQuery !== query && payload.elements.length >= BROAD_QUERY_UPSTREAM_LIMIT) {
+        slimPayload.truncated = true
+      }
+
       return { ok: true, status: 200, payload: slimPayload }
     } catch (err) {
       if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
@@ -275,6 +324,16 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
     return res.status(405).json({ error: 'Method not allowed. Use GET.' })
+  }
+
+  // Browsers say where a request came from; other websites may not use this.
+  if (req.headers?.['sec-fetch-site'] === 'cross-site') {
+    return res.status(403).json({ error: 'This proxy only serves the Retailer Intelligence app.' })
+  }
+  const caller = String(req.headers?.['x-forwarded-for'] ?? '').split(',')[0].trim()
+  if (caller && isRateLimited(caller)) {
+    res.setHeader('Retry-After', '60')
+    return res.status(429).json({ error: 'Too many searches. Wait a minute and try again.' })
   }
 
   const validation = validateOverpassQuery(extractQueryParam(req))

@@ -65,7 +65,8 @@ export function ShopLocationForm({ current, onConfirm, onCancel }: ShopLocationF
           ) : null}
         </div>
         <p className="font-body text-body-sm text-on-surface-variant">
-          This temporary location stays on this page. To save your shop coordinates permanently, set them in Profile &amp; Account Settings.
+          This temporary location is not saved, but it is used to search OpenStreetMap (Overpass) for
+          nearby businesses. To save your shop coordinates permanently, set them in Profile &amp; Account Settings.
         </p>
       </form>
     </Panel>

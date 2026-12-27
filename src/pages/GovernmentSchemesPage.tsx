@@ -12,7 +12,6 @@ import {
   GOVERNMENT_SCHEMES,
   SCHEME_CATEGORY_OPTIONS,
   SCHEME_GOVERNANCE_OPTIONS,
-  SCHEME_LOCATION_OPTIONS,
   SCHEME_TYPE_OPTIONS,
 } from '../data/schemesData.ts'
 import { useBusiness } from '../hooks/useBusiness.ts'
@@ -27,6 +26,7 @@ import type {
   SchemeType,
 } from '../types/schemes.ts'
 import {
+  applicableSchemes,
   buildRetailerSchemeProfile,
   computeSchemeSummaryStats,
   defaultSchemeFiltersForBusiness,
@@ -34,6 +34,7 @@ import {
   filterAndSortSchemes,
   hasActiveSchemeFilters,
   isSchemeAvailableInLocation,
+  schemeLocationOptions,
 } from '../utils/schemeMatcher.ts'
 
 const withCounts = <T extends string>(options: readonly CountTab<T>[]): SelectOption<T>[] =>
@@ -57,23 +58,27 @@ function GovernmentSchemesContent({ business }: { business: BusinessRecord | nul
     [business],
   )
 
-  const filteredSchemes = useMemo(
+  const [showNotApplicable, setShowNotApplicable] = useState(false)
+  const matching = useMemo(
     () => filterAndSortSchemes(evaluatedSchemes, filters),
     [evaluatedSchemes, filters],
   )
+  const applicable = useMemo(() => applicableSchemes(matching), [matching])
+  // Ruled-out schemes are hidden until asked for; every count follows the list.
+  const notApplicableCount = matching.length - applicable.length
+  const filteredSchemes = showNotApplicable ? matching : applicable
 
   const summaryStats = useMemo(
     () => computeSchemeSummaryStats(filteredSchemes),
     [filteredSchemes],
   )
 
-  const locationScopedSchemes = useMemo(
-    () =>
-      evaluatedSchemes.filter((scheme) =>
-        isSchemeAvailableInLocation(scheme, filters.location),
-      ),
-    [evaluatedSchemes, filters.location],
-  )
+  const locationScopedSchemes = useMemo(() => {
+    const inLocation = evaluatedSchemes.filter((scheme) =>
+      isSchemeAvailableInLocation(scheme, filters.location),
+    )
+    return showNotApplicable ? inLocation : applicableSchemes(inLocation)
+  }, [evaluatedSchemes, filters.location, showNotApplicable])
 
   const governanceFilterOptions: readonly CountTab<SchemeGovernanceFilter>[] =
     useMemo(
@@ -177,7 +182,7 @@ function GovernmentSchemesContent({ business }: { business: BusinessRecord | nul
           <SelectInput<SchemeLocationFilter>
             label="Location"
             layout="stacked"
-            options={SCHEME_LOCATION_OPTIONS}
+            options={schemeLocationOptions(business)}
             value={filters.location}
             onChange={(value) => setFilters((prev) => ({ ...prev, location: value }))}
           />
@@ -206,6 +211,12 @@ function GovernmentSchemesContent({ business }: { business: BusinessRecord | nul
           <p role="status" className="font-body text-body-md text-on-surface-variant tabular-nums">
             Showing {filteredSchemes.length} of {GOVERNMENT_SCHEMES.length} reference schemes
           </p>
+          {notApplicableCount > 0 ? (
+            <Button variant="secondary" size="sm" onClick={() => setShowNotApplicable((shown) => !shown)}>
+              {showNotApplicable ? 'Hide' : 'Show'} {notApplicableCount}{' '}
+              {notApplicableCount === 1 ? 'scheme that does' : 'schemes that do'} not apply to your shop
+            </Button>
+          ) : null}
           {filtersModified ? (
             <Button variant="secondary" size="sm" onClick={handleResetFilters}>
               Reset filters

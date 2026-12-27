@@ -195,7 +195,7 @@ describe('before a search', () => {
 
   it('asks for the shop’s location and assumes none', () => {
     const html = page(provider)
-    assert.ok(html.includes('Your shop’s location is needed') && html.includes(COVERAGE_NOTICE) && html.includes('stays on this page'))
+    assert.ok(html.includes('Your shop’s location is needed') && html.includes(COVERAGE_NOTICE) && html.includes('This temporary location is not saved') && html.includes('OpenStreetMap (Overpass)'))
     assert.match(html, /<input[^>]*value=""/)
     assert.ok(!html.includes('aria-label="Results"'))
     const code = ['src/pages', 'src/components/market', 'src/hooks', 'src/utils', 'src/lib']

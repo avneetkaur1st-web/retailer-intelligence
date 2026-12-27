@@ -1,3 +1,4 @@
+import { unitFor } from '../../utils/plural.ts'
 import type { ReactNode } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type {
@@ -58,9 +59,12 @@ function Tags({
 function Level({
   item,
   thresholds,
+  showText = false,
 }: {
   readonly item: ProductRecord
   readonly thresholds: InventoryThresholds
+  /** Phones have no column heading, so the bar is described in words. */
+  readonly showText?: boolean
 }) {
   if (!item.isActive) {
     return (
@@ -81,7 +85,7 @@ function Level({
         reorderLevel={reorderLevel}
         status={status}
       />
-      <span className="sr-only">
+      <span className={showText ? 'block pt-1 font-body text-body-sm text-on-surface-variant' : 'sr-only'}>
         {status === 'low_stock' ? 'Running low' : 'Healthy'}, reorder at {reorderLevel}
       </span>
     </>
@@ -167,11 +171,11 @@ export function StockList({
                     >
                       {item.currentStock}
                     </span>
-                    {item.unitLabel} left
+                    {unitFor(item.currentStock, item.unitLabel)} left
                   </span>
                 </span>
                 <span className="block">
-                  <Level item={item} thresholds={thresholds} />
+                  <Level item={item} thresholds={thresholds} showText />
                 </span>
                 <span className="flex flex-wrap gap-x-gutter-md font-body text-body-sm text-on-surface-variant tabular-nums">
                   <span>Costs {formatInr(item.unitCost)}</span>

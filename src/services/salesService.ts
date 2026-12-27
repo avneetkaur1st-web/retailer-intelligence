@@ -78,6 +78,10 @@ export function asSalesClient(client: SupabaseClient | null): SalesClient | null
 export const SALE_SELECT_COLUMNS =
   'id, business_id, invoice_seq, invoice_number, idempotency_key, status, payment_method, payment_status, total_amount, amount_paid, total_cost, line_count, customer_name, customer_phone, note, created_by, created_at'
 
+/** For totals and charts, which never show who bought: no customer details or notes. */
+export const SALE_TOTALS_SELECT_COLUMNS =
+  'id, business_id, invoice_seq, invoice_number, idempotency_key, status, payment_method, payment_status, total_amount, amount_paid, total_cost, line_count, created_by, created_at'
+
 export const SALE_ITEM_SELECT_COLUMNS =
   'id, sale_id, business_id, line_number, product_id, sku_snapshot, product_name_snapshot, unit_label_snapshot, quantity, unit_price, unit_cost, line_total, line_cost, created_at'
 
@@ -223,9 +227,16 @@ export async function recordSale(
 export type RowProblem = string
 
 /** Parses and validates one sales row; returns a problem description on failure. */
-export function parseSaleRow(row: unknown, expectedBusinessId: string): SaleRecord | RowProblem {
+export function parseSaleRow(
+  row: unknown,
+  expectedBusinessId: string,
+  options: { readonly customerOmitted?: boolean } = {},
+): SaleRecord | RowProblem {
   if (!isPlainObject(row)) return 'row is not an object'
-  const r = row
+  // A read without customer columns has nothing to check for them.
+  const r = options.customerOmitted
+    ? { ...row, customer_name: null, customer_phone: null, note: null }
+    : row
   if (typeof r.id !== 'string' || !isUuid(r.id)) return 'invalid id'
   if (typeof r.business_id !== 'string' || r.business_id.toLowerCase() !== expectedBusinessId.toLowerCase()) {
     return 'business does not match'
@@ -259,11 +270,12 @@ export function parseSaleRow(row: unknown, expectedBusinessId: string): SaleReco
   if (typeof r.line_count !== 'number' || !Number.isInteger(r.line_count) || r.line_count < 1 || r.line_count > MAX_SALE_LINES) {
     return 'invalid line_count'
   }
-  const name = r.customer_name
+  // A blank name means the same as none: a walk-in bill.
+  const name = typeof r.customer_name === 'string' && r.customer_name.trim() === '' ? null : r.customer_name
   if (name !== null && (typeof name !== 'string' || countCodePoints(name) < 1 || countCodePoints(name) > MAX_CUSTOMER_NAME_LENGTH)) {
     return 'invalid customer_name'
   }
-  if (method === 'credit' && name === null) return 'credit sale without customer name'
+  if (method === 'credit' && name === null && !options.customerOmitted) return 'credit sale without customer name'
   const phone = r.customer_phone
   if (phone !== null && (typeof phone !== 'string' || !PHONE_RE.test(phone))) return 'invalid customer_phone'
   const note = r.note

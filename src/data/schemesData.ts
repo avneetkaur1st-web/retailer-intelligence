@@ -1,11 +1,9 @@
 import type { FilterOption } from '../components/ui/FilterPills.tsx'
-import type { SelectOption } from '../components/ui/SelectInput.tsx'
 import type {
   GovernmentScheme,
   RetailerDemoMatchProfile,
   SchemeBusinessCategory,
   SchemeGovernanceFilter,
-  SchemeLocationFilter,
   SchemeType,
 } from '../types/schemes.ts'
 
@@ -36,22 +34,6 @@ export const SCHEMES_DEMO_PROFILE: RetailerDemoMatchProfile = {
   udyamDemoNote: 'Sample Profile: Udyam (Retail Trade NIC 47) & FSSAI Applicable',
   isDemoData: true,
 }
-
-export const SCHEME_LOCATION_OPTIONS: readonly SelectOption<SchemeLocationFilter>[] =
-  [
-    {
-      value: 'maharashtra',
-      label: 'Maharashtra (Central + State)',
-    },
-    {
-      value: 'all',
-      label: 'All Locations (Pan-India + State)',
-    },
-    {
-      value: 'pan_india_only',
-      label: 'Other States (Central Only)',
-    },
-  ]
 
 export const SCHEME_GOVERNANCE_OPTIONS: readonly FilterOption<SchemeGovernanceFilter>[] =
   [

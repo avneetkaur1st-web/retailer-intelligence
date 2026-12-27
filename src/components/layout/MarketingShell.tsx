@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { PageLoading } from '../ui/PageLoading.tsx'
 import { Menu, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -103,7 +105,7 @@ export function MarketingShell({ children }: MarketingShellProps) {
       </header>
 
       <main id="top" className="flex-1">
-        {children}
+        <Suspense fallback={<PageLoading />}>{children}</Suspense>
       </main>
 
       <footer className="on-board bg-chocolate text-cream">

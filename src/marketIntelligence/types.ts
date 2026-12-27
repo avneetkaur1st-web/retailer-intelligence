@@ -100,6 +100,8 @@ export type DataProblemKind =
   | 'invalid_file'
   /** The release has a kind of business this version of the app doesn't know. */
   | 'unknown_category'
+  /** More businesses matched than the source returns in one answer. */
+  | 'result_capped'
   /** Records inside the search area, left out because they failed the privacy check. */
   | 'unsafe_records'
 

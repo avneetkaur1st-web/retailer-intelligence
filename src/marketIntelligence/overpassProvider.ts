@@ -333,7 +333,7 @@ export function createOverpassProvider(options: OverpassProviderOptions): Market
                 continue
               }
 
-              const payload = (await response.json()) as { elements?: unknown } | null
+              const payload = (await response.json()) as { elements?: unknown; truncated?: unknown } | null
               if (!payload || !Array.isArray(payload.elements)) {
                 sawInvalidPayload = true
                 continue
@@ -344,11 +344,15 @@ export function createOverpassProvider(options: OverpassProviderOptions): Market
                 query,
               )
               const nearby = sortNearby(businessesWithin(parsed, query))
-              const result: MarketSearchResult = {
-                status: 'complete',
-                release: OVERPASS_RELEASE,
-                businesses: nearby,
-              }
+              const result: MarketSearchResult =
+                payload.truncated === true
+                  ? {
+                      status: 'incomplete',
+                      release: OVERPASS_RELEASE,
+                      businesses: nearby,
+                      problems: [{ kind: 'result_capped', file: 'overpass' }],
+                    }
+                  : { status: 'complete', release: OVERPASS_RELEASE, businesses: nearby }
               cache.set(key, { expiresAt: now() + cacheTtlMs, result })
               return result
             } catch {

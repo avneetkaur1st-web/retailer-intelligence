@@ -46,6 +46,7 @@ export function formatMovementTime(isoString: string): string {
     month: 'short',
     hour: 'numeric',
     minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
   })
 }
 

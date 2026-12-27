@@ -9,6 +9,8 @@ import {
   type ValidatedProductUpdatePayload,
 } from '../../utils/productValidation.ts'
 import { createRequestKeys } from '../../utils/requestKey.ts'
+import { useTouched } from '../../hooks/useTouched.ts'
+import { productFieldErrors, type ProductField } from '../../utils/formFieldErrors.ts'
 import { Button } from '../ui/Button.tsx'
 import { Modal } from '../ui/Modal.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
@@ -124,6 +126,14 @@ function ProductFormBody({
 
   const needsCostReason =
     isEditMode && isUnitCostChange(form.unitCost, savedUnitCost)
+
+  const { touch, shown } = useTouched()
+  const fieldErrors = productFieldErrors(form, isEditMode ? 'edit' : 'create', savedUnitCost)
+  const invalidCount = Object.keys(fieldErrors).length
+  const fieldError = (field: ProductField) => {
+    const message = shown(fieldErrors, field)
+    return message ? <p className="font-body text-body-sm text-error">{message}</p> : null
+  }
 
   const updateField = <K extends keyof ProductFormInput>(
     field: K,
@@ -246,11 +256,14 @@ function ProductFormBody({
             maxLength={64}
             value={form.sku}
             onChange={(e) => updateField('sku', e.target.value)}
+            onBlur={() => touch('sku')}
+            aria-invalid={shown(fieldErrors, 'sku') ? true : undefined}
             disabled={isEditMode || isSubmitting}
             readOnly={isEditMode}
             placeholder="e.g., SKU-FMCG-105"
             className={`${INPUT_CLASSES} font-mono uppercase`}
           />
+          {fieldError('sku')}
         </div>
 
         <div className="flex flex-col gap-gutter-xs">
@@ -268,10 +281,13 @@ function ProductFormBody({
             list={categoryListId}
             value={form.category}
             onChange={(e) => updateField('category', e.target.value)}
+            onBlur={() => touch('category')}
+            aria-invalid={shown(fieldErrors, 'category') ? true : undefined}
             disabled={isSubmitting}
             placeholder="e.g., Staples & Oils"
             className={INPUT_CLASSES}
           />
+          {fieldError('category')}
           <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface">
             Kind of product
             <select className={INPUT_CLASSES} value={form.productClassification} disabled={isSubmitting}
@@ -310,10 +326,13 @@ function ProductFormBody({
           maxLength={200}
           value={form.productName}
           onChange={(e) => updateField('productName', e.target.value)}
+            onBlur={() => touch('productName')}
+            aria-invalid={shown(fieldErrors, 'productName') ? true : undefined}
           disabled={isSubmitting}
           placeholder="e.g., Fortune Sunlite Refined Oil 1L"
           className={INPUT_CLASSES}
         />
+          {fieldError('productName')}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
@@ -332,10 +351,13 @@ function ProductFormBody({
             required
             value={form.unitCost}
             onChange={(e) => updateField('unitCost', e.target.value)}
+            onBlur={() => touch('unitCost')}
+            aria-invalid={shown(fieldErrors, 'unitCost') ? true : undefined}
             disabled={isSubmitting}
             placeholder="0.00"
             className={INPUT_CLASSES}
           />
+          {fieldError('unitCost')}
         </div>
 
         <div className="flex flex-col gap-gutter-xs">
@@ -354,10 +376,13 @@ function ProductFormBody({
             value={form.sellingPrice}
             readOnly={form.productClassification === 'raw_material'}
             onChange={(e) => updateField('sellingPrice', e.target.value)}
+            onBlur={() => touch('sellingPrice')}
+            aria-invalid={shown(fieldErrors, 'sellingPrice') ? true : undefined}
             disabled={isSubmitting}
             placeholder="0.00"
             className={INPUT_CLASSES}
           />
+          {fieldError('sellingPrice')}
         </div>
 
         <div className="flex flex-col gap-gutter-xs">
@@ -374,10 +399,13 @@ function ProductFormBody({
             maxLength={32}
             value={form.unitLabel}
             onChange={(e) => updateField('unitLabel', e.target.value)}
+            onBlur={() => touch('unitLabel')}
+            aria-invalid={shown(fieldErrors, 'unitLabel') ? true : undefined}
             disabled={isSubmitting}
             placeholder="units, kg, packs"
             className={INPUT_CLASSES}
           />
+          {fieldError('unitLabel')}
         </div>
       </div>
 
@@ -396,10 +424,13 @@ function ProductFormBody({
             maxLength={MAX_COST_REASON_LENGTH}
             value={form.costChangeReason}
             onChange={(e) => updateField('costChangeReason', e.target.value)}
+            onBlur={() => touch('costChangeReason')}
+            aria-invalid={shown(fieldErrors, 'costChangeReason') ? true : undefined}
             disabled={isSubmitting}
             placeholder="e.g., Supplier raised the price"
             className={INPUT_CLASSES}
           />
+          {fieldError('costChangeReason')}
         </div>
       ) : null}
 
@@ -421,11 +452,14 @@ function ProductFormBody({
             required
             value={form.initialStock}
             onChange={(e) => updateField('initialStock', e.target.value)}
+            onBlur={() => touch('initialStock')}
+            aria-invalid={shown(fieldErrors, 'initialStock') ? true : undefined}
             disabled={isEditMode || isSubmitting}
             readOnly={isEditMode}
             placeholder="0"
             className={INPUT_CLASSES}
           />
+          {fieldError('initialStock')}
         </div>
 
         <div className="flex flex-col gap-gutter-xs">
@@ -443,10 +477,13 @@ function ProductFormBody({
             max="100000"
             value={form.reorderThreshold}
             onChange={(e) => updateField('reorderThreshold', e.target.value)}
+            onBlur={() => touch('reorderThreshold')}
+            aria-invalid={shown(fieldErrors, 'reorderThreshold') ? true : undefined}
             disabled={isSubmitting}
             placeholder="Use store default"
             className={INPUT_CLASSES}
           />
+          {fieldError('reorderThreshold')}
         </div>
       </div>
 
@@ -469,6 +506,12 @@ function ProductFormBody({
         />
       </div>
 
+      {invalidCount > 0 ? (
+        <p role="status" className="font-body text-body-sm text-on-surface-variant">
+          To save, fill in SKU, category, product name, cost, price and stock with valid values.
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
         <Button
           type="button"
@@ -483,6 +526,7 @@ function ProductFormBody({
           type="submit"
           variant="primary"
           size="md"
+          disabled={invalidCount > 0}
           isLoading={isSubmitting}
           loadingText={isEditMode ? 'Saving…' : 'Adding…'}
         >

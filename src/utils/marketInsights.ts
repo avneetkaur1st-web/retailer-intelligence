@@ -1,7 +1,9 @@
+import { plural } from './plural.ts'
 // Rule-based AI Market Insights engine (MI-4).
 // Calculates verified facts strictly from real business data and derives
 // transparent rule-based suggestions. Never invents data or calls external AI APIs.
 
+import { OVERPASS_RELEASE } from '../marketIntelligence/overpassProvider.ts'
 import { marketCategoryLabel } from '../marketIntelligence/categories.ts'
 import type { MarketCategory, MarketSearchResult } from '../marketIntelligence/types.ts'
 import type { SalesAnalyticsSummary, SalesRange } from '../services/salesAnalyticsService.ts'
@@ -179,7 +181,8 @@ export interface BusinessSuggestion {
 
 export interface MarketInsightsReport {
   readonly period: InsightsPeriodWindow
-  readonly excludedSampleCount: number
+  /** Active products tagged Sample; they are included in every figure. */
+  readonly sampleProductCount: number
   readonly verifiedProductCount: number
   readonly missingCostCount: number
   readonly missingCostSalesCount: number
@@ -312,6 +315,15 @@ function summarizeMarketDirectory(
   }
 }
 
+/** Distance used for the directory summary. */
+export const INSIGHTS_RADIUS_KM = 10
+
+export function marketSourceLabel(release: string): string {
+  return release === OVERPASS_RELEASE
+    ? 'OpenStreetMap contributors (Overpass API)'
+    : 'Sanitized public Overture Maps Places dataset'
+}
+
 export function buildMarketInsightsReport(input: BuildMarketInsightsInput): MarketInsightsReport {
   const {
     period,
@@ -330,10 +342,11 @@ export function buildMarketInsightsReport(input: BuildMarketInsightsInput): Mark
     hasLocation,
   } = input
 
-  // Strictly exclude demo/sample records from all verified insights.
-  const verifiedProducts = products.filter((p) => !p.isSampleData)
+  // The same active products as Dashboard, Inventory and Co-Pilot. The Sample
+  // tag is a label, not a reason to drop a product.
+  const verifiedProducts = products
   const activeProducts = verifiedProducts.filter((p) => p.isActive)
-  const excludedSampleCount = products.length - verifiedProducts.length
+  const sampleProductCount = activeProducts.filter((p) => p.isSampleData).length
   const missingCostProducts = activeProducts.filter((p) => !Number.isFinite(p.unitCost) || p.unitCost <= 0)
   const missingCostCount = missingCostProducts.length
 
@@ -484,7 +497,7 @@ export function buildMarketInsightsReport(input: BuildMarketInsightsInput): Mark
         detail:
           revenueDeltaPaise === 0n
             ? `Gross billed sales (${formatRupeesFromPaise(grossSalesPaise)}) matched the previous ${period.days}-day period.`
-            : `Gross billed sales were ${formatRupeesFromPaise(absDelta)} ${direction} the previous ${period.days}-day period (${previousSaleCount.toLocaleString('en-IN')} sales).`,
+            : `Gross billed sales were ${formatRupeesFromPaise(absDelta)} ${direction} the previous ${period.days}-day period (${plural(previousSaleCount, 'sale')}).`,
         period: `${period.fromDate}–${period.toDate} vs ${period.previousFromDate}–${period.previousToDate}`,
         source: 'Verified POS sales records',
       })
@@ -537,9 +550,9 @@ export function buildMarketInsightsReport(input: BuildMarketInsightsInput): Mark
         id: 'fact-low-stock',
         category: 'inventory',
         title: 'Low-stock products',
-        detail: `${lowStockProducts.length} active non-sample ${lowStockProducts.length === 1 ? 'product is' : 'products are'} at or below reorder threshold (e.g. ${lowStockProducts.slice(0, 3).map((p) => p.productName).join(', ')}).`,
+        detail: `${lowStockProducts.length} active ${lowStockProducts.length === 1 ? 'product is' : 'products are'} at or below reorder threshold (e.g. ${lowStockProducts.slice(0, 3).map((p) => p.productName).join(', ')}).`,
         period: 'Current inventory snapshot',
-        source: 'Verified inventory catalog (sample records excluded)',
+        source: 'Verified inventory catalog',
       })
 
       suggestions.push({
@@ -556,7 +569,7 @@ export function buildMarketInsightsReport(input: BuildMarketInsightsInput): Mark
         id: 'fact-slow-moving',
         category: 'inventory',
         title: 'Slow-moving products (verified sale aging)',
-        detail: `${slowMovingProducts.length} active non-sample ${slowMovingProducts.length === 1 ? 'product has' : 'products have'} not sold in ${thresholds.deadStockMinDaysUnsold}+ days based on verified POS sales.`,
+        detail: `${slowMovingProducts.length} active ${slowMovingProducts.length === 1 ? 'product has' : 'products have'} not sold in ${thresholds.deadStockMinDaysUnsold}+ days based on verified POS sales.`,
         period: `As of ${period.toDate}`,
         source: 'Verified inventory & POS sale aging',
       })
@@ -575,7 +588,7 @@ export function buildMarketInsightsReport(input: BuildMarketInsightsInput): Mark
         id: 'fact-missing-unit-cost',
         category: 'inventory',
         title: 'Products with missing unit cost',
-        detail: `${missingCostCount} active non-sample ${missingCostCount === 1 ? 'product has' : 'products have'} missing or zero unit cost, so exact inventory cost valuation is incomplete.`,
+        detail: `${missingCostCount} active ${missingCostCount === 1 ? 'product has' : 'products have'} missing or zero unit cost, so exact inventory cost valuation is incomplete.`,
         period: 'Current inventory snapshot',
         source: 'Verified inventory catalog',
         completenessNote: 'Missing unit costs are not treated as zero profit cost.',
@@ -588,18 +601,18 @@ export function buildMarketInsightsReport(input: BuildMarketInsightsInput): Mark
       id: 'fact-market-directory',
       category: 'market',
       title: 'Nearby public business directory summary',
-      detail: `${marketDirectory.totalBusinesses.toLocaleString('en-IN')} listed businesses in the selected area (${marketDirectory.buyerFitCount} possible buyer fits, ${marketDirectory.competitorCount} same-category shops). Directory counts do not measure demand, revenue, or footfall.`,
-      period: `Dataset release ${marketDirectory.release}`,
-      source: 'Sanitized public Overture Maps Places dataset',
+      detail: `${marketDirectory.isIncomplete ? 'At least ' : ''}${marketDirectory.totalBusinesses.toLocaleString('en-IN')} listed businesses within ${INSIGHTS_RADIUS_KM} km of your shop (${plural(marketDirectory.buyerFitCount, 'possible buyer fit')}, ${plural(marketDirectory.competitorCount, 'same-category shop')}). Directory counts do not measure demand, revenue, or footfall.`,
+      period: marketDirectory.release === OVERPASS_RELEASE ? 'Current public listings' : `Dataset release ${marketDirectory.release}`,
+      source: marketSourceLabel(marketDirectory.release),
       completenessNote: marketDirectory.isIncomplete
-        ? 'Some area files were missing or incomplete.'
+        ? 'The listing is capped or partly unavailable, so these counts are minimums.'
         : undefined,
     })
   }
 
   return {
     period,
-    excludedSampleCount,
+    sampleProductCount,
     verifiedProductCount: activeProducts.length,
     missingCostCount,
     missingCostSalesCount,

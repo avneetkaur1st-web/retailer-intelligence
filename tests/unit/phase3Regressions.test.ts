@@ -112,7 +112,7 @@ describe('Step 3.2 — Co-Pilot voice & bilingual regression fixes', () => {
     }
 
     const reply = generateCopilotReply('Show my dead stock', 'en', ctx)
-    assert.match(reply.text, /1 products? are currently classified as Dead Stock/)
+    assert.match(reply.text, /1 product is currently classified as Dead Stock/)
     assert.match(reply.text, /₹2,000/)
   })
 
@@ -405,10 +405,10 @@ describe('Step 3.5 — ML Migration 024 RPC client with graceful fallback', () =
     )
     assert.equal(buildMovementRefreshSignature([]), 'empty')
 
-    const pageSrc = readFileSync('src/pages/InventoryManagementPage.tsx', 'utf8')
-    assert.match(pageSrc, /weeklyHistoryReqSeqRef/)
-    assert.match(pageSrc, /reqId !== weeklyHistoryReqSeqRef\.current/)
-    assert.match(pageSrc, /movementRefreshSignature/)
+    const hookSrc = readFileSync('src/hooks/useReorderForecasts.ts', 'utf8')
+    assert.match(hookSrc, /requestSeqRef/)
+    assert.match(hookSrc, /requestId !== requestSeqRef\.current/)
+    assert.match(hookSrc, /\[businessId, shouldFetch, signature\]/)
   })
 })
 

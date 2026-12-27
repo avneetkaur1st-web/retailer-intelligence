@@ -1,3 +1,4 @@
+import { plural } from '../../utils/plural.ts'
 // Pure display & state-resolution helpers for DashboardLiveSalesSection.tsx.
 //
 // Invariants enforced here:
@@ -105,7 +106,7 @@ function formatIncompleteMessage(snapshot: SalesAnalyticsSnapshot): string {
     return `${base} Partial totals are hidden for accuracy; try a shorter reporting period or open Sales History.`
   }
   if (snapshot.loadedCount > 0) {
-    return `${base} Read ${snapshot.loadedCount.toLocaleString('en-IN')} sales before stopping; partial totals are hidden for accuracy.`
+    return `${base} Read ${plural(snapshot.loadedCount, 'sale')} before stopping; partial totals are hidden for accuracy.`
   }
   return `${base} Partial totals are hidden for accuracy.`
 }

@@ -467,7 +467,7 @@ function PayRow({ line, balance, index, largest, isBusy, onOpen }: {
       </p>
       <div className="text-right">
         <p className="font-title text-title-sm tabular-nums text-on-surface">
-          <span className="sr-only">To pay </span>
+          <span className="block md:sr-only font-body text-body-sm font-normal text-on-surface-variant">To pay </span>
           {formatPaiseInr(balance ? balance.entitlementPaise : line.netPaise)}
         </p>
         {balance && balance.owedPaise > 0n ? <p className="font-body text-body-sm tabular-nums text-warning">{formatPaiseInr(balance.owedPaise)} owed</p> : null}

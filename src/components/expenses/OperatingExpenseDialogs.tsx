@@ -26,6 +26,8 @@ import {
   type OperatingExpensePayment,
   type OperatingPaymentMethod,
 } from '../../types/operatingExpenses.ts'
+import { useTouched } from '../../hooks/useTouched.ts'
+import { operatingExpenseFieldErrors } from '../../utils/formFieldErrors.ts'
 import { formatPaiseInr, parseMoneyToPaise } from '../../utils/money.ts'
 import { monthStartFromDate, operatingExpenseStatusBadge } from '../../utils/operatingExpenses.ts'
 import { todayInIndia } from '../../utils/staffValidation.ts'
@@ -78,6 +80,13 @@ export function RecordOperatingExpenseDialog({
   const fieldId = useId()
 
   const catMeta = OPERATING_CATEGORY_META[category]
+  const { touch, shown } = useTouched()
+  const fieldErrors = operatingExpenseFieldErrors({ expenseDate, amountText, payNow, initialPayText })
+  const isInvalid = Object.keys(fieldErrors).length > 0
+  const fieldError = (field: keyof typeof fieldErrors) => {
+    const message = shown(fieldErrors, field)
+    return message ? <p className="mt-1 text-body-sm text-error">{message}</p> : null
+  }
 
   const onCategoryChange = (next: OperatingExpenseCategory) => {
     setCategory(next)
@@ -174,7 +183,8 @@ export function RecordOperatingExpenseDialog({
           />
           <div>
             <label htmlFor={`${fieldId}-expense-date`} className={LABEL_CLS}>Expense Date</label>
-            <input id={`${fieldId}-expense-date`} type="date" className={FIELD_CLS} value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} required />
+            <input id={`${fieldId}-expense-date`} type="date" className={FIELD_CLS} value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} onBlur={() => touch('expenseDate')} required />
+            {fieldError('expenseDate')}
           </div>
           <div>
             <label htmlFor={`${fieldId}-amount`} className={LABEL_CLS}>Amount (INR)</label>
@@ -185,9 +195,15 @@ export function RecordOperatingExpenseDialog({
               placeholder="0.00"
               className={FIELD_CLS}
               value={amountText}
-              onChange={(e) => setAmountText(e.target.value)}
+              onChange={(e) => {
+                setAmountText(e.target.value)
+                touch('amount')
+              }}
+              onBlur={() => touch('amount')}
+              aria-invalid={shown(fieldErrors, 'amount') ? true : undefined}
               required
             />
+            {fieldError('amount')}
           </div>
           <div>
             <label htmlFor={`${fieldId}-vendor`} className={LABEL_CLS}>Vendor / Biller</label>
@@ -293,8 +309,12 @@ export function RecordOperatingExpenseDialog({
                   placeholder={amountText || '0.00'}
                   className={FIELD_CLS}
                   value={initialPayText}
-                  onChange={(e) => setInitialPayText(e.target.value)}
+                  onChange={(e) => {
+                    setInitialPayText(e.target.value)
+                    touch('initialPay')
+                  }}
                 />
+                {fieldError('initialPay')}
               </div>
               <SelectInput<OperatingPaymentMethod>
                 label="Method"
@@ -322,11 +342,16 @@ export function RecordOperatingExpenseDialog({
           )}
         </div>
 
+        {isInvalid ? (
+          <p role="status" className="text-body-sm text-on-surface-variant">
+            To save, enter a date and an amount above ₹0{fieldErrors.initialPay ? ', and fix the paid amount' : ''}.
+          </p>
+        ) : null}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={saving}>
+          <Button type="submit" variant="primary" disabled={saving || isInvalid}>
             {saving ? 'Saving...' : 'Save Expense'}
           </Button>
         </div>

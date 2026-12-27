@@ -99,3 +99,42 @@ export function summarizeOperatingExpenses(
 export function monthStartFromDate(dateStr: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? `${dateStr.slice(0, 7)}-01` : ''
 }
+
+/** 'all', or one calendar month as YYYY-MM. */
+export type OperatingExpensePeriod = 'all' | (string & {})
+
+/** Months that have an expense or a void, plus the current one, newest first. */
+export function operatingExpenseMonths(
+  expenses: readonly OperatingExpense[],
+  currentMonth: string,
+): string[] {
+  const months = new Set<string>([currentMonth])
+  for (const e of expenses) {
+    months.add(e.expenseDate.slice(0, 7))
+    if (e.isVoided && e.voidDate) months.add(e.voidDate.slice(0, 7))
+  }
+  return [...months].sort().reverse()
+}
+
+/**
+ * Expenses that belong to the period: dated in it, or voided in it. A void is
+ * counted in its own month's total, so the entry has to be listed there too.
+ */
+export function operatingExpensesInPeriod(
+  expenses: readonly OperatingExpense[],
+  period: OperatingExpensePeriod,
+): readonly OperatingExpense[] {
+  if (period === 'all') return expenses
+  return expenses.filter(
+    (e) => e.expenseDate.startsWith(period) || (e.isVoided && (e.voidDate?.startsWith(period) ?? false)),
+  )
+}
+
+/** '2026-12' is 'December 2026'. */
+export function monthLabel(month: string): string {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-IN', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}

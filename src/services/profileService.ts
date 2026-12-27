@@ -1,4 +1,4 @@
-import type { BusinessCategory } from '../types/business.ts'
+import type { AnnualTurnoverBand, BusinessCategory } from '../types/business.ts'
 import { buildAuthRedirectUrl, mapSupabaseAuthError } from '../utils/authValidation.ts'
 
 export interface ProfileQueryError {
@@ -69,12 +69,12 @@ export async function updatePersonalProfile(
           error: 'Phone updates require database migration 022. Save without changing phone or apply migration 022 first.',
         }
       }
-      return { ok: false, error: error.message }
+      return { ok: false, error: 'Could not save your profile. Please try again.' }
     }
     if (!data) return { ok: false, error: 'Profile could not be updated.' }
     return { ok: true, data: null }
-  } catch (err: unknown) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Unable to update profile.' }
+  } catch {
+    return { ok: false, error: 'Unable to update profile.' }
   }
 }
 
@@ -127,12 +127,12 @@ export async function fetchBusinessAddress(
       if (error.code === '42703' || error.message.includes('address')) {
         return { ok: true, data: { address: null, supported: false } }
       }
-      return { ok: false, error: error.message }
+      return { ok: false, error: 'Unable to load business address.' }
     }
     const addr = data && typeof data.address === 'string' ? data.address : null
     return { ok: true, data: { address: addr, supported: true } }
-  } catch (err: unknown) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Unable to load business address.' }
+  } catch {
+    return { ok: false, error: 'Unable to load business address.' }
   }
 }
 
@@ -146,6 +146,9 @@ export async function updateBusinessProfile(
     readonly address?: string | null
     readonly city: string
     readonly state: string
+    readonly annualTurnoverBand?: AnnualTurnoverBand
+    readonly udyamRegistered?: boolean
+    readonly nicCode?: string | null
   },
 ): Promise<ProfileResult> {
   if (!client) return { ok: false, error: 'Supabase client is not configured.' }
@@ -156,6 +159,9 @@ export async function updateBusinessProfile(
       city: input.city,
       state: input.state,
       ...(input.address !== undefined ? { address: input.address } : {}),
+      ...(input.annualTurnoverBand !== undefined ? { annual_turnover_band: input.annualTurnoverBand } : {}),
+      ...(input.udyamRegistered !== undefined ? { udyam_registered: input.udyamRegistered } : {}),
+      ...(input.nicCode !== undefined ? { nic_code: input.nicCode } : {}),
     }
     const { data, error } = await client
       .from('businesses')
@@ -165,11 +171,11 @@ export async function updateBusinessProfile(
       .select('id')
       .single()
 
-    if (error) return { ok: false, error: error.message }
+    if (error) return { ok: false, error: 'Could not save your business details. Please try again.' }
     if (!data) return { ok: false, error: 'Business could not be updated.' }
     return { ok: true, data: null }
-  } catch (err: unknown) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Unable to update business details.' }
+  } catch {
+    return { ok: false, error: 'Unable to update business details.' }
   }
 }
 

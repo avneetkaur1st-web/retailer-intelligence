@@ -50,13 +50,17 @@ function toSafeNumber(value: unknown): number {
   return Number.isFinite(n) ? n : 0
 }
 
+// A database without migration 024 answers 404 every time, so it is asked only
+// once per page load.
+const clientsWithoutRpc = new WeakSet<MlWeeklyHistoryClient>()
+
 export async function fetchMlWeeklySalesHistoryWithClient(
   client: MlWeeklyHistoryClient | null,
   businessId: string,
   weeks = 26,
 ): Promise<FetchMlWeeklyHistoryResult> {
   const normalizedBusinessId = businessId.trim()
-  if (!client || !normalizedBusinessId) {
+  if (!client || !normalizedBusinessId || clientsWithoutRpc.has(client)) {
     return { supported: false, buckets: [], error: null }
   }
 
@@ -76,6 +80,7 @@ export async function fetchMlWeeklySalesHistoryWithClient(
         MISSING_RPC_CODES.has(code) ||
         message.toLowerCase().includes('could not find the function')
       ) {
+        clientsWithoutRpc.add(client)
         return { supported: false, buckets: [], error: null }
       }
       return { supported: false, buckets: [], error: message }

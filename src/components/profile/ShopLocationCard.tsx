@@ -3,6 +3,7 @@ import { lazy, Suspense, useRef, useState } from 'react'
 import type { ProfileClient } from '../../services/profileService.ts'
 import type { BusinessRecord } from '../../types/business.ts'
 import {
+  coordinateFieldErrors,
   validateBusinessCoordinatesInput,
   type BusinessCoordinatesInput,
 } from '../../utils/profileValidation.ts'
@@ -57,6 +58,8 @@ export function ShopLocationCard({ business, userId, client, onSaved }: ShopLoca
     setLonText(formatCoordinateInput(savedCoords.longitude))
   }
 
+  const coordErrors = coordinateFieldErrors(latText, lonText)
+  const hasCoordError = Boolean(coordErrors.latitude || coordErrors.longitude)
   const hasSaved = savedCoords.latitude !== null && savedCoords.longitude !== null
   const hasDraft = draft.latitude !== null && draft.longitude !== null
   const isDirty = !coordsEqual(draft, savedCoords) ||
@@ -254,12 +257,14 @@ export function ShopLocationCard({ business, userId, client, onSaved }: ShopLoca
         <TextField
           label="Latitude (6 to 37.6)"
           value={latText}
+          error={coordErrors.latitude}
           onValueChange={(v) => handleManualChange(v, lonText)}
           placeholder="e.g. 26.912434"
         />
         <TextField
           label="Longitude (68 to 97.6)"
           value={lonText}
+          error={coordErrors.longitude}
           onValueChange={(v) => handleManualChange(latText, v)}
           placeholder="e.g. 75.787271"
         />
@@ -289,7 +294,7 @@ export function ShopLocationCard({ business, userId, client, onSaved }: ShopLoca
             type="button"
             variant="primary"
             className="max-w-full"
-            disabled={!isDirty}
+            disabled={!isDirty || hasCoordError}
             onClick={() => void handleSave()}
             isLoading={saveBusy}
             loadingText="Saving…"

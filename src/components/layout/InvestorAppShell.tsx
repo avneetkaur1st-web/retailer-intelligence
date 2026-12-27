@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { PageLoading } from '../ui/PageLoading.tsx'
 import type { ReactNode } from 'react'
 import { INVESTOR_SHELL_CONFIG } from '../../data/navigation.ts'
 import { AppShellFrame } from './AppShellFrame.tsx'
@@ -17,7 +19,7 @@ export function InvestorAppShell({
       pageTitle={pageTitle}
       maxWidth="1440"
     >
-      {children}
+      <Suspense fallback={<PageLoading />}>{children}</Suspense>
     </AppShellFrame>
   )
 }

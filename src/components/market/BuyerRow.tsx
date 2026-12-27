@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { marketCategoryLabel } from '../../marketIntelligence/categories.ts'
-import { dataNotes, displayLabels } from '../../marketIntelligence/labels.ts'
+import { dataNotes, displayLabels, MATCH_LABELS } from '../../marketIntelligence/labels.ts'
 import type { NearbyBusiness } from '../../marketIntelligence/types.ts'
 import type { BusinessCategory } from '../../types/business.ts'
 import { assessBuyerMatch } from '../../utils/buyerMatching.ts'
@@ -50,7 +50,11 @@ export function BuyerRow({ item: { business, distanceKm }, ownKind, savedBuyers,
         <Badge variant={matchAssessment.fit === 'possible_fit' ? 'accent' : 'warning'}>
           {matchAssessment.label}
         </Badge>
-        {displayLabels(business).map((label, index) => (
+        {displayLabels(business)
+          // "Good match" describes the listing's category data; beside a row that
+          // does not fit this shop it would read as a recommendation.
+          .filter((label) => matchAssessment.fit === 'possible_fit' || label !== MATCH_LABELS.good_match)
+          .map((label, index) => (
           <Badge key={label} variant={index === 0 && isPlain ? 'neutral' : 'warning'}>
             {label}
           </Badge>

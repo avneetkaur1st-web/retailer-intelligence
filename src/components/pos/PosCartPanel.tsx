@@ -1,3 +1,4 @@
+import { singularUnit } from '../../utils/plural.ts'
 import {
   Banknote,
   BookOpen,
@@ -16,7 +17,12 @@ import type {
   SaleFieldError,
 } from '../../types/sales.ts'
 import { formatPaiseInr } from '../../utils/money.ts'
-import type { CartEstimate, PosCart } from '../../utils/posCart.ts'
+import {
+  cartLineProblem,
+  hasCartLineProblem,
+  type CartEstimate,
+  type PosCart,
+} from '../../utils/posCart.ts'
 import {
   MAX_CUSTOMER_NAME_LENGTH,
   MAX_NOTE_LENGTH,
@@ -148,7 +154,9 @@ export function PosCartPanel({
   )
 
   const isCredit = paymentMethod === 'credit'
+  const hasStockProblem = hasCartLineProblem(cart, (id) => productsById.get(id))
   const controlsDisabled = checkoutBusy || cartLocked
+  const hasBadQuantity = cartEstimate.lines.some((line) => line.problem === 'quantity_invalid')
   const estimatedDisplay = renderEstimateAmount(cartEstimate)
   const submitButtonLabel = getSubmitButtonLabel(checkoutState, isCredit)
 
@@ -211,6 +219,7 @@ export function PosCartPanel({
               index + 1,
             )
             const name = product?.productName ?? 'product'
+            const stockProblem = cartLineProblem(line.quantityInput, product)
 
             return (
               <li key={line.productId} className="py-3 flex flex-col gap-gutter-sm">
@@ -223,8 +232,8 @@ export function PosCartPanel({
                       {product
                         ? estimate?.catalogUnitPricePaise !== null &&
                           estimate?.catalogUnitPricePaise !== undefined
-                          ? `${formatPaiseInr(estimate.catalogUnitPricePaise)} per ${product.unitLabel}`
-                          : `Sold per ${product.unitLabel}`
+                          ? `${formatPaiseInr(estimate.catalogUnitPricePaise)} per ${singularUnit(product.unitLabel)}`
+                          : `Sold per ${singularUnit(product.unitLabel)}`
                         : 'Not in active catalogue'}
                     </p>
                   </div>
@@ -283,6 +292,10 @@ export function PosCartPanel({
                   <p className={ERROR_TEXT_CLASSES} role="alert">
                     {lineError.message}
                   </p>
+                ) : stockProblem ? (
+                  <p className="font-label text-label-sm text-golden" role="alert">
+                    {stockProblem}
+                  </p>
                 ) : estimate?.problem ? (
                   <p className="font-label text-label-sm text-golden">
                     {LINE_ESTIMATE_MESSAGES[estimate.problem]}
@@ -308,7 +321,7 @@ export function PosCartPanel({
                 estimatedDisplay.length > 9 ? 'text-headline-md' : 'text-[44px]'
               }`}
             >
-              <span className="sr-only">Estimated total: </span>
+              <span className="block text-right font-body text-body-sm font-normal text-cream/80">Estimated total </span>
               {estimatedDisplay}
             </p>
           </div>
@@ -463,7 +476,7 @@ export function PosCartPanel({
           className="min-h-16! whitespace-normal! rounded-md! bg-pink! text-title-lg! font-bold! text-chocolate! enabled:hover:bg-peach! focus-visible:ring-golden! focus-visible:ring-offset-2 focus-visible:ring-offset-chocolate"
           isLoading={checkoutState.phase === 'submitting' || checkoutBusy}
           loadingText="Recording sale…"
-          disabled={!canSubmit || cart.lines.length === 0}
+          disabled={!canSubmit || cart.lines.length === 0 || hasStockProblem || hasBadQuantity}
         >
           {submitButtonLabel}
           {canSubmit && cartEstimate.estimatedTotal !== null

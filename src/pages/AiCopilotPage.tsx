@@ -20,24 +20,44 @@ import { useBusiness } from '../hooks/useBusiness.ts'
 import { useBusinessInventory } from '../hooks/useBusinessInventory.ts'
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition.ts'
 import { supabase } from '../lib/supabase.ts'
-import { asSalesAnalyticsClient, dayRange, loadSalesAnalytics } from '../services/salesAnalyticsService.ts'
+import { loadCopilotPeriodSales } from '../services/copilotSalesService.ts'
+import { asSalesAnalyticsClient } from '../services/salesAnalyticsService.ts'
 import type {
   CopilotLanguage,
   CopilotLiveContext,
-  CopilotLiveSalesSummary,
   CopilotMessage,
 } from '../types/copilot.ts'
-import { getIstDateString, IST_UTC_OFFSET } from '../utils/dashboardSalesPeriod.ts'
 import { generateCopilotReply } from '../utils/copilotEngine.ts'
+import { planCopilotQuestion } from '../utils/copilotSubject.ts'
+import { readSessionState, writeSessionState } from '../utils/sessionState.ts'
+import { todayInIndia } from '../utils/staffValidation.ts'
 
 function createUserMessageId(): string {
   return `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+}
+
+const COPILOT_STATE_NAME = 'copilot'
+const COPILOT_SAVED_MESSAGES = 40
+
+function readSavedChat(owner: string): { language: CopilotLanguage; messages: CopilotMessage[] } | null {
+  const value = readSessionState(COPILOT_STATE_NAME, owner) as {
+    language?: unknown
+    messages?: unknown
+  } | null
+  if (!value || (value.language !== 'en' && value.language !== 'hi')) return null
+  if (!Array.isArray(value.messages) || value.messages.length === 0) return null
+  const messages = value.messages.filter(
+    (m): m is CopilotMessage =>
+      typeof m === 'object' && m !== null && typeof m.id === 'string' && typeof m.text === 'string',
+  )
+  return { language: value.language, messages }
 }
 
 export function AiCopilotPage() {
   const { business } = useBusiness()
   const { products } = useBusinessInventory()
   const businessId = business?.id ?? null
+  const owner = business ? `${business.ownerUserId}:${business.id}` : ''
   const storeName = business?.storeName ?? null
   const thresholds = useMemo(
     () =>
@@ -54,6 +74,7 @@ export function AiCopilotPage() {
   return (
     <AiCopilotSession
       key={businessId ?? 'none'}
+      owner={owner}
       businessId={businessId}
       storeName={storeName}
       products={products}
@@ -63,6 +84,7 @@ export function AiCopilotPage() {
 }
 
 interface AiCopilotSessionProps {
+  readonly owner: string
   readonly businessId: string | null
   readonly storeName: string | null
   readonly products: CopilotLiveContext['products']
@@ -70,6 +92,7 @@ interface AiCopilotSessionProps {
 }
 
 function AiCopilotSession({
+  owner,
   businessId,
   storeName,
   products,
@@ -81,84 +104,34 @@ function AiCopilotSession({
   const isReplyingRef = useRef(false)
   const shouldAutoScrollRef = useRef(false)
   const replyTimerRef = useRef<number | null>(null)
+  /** Bumped to drop a reply that is no longer wanted. */
+  const turnRef = useRef(0)
 
-  const [language, setLanguage] = useState<CopilotLanguage>('en')
-  const [messages, setMessages] = useState<CopilotMessage[]>(() => [
-    createWelcomeMessage('en', storeName),
-  ])
+  const [saved] = useState(() => readSavedChat(owner))
+  const [language, setLanguage] = useState<CopilotLanguage>(saved?.language ?? 'en')
+  const [messages, setMessages] = useState<CopilotMessage[]>(
+    () => saved?.messages ?? [createWelcomeMessage('en', storeName)],
+  )
   const [inputText, setInputText] = useState('')
   const [isReplying, setIsReplying] = useState(false)
   const [isClearModalOpen, setIsClearModalOpen] = useState(false)
   const [simulatedVoiceNotice, setSimulatedVoiceNotice] = useState<string | null>(
     null,
   )
-  const salesClient = asSalesAnalyticsClient(supabase)
-  const [todaySalesState, setTodaySalesState] = useState<{
-    status: CopilotLiveContext['todaySalesStatus']
-    summary: CopilotLiveSalesSummary | null
-    error: string | null
-  }>(() => ({
-    status: businessId && salesClient ? 'loading' : 'unavailable',
-    summary: null,
-    error: null,
-  }))
-
+  // The latest inventory, read when the delayed reply is built.
+  const inventoryRef = useRef({ products, thresholds })
   useEffect(() => {
-    if (!businessId || !salesClient) {
-      return
-    }
-    let cancelled = false
-    const istDate = getIstDateString()
-    const range = dayRange(istDate, 1, IST_UTC_OFFSET)
-    if (!range) {
-      return
-    }
-    void loadSalesAnalytics(salesClient, businessId, range, {
-      isCancelled: () => cancelled,
-    }).then((result) => {
-      if (cancelled) return
-      if (result.status === 'complete') {
-        setTodaySalesState({
-          status: 'ready',
-          summary: {
-            istDate,
-            saleCount: result.summary.saleCount,
-            totalRevenuePaise: result.summary.revenuePaise,
-            paidAmountPaise: result.summary.collectedPaise,
-            creditAmountPaise: result.summary.unpaidKhataPaise,
-            grossProfitPaise: result.summary.grossProfitPaise,
-          },
-          error: null,
-        })
-      } else {
-        setTodaySalesState({
-          status: 'unavailable',
-          summary: null,
-          error: result.error,
-        })
-      }
+    inventoryRef.current = { products, thresholds }
+  }, [products, thresholds])
+
+  // Keeps the conversation and language across reload and Back, in this tab only.
+  useEffect(() => {
+    if (!owner) return
+    writeSessionState(COPILOT_STATE_NAME, owner, {
+      language,
+      messages: messages.slice(-COPILOT_SAVED_MESSAGES),
     })
-    return () => {
-      cancelled = true
-    }
-  }, [businessId, salesClient])
-
-  const liveContext = useMemo<CopilotLiveContext>(
-    () => ({
-      businessId,
-      storeName,
-      todaySalesStatus: businessId && salesClient ? todaySalesState.status : 'unavailable',
-      todaySales: todaySalesState.summary,
-      todaySalesError: todaySalesState.error,
-      products,
-      thresholds,
-    }),
-    [businessId, salesClient, storeName, todaySalesState, products, thresholds],
-  )
-  const liveContextRef = useRef(liveContext)
-  useEffect(() => {
-    liveContextRef.current = liveContext
-  }, [liveContext])
+  }, [owner, language, messages])
 
   const {
     isSupported: isVoiceSupported,
@@ -175,7 +148,9 @@ function AiCopilotSession({
   })
 
   useEffect(() => {
+    const turns = turnRef
     return () => {
+      turns.current += 1
       if (replyTimerRef.current !== null) {
         window.clearTimeout(replyTimerRef.current)
       }
@@ -213,12 +188,41 @@ function AiCopilotSession({
     setInputText('')
 
     const activeLang = language
+    const turn = (turnRef.current += 1)
+    const today = todayInIndia()
+    const plan = planCopilotQuestion(trimmed, inventoryRef.current.products, today)
+    // Sales are read fresh for the dates this question names.
+    const loading = Promise.all(
+      (businessId ? plan.periods : []).map((period) =>
+        loadCopilotPeriodSales(
+          asSalesAnalyticsClient(supabase),
+          businessId!,
+          period.fromDate,
+          period.toDate,
+          plan.withProducts,
+        ).catch(() => null),
+      ),
+    )
+
     replyTimerRef.current = window.setTimeout(() => {
-      const aiReply = generateCopilotReply(trimmed, activeLang, liveContextRef.current)
-      setMessages((prev) => [...prev, aiReply])
-      isReplyingRef.current = false
-      setIsReplying(false)
-      replyTimerRef.current = null
+      void loading.then(([periodSales = null, comparisonSales = null]) => {
+        if (turnRef.current !== turn) return
+        const aiReply = generateCopilotReply(trimmed, activeLang, {
+          businessId,
+          storeName,
+          todaySalesStatus: 'unavailable',
+          todaySales: null,
+          periodSales,
+          comparisonSales,
+          todayIst: today,
+          products: inventoryRef.current.products,
+          thresholds: inventoryRef.current.thresholds,
+        })
+        setMessages((prev) => [...prev, aiReply])
+        isReplyingRef.current = false
+        setIsReplying(false)
+        replyTimerRef.current = null
+      })
     }, 520)
   }
 
@@ -228,6 +232,7 @@ function AiCopilotSession({
   }
 
   const handleConfirmClearChat = () => {
+    turnRef.current += 1
     if (replyTimerRef.current !== null) {
       window.clearTimeout(replyTimerRef.current)
       replyTimerRef.current = null

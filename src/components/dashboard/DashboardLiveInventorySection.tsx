@@ -25,6 +25,7 @@ import { Badge, type BadgeVariant } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { getButtonClasses } from '../ui/buttonStyles.ts'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
+import { unitFor } from '../../utils/plural.ts'
 
 export interface DashboardLowStockPanelProps {
   readonly storeName: string
@@ -107,6 +108,7 @@ function formatShortTimestamp(isoString: string): string {
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
   })
 }
 
@@ -297,7 +299,7 @@ export function DashboardLowStockPanel({
                   </p>
                   {orderedCount > 0 ? (
                     <p className="font-body text-body-sm text-accent tabular-nums">
-                      {orderedQuantity} {item.unitLabel} ordered ({orderedCount})
+                      {orderedQuantity} {unitFor(orderedQuantity, item.unitLabel)} ordered ({orderedCount})
                     </p>
                   ) : null}
                 </div>
@@ -315,7 +317,7 @@ export function DashboardLowStockPanel({
                   </div>
                   <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
                     <span className="font-bold text-on-surface">
-                      {isOut ? 'Out of stock' : `${item.currentStock} ${item.unitLabel} left`}
+                      {isOut ? 'Out of stock' : `${item.currentStock} ${unitFor(item.currentStock, item.unitLabel)} left`}
                     </span>
                     , reorder at {threshold}
                   </p>
@@ -505,7 +507,7 @@ export function DashboardLiveInventorySection({
                       </p>
                     </div>
                     <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                      {product.currentStock} {product.unitLabel},{' '}
+                      {product.currentStock} {unitFor(product.currentStock, product.unitLabel)},{' '}
                       {product.unsoldDays} days (
                       {formatAgingSourceLabel(product.agingSource)})
                     </p>
@@ -621,7 +623,7 @@ export function DashboardLiveInventorySection({
                           }`}
                         >
                           {deltaPrefix}
-                          {mv.quantityDelta} {product?.unitLabel ?? 'units'}
+                          {mv.quantityDelta} {unitFor(mv.quantityDelta, product?.unitLabel ?? 'units')}
                         </p>
                         <p className="font-body text-body-sm text-on-surface-variant">
                           {mv.stockBefore} → {mv.stockAfter}
@@ -637,7 +639,7 @@ export function DashboardLiveInventorySection({
 
         <Panel
           title="Worth checking"
-          description="Found by fixed rules on your live stock (reorder levels, age, margins, open orders and recorded movements). These are not AI predictions or sales forecasts."
+          description="Found by fixed rules on your live stock (reorder levels, age, margins, open orders and recorded movements). Reorder quantities also use a sales forecast where there is enough sales history."
           action={
             <Link to="/copilot" className={PANEL_LINK_CLASSES}>
               Open AI Co-Pilot

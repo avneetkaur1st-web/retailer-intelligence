@@ -1,3 +1,4 @@
+import { plural } from '../../utils/plural.ts'
 import { useEffect, useRef, useState } from 'react'
 import { displayLabels } from '../../marketIntelligence/labels.ts'
 import type { MarketPoint, MatchLabel, NearbyBusiness } from '../../marketIntelligence/types.ts'
@@ -90,7 +91,7 @@ export function CompetitorMap({ businesses, center, radiusKm }: CompetitorMapPro
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label={`${businesses.length.toLocaleString('en-IN')} businesses around your shop. The list has the same businesses in words.`}
+        aria-label={`${plural(businesses.length, 'business', 'businesses')} around your shop. The list has the same businesses in words.`}
         className="block w-full aspect-square cursor-pointer"
         onClick={(event) => {
           const box = event.currentTarget.getBoundingClientRect()

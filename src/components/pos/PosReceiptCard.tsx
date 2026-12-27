@@ -17,6 +17,7 @@ import {
   extractReceiptBusinessInfo,
   type PosReceiptDetailState,
 } from './posReceipt.ts'
+import { unitFor } from '../../utils/plural.ts'
 
 export interface PosReceiptCardProps {
   readonly receipt: RecordSaleResult
@@ -40,6 +41,7 @@ function formatReceiptTimestamp(iso: string): string {
   return parsed.toLocaleString('en-IN', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'Asia/Kolkata',
   })
 }
 
@@ -287,7 +289,7 @@ export function PosReceiptCard({
                       <td className="py-2 px-3 text-right font-mono tabular-nums text-on-surface whitespace-nowrap">
                         {quantityText(item.quantityMilli)}{' '}
                         <span className="font-label text-label-sm text-on-surface-variant">
-                          {item.unitLabelSnapshot}
+                          {unitFor(Number(item.quantityMilli) / 1000, item.unitLabelSnapshot)}
                         </span>
                       </td>
                       <td className="py-2 px-3 text-right font-mono tabular-nums text-on-surface whitespace-nowrap">

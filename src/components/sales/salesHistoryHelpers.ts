@@ -5,6 +5,8 @@ import type {
   PaymentStatus,
   SaleRecord,
 } from '../../types/sales.ts'
+import { IST_OFFSET_MS } from '../../utils/dashboardSalesPeriod.ts'
+import { formatIstDateTime } from '../../utils/istTime.ts'
 
 export type SalesSearchKind = 'customer' | 'invoice'
 
@@ -26,13 +28,13 @@ export const INITIAL_SALES_FILTER_STATE: SalesHistoryFilterFormState = {
   searchText: '',
 }
 
-const DATE_INPUT_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+const DATE_INPUT_RE = /^\d{4}-\d{2}-\d{2}$/
 
 /**
- * Converts a YYYY-MM-DD local calendar date into an ISO-8601 UTC timestamp
- * matching useSalesHistory's TIMESTAMP_RE. When `addDays` is 1, produces the
- * exclusive upper bound (start of the next local day). Returns the raw trimmed
- * string if malformed so normalizeFilters reports invalid_from / invalid_to.
+ * Converts a YYYY-MM-DD date into the instant that India day starts, whatever
+ * zone the device is in. When `addDays` is 1, produces the exclusive upper bound
+ * (start of the next day). Returns the raw trimmed string if malformed so
+ * normalizeFilters reports invalid_from / invalid_to.
  */
 export function dateInputToIsoTimestamp(
   rawDate: string,
@@ -40,26 +42,24 @@ export function dateInputToIsoTimestamp(
 ): string | null {
   const trimmed = rawDate.trim()
   if (trimmed === '') return null
-  const match = DATE_INPUT_RE.exec(trimmed)
-  if (match === null) return trimmed
-
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const date = new Date(year, month - 1, day + addDays, 0, 0, 0, 0)
-
-  // Verify no calendar rollover (e.g. Feb 30 -> Mar 2) before adding offset.
-  const check = new Date(year, month - 1, day, 0, 0, 0, 0)
-  if (
-    check.getFullYear() !== year ||
-    check.getMonth() !== month - 1 ||
-    check.getDate() !== day ||
-    Number.isNaN(date.getTime())
-  ) {
+  if (!DATE_INPUT_RE.test(trimmed)) return trimmed
+  const midnightUtc = Date.parse(`${trimmed}T00:00:00Z`)
+  // Verify no calendar rollover (e.g. Feb 30 -> Mar 2).
+  if (Number.isNaN(midnightUtc) || new Date(midnightUtc).toISOString().slice(0, 10) !== trimmed) {
     return trimmed
   }
+  return new Date(midnightUtc + addDays * 86_400_000 - IST_OFFSET_MS).toISOString()
+}
 
-  return date.toISOString()
+/** Filters named in the page address, e.g. a Co-Pilot link for one day. */
+export function filterStateFromSearchParams(
+  params: URLSearchParams,
+): SalesHistoryFilterFormState {
+  const date = (name: string) => {
+    const value = params.get(name) ?? ''
+    return DATE_INPUT_RE.test(value) ? value : ''
+  }
+  return { ...INITIAL_SALES_FILTER_STATE, fromDate: date('from'), toDate: date('to') }
 }
 
 export function buildSalesHistoryFilters(
@@ -104,10 +104,5 @@ export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
 }
 
 export function formatSaleTimestamp(iso: string): string {
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.getTime())) return iso
-  return parsed.toLocaleString('en-IN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+  return formatIstDateTime(iso)
 }

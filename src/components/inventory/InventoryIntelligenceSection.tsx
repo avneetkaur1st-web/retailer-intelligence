@@ -1,3 +1,5 @@
+import { plural, unitFor } from '../../utils/plural.ts'
+import { PageLoading } from '../ui/PageLoading.tsx'
 import {
   Activity,
   AlertTriangle,
@@ -12,7 +14,7 @@ import {
   ShieldCheck,
   TrendingUp,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import type {
   CategoryInventoryBreakdown,
   DeadStockProductSummary,
@@ -31,7 +33,10 @@ import { KpiCard } from '../shared/KpiCard.tsx'
 import { Badge, type BadgeVariant } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
-import { CategoryValuationChart } from './CategoryValuationChart.tsx'
+
+const CategoryValuationChart = lazy(() =>
+  import('./CategoryValuationChart.tsx').then((m) => ({ default: m.CategoryValuationChart })),
+)
 
 export interface InventoryIntelligenceSectionProps {
   readonly overview: InventoryOverviewStats
@@ -83,6 +88,7 @@ function formatShortTimestamp(isoString: string): string {
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
   })
 }
 
@@ -174,7 +180,7 @@ export function InventoryIntelligenceSection({
               surfaceTone="low"
               label="Inventory Cost Value"
               value={formatInr(overview.totalCostValue)}
-              delta={`${overview.totalUnits.toLocaleString('en-IN')} units across ${overview.totalSkus} SKUs`}
+              delta={`${overview.totalUnits.toLocaleString('en-IN')} units across ${plural(overview.totalSkus, 'SKU')}`}
               deltaTone="default"
               icon={<BarChart3 className="w-4 h-4" />}
               iconTone="accent"
@@ -292,7 +298,9 @@ export function InventoryIntelligenceSection({
                   {categories.length === 1 ? 'category' : 'categories'}
                 </span>
               </div>
-              <CategoryValuationChart categories={categories} />
+              <Suspense fallback={<PageLoading />}>
+                <CategoryValuationChart categories={categories} />
+              </Suspense>
             </section>
 
             <section
@@ -387,7 +395,7 @@ export function InventoryIntelligenceSection({
                           {product.productName}
                         </button>
                         <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                          {product.currentStock} {product.unitLabel} •{' '}
+                          {product.currentStock} {unitFor(product.currentStock, product.unitLabel)} •{' '}
                           {product.unsoldDays}d ({formatAgingSourceLabel(product.agingSource)})
                         </p>
                       </div>
@@ -421,9 +429,8 @@ export function InventoryIntelligenceSection({
                     Threshold Reorder Recommendations
                   </h3>
                   <p className="font-label text-label-sm text-on-surface-variant">
-                    Target = threshold × {thresholds.healthyBarMaxMultiplier}x
-                    healthy multiplier minus stock & incoming ordered qty.
-                    Threshold-based only (no sales velocity).
+                    Adds four weeks of forecast sales only where verified sales
+                    support it; otherwise a top-up just above the reorder level.
                   </p>
                 </div>
                 <Button
@@ -475,17 +482,17 @@ export function InventoryIntelligenceSection({
                           </Badge>
                           {rec.orderedCount > 0 ? (
                             <Badge variant="accent">
-                              {rec.orderedQuantity} {rec.product.unitLabel} ordered
+                              {rec.orderedQuantity} {unitFor(rec.orderedQuantity, rec.product.unitLabel)} ordered
                               ({rec.orderedCount})
                             </Badge>
                           ) : null}
                         </div>
 
                         <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                          On hand: {rec.currentStock} {rec.product.unitLabel} •
+                          On hand: {rec.currentStock} {unitFor(rec.currentStock, rec.product.unitLabel)} •
                           Threshold: {rec.reorderThreshold} • Suggest:{' '}
                           <span className="text-on-surface">
-                            {rec.suggestedQuantity} {rec.product.unitLabel}
+                            {rec.suggestedQuantity} {unitFor(rec.suggestedQuantity, rec.product.unitLabel)}
                           </span>{' '}
                           (est. {formatInr(rec.estimatedCost)})
                         </p>
@@ -663,7 +670,7 @@ export function InventoryIntelligenceSection({
                       </span>
                       <span className="font-title text-title-md text-error tabular-nums">
                         {movementSummary.shrinkageCount} (-
-                        {movementSummary.shrinkageUnits} units •{' '}
+                        {plural(movementSummary.shrinkageUnits, 'unit')} •{' '}
                         {formatInr(movementSummary.shrinkageCostImpact)})
                       </span>
                     </div>
@@ -710,7 +717,7 @@ export function InventoryIntelligenceSection({
                             }
                           >
                             {deltaPrefix}
-                            {mv.quantityDelta} {product?.unitLabel ?? 'units'}
+                            {mv.quantityDelta} {unitFor(mv.quantityDelta, product?.unitLabel ?? 'units')}
                           </span>
                           <span className="text-on-surface-variant">
                             {mv.stockBefore} → {mv.stockAfter}

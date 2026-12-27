@@ -19,6 +19,7 @@ import type { PaymentMethod, PaymentStatus, SaleItemRecord, SaleRecord, SalesCur
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../types/sales.ts'
 import {
   SALE_SELECT_COLUMNS,
+  SALE_TOTALS_SELECT_COLUMNS,
   getSaleDetail,
   parseSaleRow,
   type PostgrestResponseLike,
@@ -79,6 +80,8 @@ export interface NormalizedFilters {
   readonly invoiceSeq: number | null
   /** Escaped ILIKE pattern, e.g. "%ram%". */
   readonly customerPattern: string | null
+  /** Set when the search also means bills with no customer name. */
+  readonly includeWalkIn?: true
 }
 
 export type FilterProblem =
@@ -129,6 +132,16 @@ function likeLiteral(text: string): string {
   return text.replace(/[\\%_]/g, (ch) => `\\${ch}`)
 }
 
+/** What bills without a customer name are called on screen. */
+export const WALK_IN_LABEL = 'Walk-in customer'
+
+/** "Walk", "walk in", "Walk-in customer": the start of that label. */
+export function isWalkInSearch(text: string): boolean {
+  const plain = (value: string) => value.toLowerCase().replace(/[^a-z]+/g, '')
+  const typed = plain(text)
+  return typed.length >= 4 && plain(WALK_IN_LABEL).startsWith(typed)
+}
+
 export function normalizeFilters(
   filters: SalesHistoryFilters,
 ): { readonly ok: true; readonly value: NormalizedFilters } | { readonly ok: false; readonly problems: readonly FilterProblem[] } {
@@ -152,6 +165,7 @@ export function normalizeFilters(
 
   let invoiceSeq: number | null = null
   let customerPattern: string | null = null
+  let includeWalkIn: true | undefined
   const search = filters.search ?? null
   if (search !== null) {
     const text = typeof search.text === 'string' ? search.text.trim() : ''
@@ -166,6 +180,7 @@ export function normalizeFilters(
         problems.push('invalid_search')
       } else {
         customerPattern = `%${likeLiteral(text)}%`
+        if (isWalkInSearch(text)) includeWalkIn = true
       }
     } else {
       problems.push('invalid_search')
@@ -173,7 +188,7 @@ export function normalizeFilters(
   }
 
   if (problems.length > 0) return { ok: false, problems }
-  return { ok: true, value: { from, to, paymentMethod, paymentStatus, invoiceSeq, customerPattern } }
+  return { ok: true, value: { from, to, paymentMethod, paymentStatus, invoiceSeq, customerPattern, ...(includeWalkIn ? { includeWalkIn } : {}) } }
 }
 
 // ---------------------------------------------------------------------------
@@ -222,6 +237,7 @@ export async function fetchSalesPage(
   filters: NormalizedFilters,
   cursor: SalesCursor | null,
   pageSize: number = DEFAULT_PAGE_SIZE,
+  options: { readonly omitCustomer?: boolean } = {},
 ): Promise<PageResult> {
   if (client === null || typeof client?.from !== 'function') return { ok: false, reason: 'unavailable', problem: null }
   if (typeof businessId !== 'string' || !isUuid(businessId)) return { ok: false, reason: 'invalid_argument', problem: 'business' }
@@ -231,13 +247,23 @@ export async function fetchSalesPage(
 
   let response: PostgrestResponseLike
   try {
-    let query = client.from('sales').select(SALE_SELECT_COLUMNS).eq('business_id', business)
+    let query = client
+      .from('sales')
+      .select(options.omitCustomer ? SALE_TOTALS_SELECT_COLUMNS : SALE_SELECT_COLUMNS)
+      .eq('business_id', business)
     if (filters.from !== null) query = query.gte('created_at', filters.from)
     if (filters.to !== null) query = query.lt('created_at', filters.to)
     if (filters.paymentMethod !== null) query = query.eq('payment_method', filters.paymentMethod)
     if (filters.paymentStatus !== null) query = query.eq('payment_status', filters.paymentStatus)
     if (filters.invoiceSeq !== null) query = query.eq('invoice_seq', String(filters.invoiceSeq))
-    if (filters.customerPattern !== null) query = query.ilike('customer_name', filters.customerPattern)
+    if (filters.customerPattern !== null) {
+      // Walk-in bills store no name. Names containing the words still match.
+      // isWalkInSearch allows only letters, spaces and punctuation, so strip
+      // everything that means something inside an or() filter.
+      query = filters.includeWalkIn
+        ? query.or(`customer_name.is.null,customer_name.eq."",customer_name.ilike."*${filters.customerPattern.replace(/[^a-zA-Z -]/g, '')}*"`)
+        : query.ilike('customer_name', filters.customerPattern)
+    }
     if (cursor !== null) {
       const at = `"${cursor.createdAt}"`
       query = query.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${cursor.id})`)
@@ -258,7 +284,7 @@ export async function fetchSalesPage(
   const sales: SaleRecord[] = []
   let previous = cursor
   for (const row of response.data) {
-    const sale = parseSaleRow(row, business)
+    const sale = parseSaleRow(row, business, { customerOmitted: options.omitCustomer })
     if (typeof sale === 'string') return { ok: false, reason: 'malformed', problem: sale }
     const position = cursorOf(sale)
     if (timestampNanos(position.createdAt) === null) return { ok: false, reason: 'malformed', problem: 'invalid created_at' }
@@ -282,7 +308,8 @@ function matchesFilters(sale: SaleRecord, filters: NormalizedFilters): boolean {
   if (filters.paymentMethod !== null && sale.paymentMethod !== filters.paymentMethod) return false
   if (filters.paymentStatus !== null && sale.paymentStatus !== filters.paymentStatus) return false
   if (filters.invoiceSeq !== null && sale.invoiceSeq !== filters.invoiceSeq) return false
-  if (filters.customerPattern !== null && sale.customerName === null) return false
+  // A walk-in search asks for bills that have no name, so those belong here.
+  if (filters.customerPattern !== null && sale.customerName === null && !filters.includeWalkIn) return false
   return true
 }
 

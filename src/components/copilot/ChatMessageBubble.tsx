@@ -58,7 +58,7 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
       ) : null}
 
       {message.actionLink ? (
-        <Link to={message.actionLink.to} className={getButtonClasses({ size: 'sm', className: 'self-start whitespace-normal' })}>
+        <Link to={{ pathname: message.actionLink.to, search: message.actionLink.search }} className={getButtonClasses({ size: 'sm', className: 'self-start whitespace-normal' })}>
           {message.actionLink.label}
         </Link>
       ) : null}

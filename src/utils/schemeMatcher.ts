@@ -16,6 +16,37 @@ const CATEGORY_LABELS: Record<BusinessCategory, string> = {
   other: 'General Retail',
 }
 
+/** Schemes whose own conditions make Udyam registration mandatory. */
+const UDYAM_REQUIRED_SCHEME_IDS: ReadonlySet<string> = new Set(['cgtmse-retail-credit', 'msme-team-ondc'])
+
+const normalizeState = (value: string) =>
+  value.trim().toLowerCase().replace(/&/g, 'and').replace(/[^a-z]+/g, ' ').trim()
+
+/** Same state or union territory, however it was typed. */
+export function isSameState(a: string, b: string): boolean {
+  return normalizeState(a) === normalizeState(b)
+}
+
+/** The location filter, naming the shop's own state. */
+export function schemeLocationOptions(
+  business: BusinessRecord | null,
+): readonly { readonly value: SchemeLocationFilter; readonly label: string }[] {
+  const state = business?.state?.trim() ?? ''
+  const maharashtra = { value: 'maharashtra', label: 'Maharashtra (Central + State)' } as const
+  const all = { value: 'all', label: 'All locations (Pan-India + State)' } as const
+  if (isSameState(state, 'Maharashtra')) return [maharashtra, all, { value: 'pan_india_only', label: 'Other states (Central only)' }]
+  const own = {
+    value: 'pan_india_only',
+    label: state ? `${state} (Central schemes; no state schemes listed)` : 'Other states (Central only)',
+  } as const
+  return [own, maharashtra, all]
+}
+
+/** Schemes that could still apply: everything not ruled out by the profile. */
+export function applicableSchemes(schemes: readonly GovernmentScheme[]): GovernmentScheme[] {
+  return schemes.filter((scheme) => scheme.matchStatus !== 'restricted_scope')
+}
+
 const TURNOVER_LABELS: Record<string, string> = {
   under_40l: 'Under ₹40 Lakhs',
   '40l_to_1cr': '₹40 Lakhs – ₹1 Cr',
@@ -84,9 +115,12 @@ export function buildRetailerSchemeProfile(
 export function defaultSchemeFiltersForBusiness(
   business: BusinessRecord | null,
 ): SchemeFilterState {
-  const state = business?.state?.trim().toLowerCase() ?? ''
-  const location: SchemeLocationFilter =
-    state === 'maharashtra' ? 'maharashtra' : state ? 'pan_india_only' : 'all'
+  const state = business?.state?.trim() ?? ''
+  const location: SchemeLocationFilter = !state
+    ? 'all'
+    : isSameState(state, 'Maharashtra')
+      ? 'maharashtra'
+      : 'pan_india_only'
   return {
     searchQuery: '',
     location,
@@ -155,7 +189,6 @@ export function evaluateSchemesForBusiness(
     }))
   }
 
-  const isMaharashtra = business.state.trim().toLowerCase() === 'maharashtra'
   const isPlanned = business.enterpriseStage === 'new_venture'
   const nicTrimmed = business.nicCode?.trim() ?? ''
   const hasRetailNic = /^(45|46|47)/.test(nicTrimmed)
@@ -194,11 +227,11 @@ export function evaluateSchemesForBusiness(
       )
     }
 
-    if (scheme.stateScope === 'Maharashtra' && !isMaharashtra) {
+    if (scheme.stateScope !== 'Pan-India' && !isSameState(scheme.stateScope, business.state)) {
       return withDocs(
         'restricted_scope',
-        'Maharashtra only',
-        `Restricted to Maharashtra units. ${business.storeName} is registered in ${business.state}.`,
+        `${scheme.stateScope} only`,
+        `Restricted to ${scheme.stateScope} units. ${business.storeName} is registered in ${business.state}.`,
       )
     }
 
@@ -213,6 +246,15 @@ export function evaluateSchemesForBusiness(
       )
     }
 
+    // A mandatory condition the profile does not meet: never a match.
+    if (UDYAM_REQUIRED_SCHEME_IDS.has(scheme.id) && !business.udyamRegistered) {
+      return withDocs(
+        'conditional_verify',
+        'Needs Udyam registration',
+        `Not eligible yet: this scheme requires a valid Udyam registration and ${udyamNote}. If you are registered, update your Profile; then confirm on ${scheme.officialSourceDomain}.`,
+      )
+    }
+
     // ONDC / TEAM requires Udyam + SNP onboarding verification (never unconditional preliminary match)
     if (scheme.id === 'msme-team-ondc') {
       return withDocs(
@@ -224,6 +266,13 @@ export function evaluateSchemesForBusiness(
 
     // PMFME applies to food processing units, not pure kirana retail
     if (scheme.id === 'pmfme-food-processing') {
+      if (business.businessCategory !== 'food_cold_chain') {
+        return withDocs(
+          'restricted_scope',
+          'Food processing only',
+          `${scheme.shortTitle} is for micro food-processing units. ${business.storeName} is registered as ${profile.primarySectorLabel}, so it does not apply.`,
+        )
+      }
       const isFoodManufacturing =
         business.businessCategory === 'food_cold_chain' &&
         business.businessModel === 'manufacturing'

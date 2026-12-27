@@ -10,6 +10,7 @@ import {
   computeSaleBalanceDuePaise,
   formatSaleTimestamp,
 } from './salesHistoryHelpers.ts'
+import { unitFor } from '../../utils/plural.ts'
 
 export interface SaleBillProps {
   readonly detail: SaleDetailView
@@ -107,7 +108,8 @@ export function SaleBill({ detail, onRetry, action }: SaleBillProps) {
                     {item.productNameSnapshot}
                   </p>
                   <p className="font-body text-body-sm text-cream/80 tabular-nums">
-                    {quantityText(item.quantityMilli)} {item.unitLabelSnapshot} ×{' '}
+                    {quantityText(item.quantityMilli)}{' '}
+                    {unitFor(Number(item.quantityMilli) / 1000, item.unitLabelSnapshot)} ×{' '}
                     {money(item.unitPricePaise)}
                   </p>
                   <p className="font-mono text-mono-sm text-cream/80 break-all">

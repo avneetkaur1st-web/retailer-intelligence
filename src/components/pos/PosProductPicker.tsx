@@ -1,3 +1,4 @@
+import { singularUnit, unitFor } from '../../utils/plural.ts'
 import { Loader2, Plus, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { PosCatalogProduct, PosCatalogStatus } from '../../hooks/usePosCatalog.ts'
@@ -211,8 +212,8 @@ export function PosProductPicker({
               product.stockMilli === null
                 ? 'Stock unknown'
                 : outOfStockHint
-                  ? `Out of stock (${quantityText(product.stockMilli)} ${product.unitLabel})`
-                  : `${quantityText(product.stockMilli)} ${product.unitLabel} left`
+                  ? `Out of stock (${quantityText(product.stockMilli)} ${unitFor(Number(product.stockMilli) / 1000, product.unitLabel)})`
+                  : `${quantityText(product.stockMilli)} ${unitFor(Number(product.stockMilli) / 1000, product.unitLabel)} left`
             const cartQuantity = cartLine
               ? cartLine.quantityInput || '?'
               : null
@@ -254,7 +255,7 @@ export function PosProductPicker({
                     <span
                       className={`font-body text-body-sm ${cartLine ? 'text-on-surface' : 'text-on-surface-variant'}`}
                     >
-                      per {product.unitLabel}
+                      per {singularUnit(product.unitLabel)}
                     </span>
                   </p>
 

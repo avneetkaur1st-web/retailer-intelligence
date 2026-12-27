@@ -6,16 +6,14 @@ import {
   type SalesAnalyticsDeps,
 } from '../../hooks/useSalesAnalytics.ts'
 import { supabase } from '../../lib/supabase.ts'
-import { asSalesAnalyticsClient, dayRange } from '../../services/salesAnalyticsService.ts'
+import { asSalesAnalyticsClient } from '../../services/salesAnalyticsService.ts'
 import {
   DASHBOARD_SALES_PERIOD_OPTIONS,
   DEFAULT_DASHBOARD_SALES_PRESET,
   getIstDateString,
   getPresetCalendarBounds,
   getPresetSalesRange,
-  IST_UTC_OFFSET,
   MAX_CUSTOM_RANGE_DAYS,
-  shiftIstCalendarDate,
   validateCustomDateRange,
   type DashboardSalesFixedPreset,
   type DashboardSalesPeriodPreset,
@@ -66,8 +64,6 @@ interface DashboardLiveSalesContentProps
   extends Omit<DashboardLiveSalesSectionProps, 'analyticsDeps'> {
   readonly analyticsDeps: SalesAnalyticsDeps
 }
-
-const RECENT_DAYS = 14
 
 const DEFAULT_FIXED_PRESET: DashboardSalesFixedPreset =
   DEFAULT_DASHBOARD_SALES_PRESET === 'custom' ? '30d' : DEFAULT_DASHBOARD_SALES_PRESET
@@ -140,12 +136,15 @@ function DashboardLiveSalesContent({
   const customRangeError =
     preset === 'custom' && !customValidation.ok ? customValidation.message : null
 
-  const activeBounds =
-    preset === 'custom'
-      ? customValidation.ok
-        ? { fromDate: customFromDate.trim(), toDate: customToDate.trim() }
-        : null
-      : presetBounds
+  const activeBounds = useMemo(
+    () =>
+      preset === 'custom'
+        ? customValidation.ok
+          ? { fromDate: customFromDate.trim(), toDate: customToDate.trim() }
+          : null
+        : presetBounds,
+    [preset, customValidation, customFromDate, customToDate, presetBounds],
+  )
 
   const periodLabel = formatAnalyticsPeriodLabel(
     preset,
@@ -154,18 +153,6 @@ function DashboardLiveSalesContent({
   )
 
   const analytics = useSalesAnalytics(businessId, expectedRange, analyticsDeps)
-
-  // The 14-day chart always ends today, whatever period is chosen above it.
-  const recentRange = useMemo(
-    () =>
-      dayRange(
-        shiftIstCalendarDate(istToday, 1 - RECENT_DAYS) ?? '',
-        RECENT_DAYS,
-        IST_UTC_OFFSET,
-      ),
-    [istToday],
-  )
-  const recent = useSalesAnalytics(businessId, recentRange, analyticsDeps)
 
   const display = resolveSalesAnalyticsDisplayState({
     businessId,
@@ -200,7 +187,6 @@ function DashboardLiveSalesContent({
       return
     }
     void analytics.refresh()
-    void recent.refresh()
   }
 
   const kpis =
@@ -221,9 +207,16 @@ function DashboardLiveSalesContent({
   const dialRows = isLoaded ? analytics.rows : null
   const hours = useMemo(() => groupSalesByHour(dialRows ?? []), [dialRows])
   const dial = useMemo(() => buildHourlyDial(hours), [hours])
-  const recentDays = useMemo(
-    () => groupSalesByDay(recent.rows, istToday, RECENT_DAYS),
-    [recent.rows, istToday],
+  const periodDays = useMemo(
+    () =>
+      expectedRange === null || activeBounds === null
+        ? []
+        : groupSalesByDay(
+            dialRows ?? [],
+            activeBounds.toDate,
+            Math.round((Date.parse(expectedRange.to) - Date.parse(expectedRange.from)) / 86_400_000),
+          ),
+    [dialRows, expectedRange, activeBounds],
   )
 
   const profit = kpis.find((kpi) => kpi.id === 'profit')
@@ -493,30 +486,11 @@ function DashboardLiveSalesContent({
             )}
           </Panel>
 
-          <Panel title={`Last ${RECENT_DAYS} days`}>
-            {recent.status === 'loaded' || recent.status === 'empty' ? (
-              <DailySalesBars days={recentDays} />
-            ) : (
-              <div className="pt-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
-                <p className="font-body text-body-md text-on-surface-variant">
-                  {recent.status === 'loading'
-                    ? 'Loading daily sales…'
-                    : (recent.message ?? 'Daily sales could not be loaded.')}
-                </p>
-                {recent.status === 'error' || recent.status === 'incomplete' ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      void recent.refresh()
-                    }}
-                  >
-                    Retry
-                  </Button>
-                ) : null}
-              </div>
-            )}
-          </Panel>
+          {isComplete ? (
+            <Panel title="Sales by day">
+              <DailySalesBars days={periodDays} today={istToday} />
+            </Panel>
+          ) : null}
         </div>
       </div>
 

@@ -9,6 +9,7 @@ import { Panel, PANEL_LINK_CLASSES } from '../shared/Panel.tsx'
 import { Button } from '../ui/Button.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
 import { formatMovementTime, MOVEMENT_LABELS, signedQuantity } from './stockDisplay.ts'
+import { unitFor } from '../../utils/plural.ts'
 
 export interface StockMovementsPanelProps {
   readonly movements: readonly InventoryMovementRecord[]
@@ -144,7 +145,7 @@ export function StockMovementsPanel({
                     >
                       {signedQuantity(movement.quantityDelta)}{' '}
                       <span className="font-body text-body-sm font-normal">
-                        {product?.unitLabel ?? 'units'}
+                        {unitFor(movement.quantityDelta, product?.unitLabel ?? 'units')}
                       </span>
                     </p>
                     <p className="font-body text-body-sm text-on-surface-variant">

@@ -12,6 +12,7 @@ import { DEFAULT_INVENTORY_THRESHOLDS } from '../data/inventoryData.ts'
 import { useBusiness } from '../hooks/useBusiness.ts'
 import { useBusinessInventory } from '../hooks/useBusinessInventory.ts'
 import { useBusinessMovements } from '../hooks/useBusinessMovements.ts'
+import { useReorderForecasts } from '../hooks/useReorderForecasts.ts'
 import type { InventoryThresholds, ProductRecord } from '../types/inventory.ts'
 import {
   buildRuleBasedInventoryInsights,
@@ -62,6 +63,14 @@ export function RetailerDashboardPage() {
     }
   }, [])
 
+  const { predictionsByProductId, isReady: isForecastReady } = useReorderForecasts({
+    businessId: business?.id ?? null,
+    products,
+    isProductsLoading: isInventoryLoading,
+    movements,
+    isMovementsLoading,
+  })
+
   const thresholds: InventoryThresholds = useMemo(
     () =>
       business
@@ -81,8 +90,8 @@ export function RetailerDashboardPage() {
 
   const smartRecommendations = useMemo(
     () =>
-      computeSmartReorderRecommendations(products, reorderItems, thresholds),
-    [products, reorderItems, thresholds],
+      computeSmartReorderRecommendations(products, reorderItems, thresholds, predictionsByProductId),
+    [products, reorderItems, thresholds, predictionsByProductId],
   )
 
   const topDeadStock = useMemo(
@@ -102,8 +111,9 @@ export function RetailerDashboardPage() {
         reorderItems,
         thresholds,
         movements,
+        predictionsByProductId,
       ),
-    [products, reorderItems, thresholds, movements],
+    [products, reorderItems, thresholds, movements, predictionsByProductId],
   )
 
   const handleQueueReorder = async (
@@ -203,7 +213,7 @@ export function RetailerDashboardPage() {
             reorderItems={reorderItems}
             thresholds={thresholds}
             recommendations={smartRecommendations}
-            isInventoryLoading={isInventoryLoading}
+            isInventoryLoading={isInventoryLoading || !isForecastReady}
             inventoryError={inventoryError}
             onRetryInventory={reloadProducts}
             queueingProductId={queueingProductId}
@@ -233,7 +243,13 @@ export function RetailerDashboardPage() {
         stockReminders={stockReminders}
       />
 
-      {hasInventory ? (
+      {hasInventory && !isForecastReady ? (
+        <p role="status" className="font-body text-body-md text-on-surface-variant">
+          Working out reorder quantities…
+        </p>
+      ) : null}
+
+      {hasInventory && isForecastReady ? (
         <DashboardLiveInventorySection
           products={products}
           movements={movements}

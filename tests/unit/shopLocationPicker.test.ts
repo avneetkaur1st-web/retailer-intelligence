@@ -260,7 +260,7 @@ test('map picker displays OpenStreetMap attribution, lazy-loads, observes resize
   assert.match(mapSrc, /invalidateSize/)
   assert.match(cardSrc, /lazy\(/)
   assert.match(cardSrc, /<Suspense/)
-  assert.match(cardSrc, /disabled=\{!isDirty\}/)
+  assert.match(cardSrc, /disabled=\{!isDirty \|\| hasCoordError\}/)
   assert.doesNotMatch(mapSrc, /Kolkata/i)
   assert.doesNotMatch(cardSrc, /Kolkata/i)
 })

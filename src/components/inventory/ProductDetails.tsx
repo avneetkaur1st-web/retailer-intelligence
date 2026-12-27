@@ -34,7 +34,9 @@ export interface ProductDetailsProps {
   readonly movements: readonly InventoryMovementRecord[]
   readonly isMovementsLoading: boolean
   readonly movementsError: string | null
-  readonly onQueueReorder: (item: ProductRecord) => Promise<{ error: string | null }>
+  /** Suggested order quantity by product id, for products on the suggestion list. */
+  readonly reorderQuantities?: ReadonlyMap<string, number>
+  readonly onQueueReorder: (item: ProductRecord, quantity?: number) => Promise<{ error: string | null }>
   readonly onOpenReorderQueue: (item: ProductRecord) => void
   readonly onEditProduct: (item: ProductRecord) => void
   readonly onAdjustStock: (item: ProductRecord) => void
@@ -102,6 +104,7 @@ export function ProductDetails({
   onToggleActive,
   onClose,
   action,
+  reorderQuantities,
 }: ProductDetailsProps) {
   const [isToggling, setIsToggling] = useState(false)
   const [isQueueing, setIsQueueing] = useState(false)
@@ -117,7 +120,7 @@ export function ProductDetails({
 
   const status = evaluateStockStatus(item, thresholds)
   const reorderLevel = getEffectiveReorderThreshold(item, thresholds)
-  const reorderQuantity = getDefaultReorderQuantity(item, thresholds)
+  const reorderQuantity = reorderQuantities?.get(item.id) ?? getDefaultReorderQuantity(item, thresholds)
   const isSold = item.posEligible !== false
   const margin = calculateProfitMarginPercent(item.unitCost, item.sellingPrice)
   const profitPerUnit = item.sellingPrice - item.unitCost
@@ -134,7 +137,7 @@ export function ProductDetails({
     setIsQueueing(true)
     setActionError(null)
     try {
-      const res = await onQueueReorder(item)
+      const res = await onQueueReorder(item, reorderQuantity)
       if (!isMountedRef.current) return
       if (res.error) {
         setActionError(res.error)

@@ -1,3 +1,4 @@
+import { plural } from '../../utils/plural.ts'
 import {
   AlertTriangle,
   Brain,
@@ -24,6 +25,7 @@ import { formatInr } from '../../utils/formatCurrency.ts'
 import { Badge, type BadgeVariant } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { StatusBanner } from '../ui/StatusBanner.tsx'
+import { agingText } from './stockDisplay.ts'
 
 const TRAINED_MODELS = trainedModelsRaw as unknown as TrainedModelsBundle
 
@@ -207,7 +209,7 @@ export function MlInventoryForecastPanel({
                   riskSummary.highRiskCount > 0 ? 'text-error' : 'text-success'
                 }`}
               >
-                {riskSummary.highRiskCount} SKUs ({riskSummary.highRiskPct}%)
+                {plural(riskSummary.highRiskCount, 'SKU')} ({riskSummary.highRiskPct}%)
               </span>
             </div>
 
@@ -442,8 +444,7 @@ export function MlInventoryForecastPanel({
                           </div>
                           <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
                             On hand: {rec.product.currentStock}{' '}
-                            {rec.product.unitLabel} • Unsold:{' '}
-                            {rec.product.unsoldDays}d • Forecast:{' '}
+                            {rec.product.unitLabel} • {agingText(rec.product)} • Forecast:{' '}
                             {rec.prediction.predictedWeeklyDemand}{' '}
                             {rec.product.unitLabel}/wk (range{' '}
                             {rec.prediction.predictedWeeklyDemandLow}–

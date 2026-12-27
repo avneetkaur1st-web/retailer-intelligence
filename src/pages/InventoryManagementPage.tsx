@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { EnableManufacturing } from '../components/inventory/EnableManufacturing.tsx'
-import { InventoryImport } from '../components/inventory/InventoryImportModal.tsx'
 import { MlInventoryForecastPanel } from '../components/inventory/MlInventoryForecastPanel.tsx'
 import { ProductDetails } from '../components/inventory/ProductDetails.tsx'
 import { ProductDetailsModal } from '../components/inventory/ProductDetailsModal.tsx'
@@ -28,17 +27,9 @@ import {
 import { useBusiness } from '../hooks/useBusiness.ts'
 import { useBusinessInventory } from '../hooks/useBusinessInventory.ts'
 import { useBusinessMovements } from '../hooks/useBusinessMovements.ts'
+import { useReorderForecasts } from '../hooks/useReorderForecasts.ts'
 import { useMediaQuery } from '../hooks/useMediaQuery.ts'
-import {
-  forecastProductsWithMl,
-  type ProductMlPrediction,
-  type TrainedModelsBundle,
-  type WeeklySalesBucketRecord,
-} from '../ml/mlInference.ts'
-import trainedModelsRaw from '../ml/models/trainedModels.json'
 import type { BatchImportItemPayload } from '../services/inventoryService.ts'
-import { buildMovementRefreshSignature } from '../services/mlWeeklyHistoryService.ts'
-import { fetchMlWeeklySalesHistory } from '../services/movementService.ts'
 import type {
   ExistingSkuPolicy,
   ImportCommitResult,
@@ -62,7 +53,6 @@ import {
   computeSmartReorderRecommendations,
   getTopDeadStockProducts,
 } from '../utils/inventoryAnalytics.ts'
-import { exportInventoryToCsv } from '../utils/inventorySpreadsheet.ts'
 import {
   evaluateStockStatus,
   getDefaultReorderQuantity,
@@ -74,9 +64,13 @@ import {
   type ValidatedProductUpdatePayload,
 } from '../utils/productValidation.ts'
 import { createRequestKeys } from '../utils/requestKey.ts'
+import { PageLoading } from '../components/ui/PageLoading.tsx'
+
+const InventoryImport = lazy(() =>
+  import('../components/inventory/InventoryImportModal.tsx').then((m) => ({ default: m.InventoryImport })),
+)
 
 const PAGE_SIZE = 25
-const TRAINED_ML_MODELS = trainedModelsRaw as unknown as TrainedModelsBundle
 
 type StockTab = 'list' | 'money' | 'todo'
 
@@ -127,40 +121,18 @@ export function InventoryManagementPage() {
     enabled: Boolean(business) && !isLoading && products.length > 0,
   })
 
-  const [weeklyHistoryState, setWeeklyHistoryState] = useState<{
-    readonly businessId: string | null
-    readonly buckets: readonly WeeklySalesBucketRecord[] | null
-  }>({ businessId: null, buckets: null })
-  const weeklyHistoryReqSeqRef = useRef(0)
-
   const activeBusinessId = business?.id ?? null
-  const shouldFetchWeeklyHistory =
-    Boolean(activeBusinessId) && !isLoading && products.length > 0
-  const movementRefreshSignature = useMemo(
-    () => buildMovementRefreshSignature(movements),
-    [movements],
-  )
-
-  useEffect(() => {
-    if (!shouldFetchWeeklyHistory || !activeBusinessId) return
-    let cancelled = false
-    const reqId = ++weeklyHistoryReqSeqRef.current
-    void fetchMlWeeklySalesHistory(activeBusinessId, 26).then((res) => {
-      if (cancelled || reqId !== weeklyHistoryReqSeqRef.current) return
-      setWeeklyHistoryState({
-        businessId: activeBusinessId,
-        buckets: res.supported && res.buckets.length > 0 ? res.buckets : null,
-      })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [activeBusinessId, shouldFetchWeeklyHistory, movementRefreshSignature])
-
-  const weeklyHistory =
-    weeklyHistoryState.businessId === activeBusinessId
-      ? weeklyHistoryState.buckets
-      : null
+  const {
+    predictions: mlPredictions,
+    predictionsByProductId: mlPredictionsByProductId,
+    isReady: isForecastReady,
+  } = useReorderForecasts({
+    businessId: activeBusinessId,
+    products,
+    isProductsLoading: isLoading,
+    movements,
+    isMovementsLoading,
+  })
 
   const thresholds: InventoryThresholds = useMemo(
     () =>
@@ -284,26 +256,6 @@ export function InventoryManagementPage() {
     [products, thresholds],
   )
 
-  const mlPredictions = useMemo(
-    () =>
-      forecastProductsWithMl(
-        TRAINED_ML_MODELS,
-        activeProducts,
-        movements,
-        undefined,
-        weeklyHistory ? { weeklyHistory } : undefined,
-      ),
-    [activeProducts, movements, weeklyHistory],
-  )
-
-  const mlPredictionsByProductId = useMemo(() => {
-    const map = new Map<string, ProductMlPrediction>()
-    for (const pred of mlPredictions) {
-      map.set(pred.product.id, pred)
-    }
-    return map
-  }, [mlPredictions])
-
   const categoryBreakdown = useMemo(
     () => computeCategoryBreakdown(products, thresholds),
     [products, thresholds],
@@ -311,8 +263,8 @@ export function InventoryManagementPage() {
 
   const smartRecommendations = useMemo(
     () =>
-      computeSmartReorderRecommendations(products, reorderItems, thresholds),
-    [products, reorderItems, thresholds],
+      computeSmartReorderRecommendations(products, reorderItems, thresholds, mlPredictionsByProductId),
+    [products, reorderItems, thresholds, mlPredictionsByProductId],
   )
 
   const topDeadStock = useMemo(
@@ -332,8 +284,9 @@ export function InventoryManagementPage() {
         reorderItems,
         thresholds,
         movements,
+        mlPredictionsByProductId,
       ),
-    [products, reorderItems, thresholds, movements],
+    [products, reorderItems, thresholds, movements, mlPredictionsByProductId],
   )
 
   const statusFilterOptions: readonly FilterOption<StockStatusFilter>[] = useMemo(
@@ -500,7 +453,9 @@ export function InventoryManagementPage() {
     }
   }
 
-  const handleExportReport = () => {
+  const handleExportReport = async () => {
+    // The spreadsheet library is large and only needed here and for imports.
+    const { exportInventoryToCsv } = await import('../utils/inventorySpreadsheet.ts')
     exportInventoryToCsv(
       filteredAndSortedItems,
       thresholds,
@@ -706,7 +661,9 @@ export function InventoryManagementPage() {
     movements,
     isMovementsLoading,
     movementsError,
-    onQueueReorder: (item: ProductRecord) => handleQueueReorder(item),
+    // The same quantity as the suggestion list, for products that are on it.
+    reorderQuantities: new Map(smartRecommendations.map((rec) => [rec.product.id, rec.suggestedQuantity])),
+    onQueueReorder: (item: ProductRecord, quantity?: number) => handleQueueReorder(item, quantity),
     onOpenReorderQueue: handleOpenReorderQueue,
     onEditProduct: handleOpenEditModal,
     onAdjustStock: handleOpenAdjustStockModal,
@@ -722,12 +679,14 @@ export function InventoryManagementPage() {
 
   if (isImportOpen) {
     return (
-      <InventoryImport
-        existingItems={products}
-        businessModel={business?.businessModel}
-        onClose={() => setIsImportOpen(false)}
-        onConfirmImport={handleConfirmImport}
-      />
+      <Suspense fallback={<PageLoading />}>
+        <InventoryImport
+          existingItems={products}
+          businessModel={business?.businessModel}
+          onClose={() => setIsImportOpen(false)}
+          onConfirmImport={handleConfirmImport}
+        />
+      </Suspense>
     )
   }
 
@@ -867,6 +826,11 @@ export function InventoryManagementPage() {
         />
       ) : tab === 'todo' ? (
         <div className="min-w-0 flex flex-col gap-gutter-md">
+          {!isForecastReady ? (
+          <p role="status" className="font-body text-body-md text-on-surface-variant">
+            Working out reorder quantities…
+          </p>
+          ) : (
           <StockSuggestions
             hasManufacturing={business?.businessModel === 'manufacturing'}
             overview={overviewStats}
@@ -881,6 +845,7 @@ export function InventoryManagementPage() {
             onOpenReorderQueue={handleOpenReorderQueue}
             mlPredictionsByProductId={mlPredictionsByProductId}
           />
+          )}
           <MlInventoryForecastPanel
             activeProducts={activeProducts}
             predictions={mlPredictions}
