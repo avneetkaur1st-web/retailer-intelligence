@@ -640,7 +640,7 @@ export function DashboardLiveInventorySection({
           description="Found by fixed rules on your live stock (reorder levels, age, margins, open orders and recorded movements). These are not AI predictions or sales forecasts."
           action={
             <Link to="/copilot" className={PANEL_LINK_CLASSES}>
-              Open Simulated Co-Pilot
+              Open AI Co-Pilot
             </Link>
           }
         >

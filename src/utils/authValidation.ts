@@ -1,4 +1,4 @@
-import type { UserRole } from '../types/auth.ts'
+import type { AuthPageMode, UserRole } from '../types/auth.ts'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -319,4 +319,12 @@ export function mapSupabaseAuthError(
   }
 
   return rawMessage || 'Authentication request failed. Please try again.'
+}
+
+export function getAuthEmailPlaceholder(
+  mode: AuthPageMode,
+  selectedRole: UserRole | null,
+): string {
+  if (mode !== 'signup') return 'you@example.com'
+  return selectedRole === 'investor' ? 'you@fund.in' : 'you@store.in'
 }

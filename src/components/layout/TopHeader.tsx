@@ -45,10 +45,10 @@ export function TopHeader({
       </div>
 
       <div className="flex items-center gap-gutter-sm sm:gap-gutter-md shrink-0">
-        <span className="hidden sm:inline-flex items-center rounded bg-golden px-2.5 py-1.5 font-label text-label-sm text-on-surface">
+        <span className="hidden xl:inline-flex items-center rounded bg-golden px-2.5 py-1.5 font-label text-label-sm text-on-surface">
           {config.fiscalLabel}
         </span>
-        <span className="hidden md:inline-flex items-center gap-1.5 rounded bg-surface-container px-2.5 py-1.5 font-label text-label-sm text-on-surface">
+        <span className="hidden xl:inline-flex items-center gap-1.5 rounded bg-surface-container px-2.5 py-1.5 font-label text-label-sm text-on-surface">
           <span className="w-1.5 h-1.5 rounded-full bg-orange" aria-hidden="true" />
           {config.statusBadgeLabel}
         </span>
@@ -64,7 +64,7 @@ export function TopHeader({
           >
             {account.initials}
           </span>
-          <span className="hidden md:inline font-label text-label-lg text-on-surface whitespace-nowrap max-w-44 truncate">
+          <span className="hidden md:inline font-label text-label-lg text-on-surface whitespace-nowrap max-w-36 xl:max-w-44 truncate">
             {account.displayName}
           </span>
         </Link>

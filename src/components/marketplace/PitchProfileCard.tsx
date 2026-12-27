@@ -29,15 +29,15 @@ export function PitchProfileCard({
   return (
     <article
       aria-label={`Pitch ${pitch.pitchCode}`}
-      className="min-w-0 rounded-xl overflow-hidden bg-surface-container text-on-surface grid grid-cols-1 sm:grid-cols-[11rem_minmax(0,1fr)]"
+      className="min-w-0 rounded-xl overflow-hidden bg-surface-container text-on-surface grid grid-cols-1 sm:grid-cols-[13.5rem_minmax(0,1fr)]"
     >
       <div
-        className={`${pitchColour(pitch.pitchCode)} text-chocolate p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-md`}
+        className={`${pitchColour(pitch.pitchCode)} min-w-0 text-chocolate p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-md`}
       >
         <p className="font-mono text-mono-md font-bold">{pitch.pitchCode}</p>
-        <div>
+        <div className="min-w-0">
           <p className="font-body text-body-md">Asking for</p>
-          <p className="font-headline text-headline-lg-mobile tabular-nums">
+          <p className="font-headline text-headline-lg-mobile leading-tight tabular-nums break-words">
             {formatInr(pitch.raiseAmountInr)}
           </p>
           <p className="font-body text-body-md">{pitch.raiseStructureLabel}</p>

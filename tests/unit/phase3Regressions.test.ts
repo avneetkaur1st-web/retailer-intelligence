@@ -25,7 +25,10 @@ import type {
   InventoryMovementRecord,
   ProductRecord,
 } from '../../src/types/inventory.ts'
-import { isPathAllowedForRole } from '../../src/utils/authValidation.ts'
+import {
+  getAuthEmailPlaceholder,
+  isPathAllowedForRole,
+} from '../../src/utils/authValidation.ts'
 import { generateCopilotReply } from '../../src/utils/copilotEngine.ts'
 
 const { ChatMessageBubble } = await import(
@@ -519,7 +522,8 @@ describe('Step 3.6 & 3.7 — Dropdown accessibility & Investor persona cleanup',
       JSON.stringify(RETAILER_SHELL_CONFIG).includes('Shree Ganesh Supermart'),
       false,
     )
-    const authPageSrc = readFileSync('src/pages/AuthPage.tsx', 'utf8')
-    assert.match(authPageSrc, /selectedRole === 'investor' \? 'you@fund\.in' : 'you@store\.in'/)
+    assert.equal(getAuthEmailPlaceholder('signup', 'investor'), 'you@fund.in')
+    assert.equal(getAuthEmailPlaceholder('signup', 'retailer'), 'you@store.in')
+    assert.equal(getAuthEmailPlaceholder('login', 'investor'), 'you@example.com')
   })
 })

@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase.ts'
 import type { AuthPageMode, UserRole } from '../types/auth.ts'
 import {
   buildAuthRedirectUrl,
+  getAuthEmailPlaceholder,
   isEmailNotConfirmedError,
   isValidEmail,
   mapSupabaseAuthError,
@@ -557,9 +558,7 @@ export function AuthPage() {
             value={email}
             onValueChange={setEmail}
             disabled={isFormDisabled}
-            placeholder={
-              selectedRole === 'investor' ? 'you@fund.in' : 'you@store.in'
-            }
+            placeholder={getAuthEmailPlaceholder(mode, selectedRole)}
           />
           <PasswordField
             label="Password"
@@ -641,9 +640,7 @@ export function AuthPage() {
             value={email}
             onValueChange={setEmail}
             disabled={isFormDisabled}
-            placeholder={
-              selectedRole === 'investor' ? 'you@fund.in' : 'you@store.in'
-            }
+            placeholder={getAuthEmailPlaceholder(mode, selectedRole)}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md gap-y-gutter-lg">
             <PasswordField
@@ -702,9 +699,7 @@ export function AuthPage() {
             value={email}
             onValueChange={setEmail}
             disabled={isFormDisabled}
-            placeholder={
-              selectedRole === 'investor' ? 'you@fund.in' : 'you@store.in'
-            }
+            placeholder={getAuthEmailPlaceholder(mode, selectedRole)}
           />
           <Button
             type="submit"
