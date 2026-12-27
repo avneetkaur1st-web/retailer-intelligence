@@ -1,29 +1,16 @@
 import { useEffect, useState } from 'react'
-import {
-  SALES_RANGE_OPTIONS,
-  SALES_SERIES_BY_RANGE,
-} from '../../data/dashboardData.ts'
+import { SALES_RANGE_OPTIONS } from '../../data/dashboardData.ts'
 import type { SalesRange } from '../../types/dashboard.ts'
 import { SegmentedToggle } from '../ui/SegmentedToggle.tsx'
+import { heroDialFrame } from './heroDialFrame.ts'
 import { SalesDial } from './SalesDial.tsx'
 
-const PERIOD_NAMES: Record<SalesRange, string> = {
-  '7D': 'days',
-  '30D': 'weeks',
-  '6M': 'months',
-}
-
 const HERO_CLOCK_INTERVAL_MS = 1800
-
-function nextClockIndex(current: number, total: number): number {
-  if (total <= 0) return 0
-  return (current + 1) % total
-}
 
 /** Round chart built from the same sample sales the demo dashboard uses. */
 export function HeroDashboardPreview() {
   const [range, setRange] = useState<SalesRange>('7D')
-  const [activeDayIndex, setActiveDayIndex] = useState(0)
+  const [step, setStep] = useState(0)
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -42,37 +29,21 @@ export function HeroDashboardPreview() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  const series = SALES_SERIES_BY_RANGE[range]
-  const points = series.data.flatMap((point) =>
-    typeof point.actual === 'number'
-      ? [{ label: point.label, value: point.actual }]
-      : [],
-  )
+  const frame = heroDialFrame(range, step, prefersReducedMotion)
+  const { isAnimated } = frame
 
-  const isClockActive = range === '7D' && !prefersReducedMotion && points.length > 0
-
+  // Restarts for each range, so a new range gets a full interval on its first bar.
   useEffect(() => {
-    if (!isClockActive) return
-    const timer = window.setInterval(() => {
-      setActiveDayIndex((prev) => nextClockIndex(prev, points.length))
-    }, HERO_CLOCK_INTERVAL_MS)
+    if (!isAnimated) return
+    const timer = window.setInterval(() => setStep((prev) => prev + 1), HERO_CLOCK_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [isClockActive, points.length])
+  }, [isAnimated, range])
 
-  const total = points.reduce((sum, point) => sum + point.value, 0)
-  const totalInLakhs = series.unit === 'thousands' ? total / 100 : total
-  const unitSuffix = series.unit === 'thousands' ? 'k' : 'L'
-  const spokenPoints = points
-    .map((point) => `${point.label} ₹${point.value}${unitSuffix}`)
-    .join(', ')
-
-  const activePoint = isClockActive ? points[activeDayIndex % points.length] : undefined
-  const centreValue = activePoint
-    ? `₹${activePoint.value}${unitSuffix}`
-    : `₹${totalInLakhs.toFixed(2)}L`
-  const centreLabel = activePoint
-    ? `${activePoint.label} sample`
-    : `in ${points.length} ${PERIOD_NAMES[range]}`
+  const selectRange = (next: SalesRange) => {
+    if (next === range) return
+    setRange(next)
+    setStep(0)
+  }
 
   return (
     <div className="mx-auto w-full max-w-[560px] flex flex-col gap-gutter-md">
@@ -80,11 +51,11 @@ export function HeroDashboardPreview() {
         <div aria-hidden="true" className="hero-dial-ambient" />
         <div className="relative">
           <SalesDial
-            points={points}
-            centreValue={centreValue}
-            centreLabel={centreLabel}
-            activeIndex={isClockActive ? activeDayIndex % points.length : undefined}
-            ariaLabel={`Sample shop sales, ₹${totalInLakhs.toFixed(2)} lakh in ${points.length} ${PERIOD_NAMES[range]}: ${spokenPoints}`}
+            points={frame.points}
+            centreValue={frame.centreValue}
+            centreLabel={frame.centreLabel}
+            activeIndex={frame.activeIndex}
+            ariaLabel={frame.ariaLabel}
           />
         </div>
       </div>
@@ -96,7 +67,7 @@ export function HeroDashboardPreview() {
           ariaLabel="Sample sales period"
           options={SALES_RANGE_OPTIONS}
           value={range}
-          onChange={setRange}
+          onChange={selectRange}
         />
       </div>
     </div>
