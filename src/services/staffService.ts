@@ -121,6 +121,7 @@ interface PageResponse {
   readonly data: unknown
   readonly error: unknown
   readonly status: number
+  readonly count?: number | null
 }
 
 /**
@@ -134,15 +135,17 @@ export async function readAll<T>(
   const items: T[] = []
   try {
     for (;;) {
-      const { data, error, status } = await readPage(
+      const { data, error, status, count } = await readPage(
         items.length,
         items.length + PAGE_SIZE - 1,
       )
       if (error) return { ok: false, error: mapStaffError(error, status, 'read') }
       if (!Array.isArray(data)) return { ok: false, error: UNREADABLE }
       for (const row of data as Row[]) items.push(mapRow(row))
-      // Stops on an empty page, so a lower server row limit cannot cut it short.
-      if (data.length === 0) return { ok: true, value: items }
+      // Stops on an empty page or once exact server count is reached, avoiding a wasted second round-trip.
+      if (data.length === 0 || (typeof count === 'number' && items.length >= count)) {
+        return { ok: true, value: items }
+      }
     }
   } catch (error: unknown) {
     if (error instanceof UnexpectedRowError) return { ok: false, error: UNREADABLE }

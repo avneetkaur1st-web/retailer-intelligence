@@ -121,6 +121,7 @@ export async function fetchOperatingExpenses(
           .from('business_operating_expenses')
           .select(
             'id, expense_number, expense_date, category, expense_nature, description, vendor_name, amount, receipt_ref, notes, is_recurring, recurring_series_id, billing_frequency, billing_period, ledger_seq',
+            { count: 'exact' },
           )
           .eq('business_id', businessId)
           .order('expense_seq', { ascending: true })
@@ -133,6 +134,7 @@ export async function fetchOperatingExpenses(
           .from('v_operating_expense_balances')
           .select(
             'operating_expense_id, is_voided, void_number, voided_at, void_date, void_reason, original_accrual_amount, void_adjustment_amount, net_accrual_amount, paid_total, reversed_total, net_paid, outstanding, payment_status',
+            { count: 'exact' },
           )
           .eq('business_id', businessId)
           .order('operating_expense_id', { ascending: true })
@@ -185,7 +187,10 @@ export async function fetchOperatingExpenseActivity(
     (from, to) =>
       client
         .from('operating_expense_payments')
-        .select('id, payment_number, operating_expense_id, amount, paid_at, method, transaction_ref, ledger_seq')
+        .select(
+          'id, payment_number, operating_expense_id, amount, paid_at, method, transaction_ref, ledger_seq',
+          { count: 'exact' },
+        )
         .eq('business_id', businessId)
         .eq('operating_expense_id', expenseId)
         .order('payment_seq', { ascending: true })
@@ -209,7 +214,10 @@ export async function fetchOperatingExpenseActivity(
     (from, to) =>
       client
         .from('operating_expense_payment_reversals')
-        .select('id, reversal_number, operating_expense_payment_id, amount, reversed_at, reason, ledger_seq')
+        .select(
+          'id, reversal_number, operating_expense_payment_id, amount, reversed_at, reason, ledger_seq',
+          { count: 'exact' },
+        )
         .eq('business_id', businessId)
         .in('operating_expense_payment_id', paymentIds)
         .order('reversal_seq', { ascending: true })

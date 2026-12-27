@@ -61,7 +61,7 @@ export function SelectInput<T extends string>({
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value as T)}
-          className={`w-full h-10 appearance-none rounded bg-surface-container-low border border-outline-variant pl-gutter-md pr-9 text-body-md text-on-surface focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`.trim()}
+          className={`w-full h-10 appearance-none truncate rounded bg-surface-container-low border border-outline-variant pl-gutter-md pr-9 text-body-md text-on-surface focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`.trim()}
           {...rest}
         >
           {options.map((option) => (

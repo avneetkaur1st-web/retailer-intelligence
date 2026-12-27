@@ -8,6 +8,7 @@ import { useAuth } from '../hooks/useAuth.ts'
 import {
   getRoleHomePath,
   parseAuthUrlError,
+  parseAuthUrlMessage,
 } from '../utils/authValidation.ts'
 
 export function AuthCallbackPage() {
@@ -29,6 +30,7 @@ export function AuthCallbackPage() {
   } = useAuth()
 
   const urlError = parseAuthUrlError(location.search, location.hash)
+  const urlMessage = parseAuthUrlMessage(location.search, location.hash)
 
   if (!isConfigured) {
     return (
@@ -131,6 +133,40 @@ export function AuthCallbackPage() {
   }
 
   if (!session || !user) {
+    if (urlMessage) {
+      return (
+        <AuthCardLayout
+          eyebrow="Confirmation step recorded"
+          title="Email Confirmation Step Accepted"
+          description="Your confirmation link was accepted. Follow the remaining instruction below to complete the change."
+        >
+          <StatusBanner tone="info" description={urlMessage} />
+          <div className="flex flex-col sm:flex-row gap-gutter-sm">
+            <Link
+              to="/auth?mode=login"
+              className={getButtonClasses({
+                variant: 'primary',
+                size: 'md',
+                fullWidth: true,
+              })}
+            >
+              Go to Sign In
+            </Link>
+            <Link
+              to="/"
+              className={getButtonClasses({
+                variant: 'secondary',
+                size: 'md',
+                fullWidth: true,
+              })}
+            >
+              Back to Home
+            </Link>
+          </div>
+        </AuthCardLayout>
+      )
+    }
+
     return (
       <AuthCardLayout
         eyebrow="Verification incomplete"

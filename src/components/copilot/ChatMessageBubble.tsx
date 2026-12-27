@@ -63,8 +63,10 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
         </Link>
       ) : null}
 
-      <p lang="en" className="font-body text-body-sm text-on-surface-variant tabular-nums">
-        Simulated demo answer, {message.timestampLabel}
+      <p lang={message.language} className="font-body text-body-sm text-on-surface-variant tabular-nums">
+        {message.language === 'hi'
+          ? `स्थानीय स्टोर सहायक, ${message.timestampLabel}`
+          : `Local store assistant, ${message.timestampLabel}`}
       </p>
     </article>
   )
@@ -84,8 +86,8 @@ export function TypingIndicatorBubble({ language }: { language: 'en' | 'hi' }) {
     >
       <span lang={language} className="font-body text-body-md text-on-surface-variant">
         {language === 'hi'
-          ? 'डेमो उत्तर तैयार किया जा रहा है…'
-          : 'Analyzing demo store records…'}
+          ? 'स्टोर रिकॉर्ड का विश्लेषण किया जा रहा है…'
+          : 'Analyzing store records…'}
       </span>
       <span className="inline-flex items-center gap-1" aria-hidden="true">
         <span className="w-1.5 h-1.5 rounded-full bg-orange animate-pulse" />

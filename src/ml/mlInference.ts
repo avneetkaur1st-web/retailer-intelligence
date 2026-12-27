@@ -581,7 +581,7 @@ export function extractProductFeatures(
   let observedSaleEvents = 0
   let recentStockoutObserved = false
 
-  if (options?.weeklyBuckets && options.weeklyBuckets.length > 0) {
+  if (options?.weeklyBuckets !== undefined) {
     for (const b of options.weeklyBuckets) {
       if (b.weekOffset >= 0 && b.weekOffset < 26) {
         weekBuckets[b.weekOffset] += Math.max(0, b.qtySold)
@@ -980,7 +980,9 @@ export function forecastProductsWithMl(
   // Pass 1: base per-SKU signals to compute currency-invariant cross-SKU store context
   const prelim = eligibleProducts.map((product) => {
     const prodMovements = movementsByProduct.get(product.id) ?? []
-    const prodWeekly = weeklyByProduct.get(product.id)
+    const prodWeekly = hasServerWeeklyHistory
+      ? (weeklyByProduct.get(product.id) ?? [])
+      : undefined
     const base = extractProductFeatures(product, prodMovements, referenceDate, {
       observedWindowWeeks,
       isHistoryTruncated: feedTruncated,

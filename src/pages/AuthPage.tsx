@@ -557,7 +557,9 @@ export function AuthPage() {
             value={email}
             onValueChange={setEmail}
             disabled={isFormDisabled}
-            placeholder="you@store.in"
+            placeholder={
+              selectedRole === 'investor' ? 'you@fund.in' : 'you@store.in'
+            }
           />
           <PasswordField
             label="Password"
@@ -639,7 +641,9 @@ export function AuthPage() {
             value={email}
             onValueChange={setEmail}
             disabled={isFormDisabled}
-            placeholder="you@store.in"
+            placeholder={
+              selectedRole === 'investor' ? 'you@fund.in' : 'you@store.in'
+            }
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md gap-y-gutter-lg">
             <PasswordField
@@ -698,7 +702,9 @@ export function AuthPage() {
             value={email}
             onValueChange={setEmail}
             disabled={isFormDisabled}
-            placeholder="you@store.in"
+            placeholder={
+              selectedRole === 'investor' ? 'you@fund.in' : 'you@store.in'
+            }
           />
           <Button
             type="submit"

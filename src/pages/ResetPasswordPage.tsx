@@ -195,7 +195,9 @@ export function ResetPasswordPage() {
     )
   }
 
-  const handleSignOutToReset = async () => {
+  const handleSignOutTo = async (
+    targetPath: '/auth?mode=forgot' | '/auth?mode=login',
+  ) => {
     if (isSigningOutRef.current) return
     isSigningOutRef.current = true
     setIsSigningOut(true)
@@ -208,7 +210,7 @@ export function ResetPasswordPage() {
         setSignOutError(mapSupabaseAuthError(error))
         return
       }
-      navigate('/auth?mode=forgot', { replace: true })
+      navigate(targetPath, { replace: true })
     } catch (err: unknown) {
       if (isMountedRef.current) {
         setSignOutError(mapSupabaseAuthError(err))
@@ -259,7 +261,7 @@ export function ResetPasswordPage() {
             isLoading={isSigningOut}
             loadingText="Signing out…"
             onClick={() => {
-              void handleSignOutToReset()
+              void handleSignOutTo('/auth?mode=forgot')
             }}
           >
             Log out and reset password
@@ -372,19 +374,25 @@ export function ResetPasswordPage() {
       }}
       footer={
         <div className="flex flex-col items-center gap-gutter-md text-center font-body">
-          <Link
-            to="/auth?mode=login"
-            className="text-body-lg font-semibold text-accent hover:underline underline-offset-4 rounded-sm"
+          <button
+            type="button"
+            disabled={isSigningOut || isSubmitting}
+            onClick={() => {
+              void handleSignOutTo('/auth?mode=login')
+            }}
+            className="text-body-lg font-semibold text-accent hover:underline underline-offset-4 rounded-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            Back to log in
-          </Link>
+            {isSigningOut ? 'Signing out…' : 'Sign out and return to log in'}
+          </button>
           <p className="max-w-full text-body-md text-on-surface-variant break-words">
             Signed in as {user?.email ?? 'verified user'}
           </p>
         </div>
       }
     >
-      {formError ? <StatusBanner tone="error" description={formError} /> : null}
+      {formError ?? signOutError ? (
+        <StatusBanner tone="error" description={formError ?? signOutError ?? ''} />
+      ) : null}
 
       <form
         onSubmit={(e) => {

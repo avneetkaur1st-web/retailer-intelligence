@@ -33,14 +33,14 @@ export function CompetitorFiltersPanel({
       className="flex flex-col gap-gutter-md"
     >
       <div className="flex flex-wrap items-end gap-x-gutter-lg gap-y-gutter-md">
-        <div className="flex flex-col gap-gutter-xs">
+        <div className="flex flex-col gap-gutter-xs min-w-0 max-w-full">
           <span className={LABEL}>Distance from your shop</span>
           <SegmentedToggle
             ariaLabel="Distance from your shop"
             options={RADIUS_OPTIONS}
             value={String(filters.radiusKm)}
             onChange={(value) => onChange({ ...filters, radiusKm: radiusFromOption(value) })}
-            className="self-start"
+            className="self-start max-w-full"
           />
         </div>
         {filters.categories.includes('shopping') ? (

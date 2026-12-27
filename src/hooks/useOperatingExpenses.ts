@@ -6,8 +6,10 @@ import type { OperatingExpense } from '../types/operatingExpenses.ts'
 export function useOperatingExpenses(client: StaffClient | null, businessId: string) {
   const [expenses, setExpenses] = useState<OperatingExpense[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
+  const hasLoadedRef = useRef(false)
 
   const load = useCallback(() => {
     const reqId = ++requestRef.current
@@ -19,7 +21,9 @@ export function useOperatingExpenses(client: StaffClient | null, businessId: str
       } else {
         setError(res.error.message)
       }
+      hasLoadedRef.current = true
       setLoading(false)
+      setRefreshing(false)
     })
   }, [client, businessId])
 
@@ -29,9 +33,13 @@ export function useOperatingExpenses(client: StaffClient | null, businessId: str
   }, [load])
 
   const reload = useCallback(() => {
-    setLoading(true)
+    if (hasLoadedRef.current) {
+      setRefreshing(true)
+    } else {
+      setLoading(true)
+    }
     return load()
   }, [load])
 
-  return { expenses, loading, error, reload }
+  return { expenses, loading, refreshing, error, reload }
 }

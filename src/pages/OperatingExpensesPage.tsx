@@ -136,11 +136,12 @@ export function OperatingExpensesContent({
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Filter operating expenses" className="flex flex-wrap gap-2">
           {FILTER_TABS.map((t) => (
             <button
               key={t.id}
               type="button"
+              aria-pressed={filter === t.id}
               onClick={() => setFilter(t.id)}
               className={`px-3 py-1.5 rounded-md font-label text-label-md border transition-colors cursor-pointer ${
                 filter === t.id

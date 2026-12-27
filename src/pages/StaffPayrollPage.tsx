@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { PANEL_LINK_CLASSES } from '../components/shared/Panel.tsx'
 import { AdjustmentDialog, PayDetailsDialog } from '../components/staff/PayrollDialogs.tsx'
 import { ConfirmDialog, MoneyDialog } from '../components/staff/StaffActionDialogs.tsx'
-import { Avatar, EmptyPanel, LoadedContent, SelectField, StaffPageFrame } from '../components/staff/StaffPageParts.tsx'
+import { Avatar, EmptyPanel, LoadedContent, PayrollDraftBlockerBanner, SelectField, StaffPageFrame } from '../components/staff/StaffPageParts.tsx'
 import { Badge } from '../components/ui/Badge.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { StatusBanner } from '../components/ui/StatusBanner.tsx'
@@ -15,6 +15,7 @@ import {
   finalizePayrollRun,
   recordSalaryPayment,
   reverseSalaryPayment,
+  type PayrollDraftBlocker,
 } from '../services/staffPayrollService.ts'
 import type { StaffClient } from '../services/staffService.ts'
 import type { PayrollLine, PayrollRun, PayrollRunDetails, SalaryBalance, SalaryPayment, SalaryStatus } from '../types/staffPayroll.ts'
@@ -51,6 +52,11 @@ function PayrollContent({ client, businessId, storeName }: { client: StaffClient
   const [firstMonth, setFirstMonth] = useState(() => addMonths(`${today.slice(0, 7)}-01`, -1))
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [draftBlockers, setDraftBlockers] = useState<{
+    readonly runId: string
+    readonly conflicts: readonly PayrollDraftBlocker[]
+    readonly openShifts: readonly PayrollDraftBlocker[]
+  } | null>(null)
 
   const runs = overview.value?.runs ?? []
   const selected = runs.find((run) => run.id === chosenRun) ?? runs[0] ?? null
@@ -156,7 +162,8 @@ function PayrollContent({ client, businessId, storeName }: { client: StaffClient
                   details={details}
                   balanceOf={balanceOf}
                   canFinalize={lastDayOfMonth(details.run.month) < today}
-                  isBusy={runDetails.isLoading || runDetails.error !== null}
+                  isBusy={overview.isLoading || runDetails.isLoading || runDetails.error !== null}
+                  blockers={draftBlockers && draftBlockers.runId === details.run.id ? draftBlockers : null}
                   onOpen={open}
                 />
               ) : null}
@@ -173,7 +180,17 @@ function PayrollContent({ client, businessId, storeName }: { client: StaffClient
           title={`Calculate ${formatMonth(dialog.month)}`}
           submitLabel="Calculate"
           savedMessage={`A draft for ${formatMonth(dialog.month)} is ready to review.`}
-          send={() => computePayrollDraft(client, businessId, dialog.month)}
+          send={async () => {
+            const res = await computePayrollDraft(client, businessId, dialog.month)
+            if (res.ok) {
+              setDraftBlockers(
+                res.value.conflicts.length > 0 || res.value.openShifts.length > 0
+                  ? { runId: res.value.id, conflicts: res.value.conflicts, openShifts: res.value.openShifts }
+                  : null,
+              )
+            }
+            return res
+          }}
         >
           <p className="font-body text-body-md text-on-surface">
             This calculates every salary from the employment dates, salaries and unpaid absences recorded now. It stays a draft until you finalize it.
@@ -186,11 +203,22 @@ function PayrollContent({ client, businessId, storeName }: { client: StaffClient
       {dialog?.kind === 'finalize' ? (
         <ConfirmDialog
           {...formProps}
+          onSaved={(text) => {
+            setDraftBlockers(null)
+            saved(text)
+          }}
           eyebrow="Payroll"
           title={`Finalize ${formatMonth(dialog.run.month)}`}
           submitLabel="Finalize payroll"
           savedMessage={`Payroll for ${formatMonth(dialog.run.month)} is finalized. Payments can now be recorded.`}
-          send={() => finalizePayrollRun(client, dialog.run)}
+          send={async () => {
+            const res = await finalizePayrollRun(client, dialog.run)
+            if (!res.ok && res.error.kind === 'stale_draft') {
+              setDialog(null)
+              setMessage('Attendance or salaries changed since this draft was calculated. Recalculate the draft and review it before finalizing.')
+            }
+            return res
+          }}
         >
           <p className="font-body text-body-md text-on-surface">
             {`${formatPaiseInr(dialog.run.totalNetPaise)} for ${dialog.run.employeeCount} ${dialog.run.employeeCount === 1 ? 'employee' : 'employees'}.`}
@@ -204,6 +232,7 @@ function PayrollContent({ client, businessId, storeName }: { client: StaffClient
         <ConfirmDialog
           {...formProps}
           onSaved={(text) => {
+            setDraftBlockers(null)
             setChosenRun(null)
             setDialog(null)
             setMessage(text)
@@ -214,7 +243,13 @@ function PayrollContent({ client, businessId, storeName }: { client: StaffClient
           submitLabel="Discard draft"
           submitVariant="danger-outline"
           savedMessage="The draft was discarded."
-          send={() => discardPayrollDraft(client, dialog.run.id)}
+          send={async () => {
+            const res = await discardPayrollDraft(client, dialog.run.id)
+            if (!res.ok && res.error.kind === 'access_denied') {
+              overview.reload()
+            }
+            return res
+          }}
         >
           <p className="font-body text-body-md text-on-surface">Only the calculated draft is removed. Attendance and salaries stay, and you can calculate it again.</p>
         </ConfirmDialog>
@@ -283,15 +318,19 @@ interface RunViewProps {
   canFinalize: boolean
   /** While loading, or after a failed refresh, the figures may be old. */
   isBusy: boolean
+  blockers: { readonly conflicts: readonly PayrollDraftBlocker[]; readonly openShifts: readonly PayrollDraftBlocker[] } | null
   onOpen: (dialog: OpenDialog) => void
 }
 
-function RunView({ details, balanceOf, canFinalize, isBusy, onOpen }: RunViewProps) {
+function RunView({ details, balanceOf, canFinalize, isBusy, blockers, onOpen }: RunViewProps) {
   const { run, lines } = details
   const isDraft = run.status === 'draft'
   const month = formatMonth(run.month).split(' ')[0]
   const totals = runTotals(details)
   const cuts = lines.filter((line) => line.deductionPaise > 0n)
+  const nameById = new Map(lines.map((line) => [line.employeeId, line.employeeName]))
+  const formatBlocker = (item: PayrollDraftBlocker) =>
+    `${nameById.get(item.employeeId) ?? item.employeeId} (${formatCalendarDate(item.date)})`
   // One scale for every bar, so the salaries can be compared.
   const largest = lines.reduce((most, line) => {
     const value = isDraft ? line.basePaise : (balanceOf(line.employeeId)?.entitlementPaise ?? 0n)
@@ -329,7 +368,7 @@ function RunView({ details, balanceOf, canFinalize, isBusy, onOpen }: RunViewPro
             </div>
             <ul className="divide-y divide-outline-variant border-t border-outline-variant">
               {lines.map((line, index) => (
-                <PayRow key={line.employeeId} line={line} balance={balanceOf(line.employeeId)} index={index} largest={largest} onOpen={onOpen} />
+                <PayRow key={line.employeeId} line={line} balance={balanceOf(line.employeeId)} index={index} largest={largest} isBusy={isBusy} onOpen={onOpen} />
               ))}
             </ul>
           </>
@@ -367,6 +406,12 @@ function RunView({ details, balanceOf, canFinalize, isBusy, onOpen }: RunViewPro
         <section aria-label={isDraft ? 'Finalize this payroll' : 'About this payroll'} className="min-w-0 rounded-xl bg-pink text-chocolate p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md font-body text-body-md">
           {isDraft ? (
             <>
+              {blockers ? (
+                <PayrollDraftBlockerBanner
+                  conflicts={blockers.conflicts.map((item) => ({ label: formatBlocker(item) }))}
+                  openShifts={blockers.openShifts.map((item) => ({ label: formatBlocker(item) }))}
+                />
+              ) : null}
               <p>
                 {canFinalize
                   ? 'Check every salary first. If attendance or salaries changed since, recalculate.'
@@ -375,8 +420,8 @@ function RunView({ details, balanceOf, canFinalize, isBusy, onOpen }: RunViewPro
               <p>Once you finalize, this month is locked. You then record each payment here. The app does not move money.</p>
               <div className="flex flex-wrap gap-gutter-sm">
                 <Button variant="dark" disabled={!canFinalize || isBusy} onClick={() => onOpen({ kind: 'finalize', run })}>Finalize</Button>
-                <Button variant="secondary" onClick={() => onOpen({ kind: 'compute', month: run.month, isFirst: false })}>Recalculate</Button>
-                <Button variant="secondary" onClick={() => onOpen({ kind: 'discard', run })}>Discard</Button>
+                <Button variant="secondary" disabled={isBusy} onClick={() => onOpen({ kind: 'compute', month: run.month, isFirst: false })}>Recalculate</Button>
+                <Button variant="secondary" disabled={isBusy} onClick={() => onOpen({ kind: 'discard', run })}>Discard</Button>
               </div>
             </>
           ) : (
@@ -390,11 +435,12 @@ function RunView({ details, balanceOf, canFinalize, isBusy, onOpen }: RunViewPro
 
 const PAY_COLUMNS = 'md:grid md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.5rem_6.5rem_7rem] md:gap-x-3'
 
-function PayRow({ line, balance, index, largest, onOpen }: {
+function PayRow({ line, balance, index, largest, isBusy, onOpen }: {
   line: PayrollLine
   balance: SalaryBalance | null
   index: number
   largest: bigint
+  isBusy: boolean
   onOpen: (dialog: OpenDialog) => void
 }) {
   // Draft: what is left of the salary, and the cut. Final: paid, and still owed.
@@ -428,7 +474,7 @@ function PayRow({ line, balance, index, largest, onOpen }: {
       </div>
       <div className="col-span-2 md:col-span-1 flex items-center justify-end gap-3">
         {balance && balance.owedPaise > 0n ? (
-          <Button size="sm" aria-label={`Record payment to ${line.employeeName}`} onClick={() => onOpen({ kind: 'pay', employeeId: line.employeeId })}>Pay</Button>
+          <Button size="sm" disabled={isBusy} aria-label={`Record payment to ${line.employeeName}`} onClick={() => onOpen({ kind: 'pay', employeeId: line.employeeId })}>Pay</Button>
         ) : null}
         <button type="button" className={`${PANEL_LINK_CLASSES} min-h-9 cursor-pointer`} aria-label={`View salary of ${line.employeeName}`} onClick={() => onOpen({ kind: 'details', employeeId: line.employeeId })}>View</button>
       </div>

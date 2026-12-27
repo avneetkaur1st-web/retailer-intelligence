@@ -65,11 +65,7 @@ export function useVoiceRecognition({
   const [status, setStatus] = useState<VoiceRecognitionStatus>(
     isSupported ? 'idle' : 'unsupported',
   )
-  const [statusDetail, setStatusDetail] = useState<string | null>(
-    isSupported
-      ? null
-      : 'Web Speech voice recognition is not supported in this browser.',
-  )
+  const [statusDetail, setStatusDetail] = useState<string | null>(null)
 
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null)
   const onTranscriptRef = useRef(onTranscript)
@@ -96,6 +92,8 @@ export function useVoiceRecognition({
         abortedByHookRef.current = true
         recognitionRef.current.abort()
         recognitionRef.current = null
+        setStatus((prev) => (prev === 'listening' ? 'idle' : prev))
+        setStatusDetail(null)
       }
     }
   }, [language])
@@ -230,6 +228,7 @@ export function useVoiceRecognition({
       recognitionRef.current = recognition
       recognition.start()
     } catch {
+      recognitionRef.current = null
       setStatus('error')
       setStatusDetail(
         language === 'hi'
@@ -239,10 +238,18 @@ export function useVoiceRecognition({
     }
   }, [language, status, stopListening])
 
+  const effectiveStatusDetail =
+    statusDetail ??
+    (!isSupported
+      ? language === 'hi'
+        ? 'इस ब्राउज़र में Web Speech वॉइस रिकग्निशन उपलब्ध नहीं है।'
+        : 'Web Speech voice recognition is not supported in this browser.'
+      : null)
+
   return {
     isSupported,
     status,
-    statusDetail,
+    statusDetail: effectiveStatusDetail,
     toggleVoiceInput,
   }
 }

@@ -275,7 +275,7 @@ function AiCopilotSession({
         <div className="flex flex-wrap items-center gap-gutter-sm">
           {hasConversationTurns ? (
             <Button variant="secondary" size="sm" onClick={() => setIsClearModalOpen(true)}>
-              Clear chat
+              {language === 'hi' ? 'चैट साफ़ करें' : 'Clear chat'}
             </Button>
           ) : null}
           <SegmentedToggle
@@ -284,6 +284,9 @@ function AiCopilotSession({
             onChange={(nextLang) => {
               setLanguage(nextLang)
               setSimulatedVoiceNotice(null)
+              if (!hasConversationTurns) {
+                setMessages([createWelcomeMessage(nextLang, storeName)])
+              }
             }}
             ariaLabel="Co-Pilot response language"
           />
@@ -354,10 +357,16 @@ function AiCopilotSession({
               isActive={isVoiceListening}
               aria-label={
                 isVoiceListening
-                  ? 'Stop listening'
+                  ? language === 'hi'
+                    ? 'सुनना बंद करें'
+                    : 'Stop listening'
                   : isVoiceSupported
-                    ? `Start voice input (${language === 'hi' ? 'hi-IN' : 'en-IN'})`
-                    : 'Voice recognition unavailable'
+                    ? language === 'hi'
+                      ? 'वॉइस इनपुट शुरू करें (hi-IN)'
+                      : 'Start voice input (en-IN)'
+                    : language === 'hi'
+                      ? 'वॉइस रिकग्निशन उपलब्ध नहीं है'
+                      : 'Voice recognition unavailable'
               }
               onClick={toggleVoiceInput}
               disabled={isReplying}

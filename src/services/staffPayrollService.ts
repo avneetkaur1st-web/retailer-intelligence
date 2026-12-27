@@ -11,7 +11,7 @@ import type {
   SalaryPayment,
 } from '../types/staffPayroll.ts'
 import { paiseToDecimalString } from '../utils/money.ts'
-import { staffError } from '../utils/staffErrors.ts'
+import { mapStaffError, staffError } from '../utils/staffErrors.ts'
 import { moment, money, oneOf, seq, signedMoney } from './staffRows.ts'
 import {
   callStaffFunction,
@@ -222,14 +222,71 @@ export async function fetchPayrollRun(
   }
 }
 
-export function computePayrollDraft(client: StaffClient | null, businessId: string, month: string) {
-  return callStaffFunction(
-    client,
-    'compute_payroll_draft',
-    { p_business_id: businessId, p_period_month: month },
-    'run_id',
-    { period_month: month, status: 'draft' },
-  )
+export interface PayrollDraftBlocker {
+  readonly employeeId: string
+  readonly date: string
+}
+
+export interface ComputePayrollDraftResult {
+  readonly id: string
+  readonly conflicts: readonly PayrollDraftBlocker[]
+  readonly openShifts: readonly PayrollDraftBlocker[]
+}
+
+function parseDraftBlockers(raw: unknown): readonly PayrollDraftBlocker[] {
+  if (!Array.isArray(raw)) return []
+  const items: PayrollDraftBlocker[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue
+    const rec = entry as Record<string, unknown>
+    const employeeId = typeof rec.employee_id === 'string' ? rec.employee_id : ''
+    const blockerDate =
+      typeof rec.work_date === 'string'
+        ? rec.work_date
+        : typeof rec.attendance_date === 'string'
+          ? rec.attendance_date
+          : typeof rec.date === 'string'
+            ? rec.date
+            : ''
+    if (employeeId && blockerDate) {
+      items.push({ employeeId, date: blockerDate })
+    }
+  }
+  return items
+}
+
+export async function computePayrollDraft(
+  client: StaffClient | null,
+  businessId: string,
+  month: string,
+): Promise<StaffResult<ComputePayrollDraftResult>> {
+  if (!client) return { ok: false, error: NOT_CONFIGURED }
+  try {
+    const { data, error, status } = await client.rpc('compute_payroll_draft', {
+      p_business_id: businessId,
+      p_period_month: month,
+    })
+    if (error) return { ok: false, error: mapStaffError(error, status, 'write') }
+    const row = (data ?? {}) as Row
+    const id = row.run_id
+    if (
+      typeof id !== 'string' ||
+      row.period_month !== month ||
+      row.status !== 'draft'
+    ) {
+      return { ok: false, error: staffError('unconfirmed') }
+    }
+    return {
+      ok: true,
+      value: {
+        id,
+        conflicts: parseDraftBlockers(row.conflicts),
+        openShifts: parseDraftBlockers(row.open_shifts),
+      },
+    }
+  } catch (err: unknown) {
+    return { ok: false, error: mapStaffError(err, 0, 'write') }
+  }
 }
 
 export function discardPayrollDraft(client: StaffClient | null, runId: string) {

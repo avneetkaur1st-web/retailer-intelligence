@@ -33,9 +33,12 @@ import {
   forecastProductsWithMl,
   type ProductMlPrediction,
   type TrainedModelsBundle,
+  type WeeklySalesBucketRecord,
 } from '../ml/mlInference.ts'
 import trainedModelsRaw from '../ml/models/trainedModels.json'
 import type { BatchImportItemPayload } from '../services/inventoryService.ts'
+import { buildMovementRefreshSignature } from '../services/mlWeeklyHistoryService.ts'
+import { fetchMlWeeklySalesHistory } from '../services/movementService.ts'
 import type {
   ExistingSkuPolicy,
   ImportCommitResult,
@@ -123,6 +126,41 @@ export function InventoryManagementPage() {
     limit: 200,
     enabled: Boolean(business) && !isLoading && products.length > 0,
   })
+
+  const [weeklyHistoryState, setWeeklyHistoryState] = useState<{
+    readonly businessId: string | null
+    readonly buckets: readonly WeeklySalesBucketRecord[] | null
+  }>({ businessId: null, buckets: null })
+  const weeklyHistoryReqSeqRef = useRef(0)
+
+  const activeBusinessId = business?.id ?? null
+  const shouldFetchWeeklyHistory =
+    Boolean(activeBusinessId) && !isLoading && products.length > 0
+  const movementRefreshSignature = useMemo(
+    () => buildMovementRefreshSignature(movements),
+    [movements],
+  )
+
+  useEffect(() => {
+    if (!shouldFetchWeeklyHistory || !activeBusinessId) return
+    let cancelled = false
+    const reqId = ++weeklyHistoryReqSeqRef.current
+    void fetchMlWeeklySalesHistory(activeBusinessId, 26).then((res) => {
+      if (cancelled || reqId !== weeklyHistoryReqSeqRef.current) return
+      setWeeklyHistoryState({
+        businessId: activeBusinessId,
+        buckets: res.supported && res.buckets.length > 0 ? res.buckets : null,
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [activeBusinessId, shouldFetchWeeklyHistory, movementRefreshSignature])
+
+  const weeklyHistory =
+    weeklyHistoryState.businessId === activeBusinessId
+      ? weeklyHistoryState.buckets
+      : null
 
   const thresholds: InventoryThresholds = useMemo(
     () =>
@@ -247,8 +285,15 @@ export function InventoryManagementPage() {
   )
 
   const mlPredictions = useMemo(
-    () => forecastProductsWithMl(TRAINED_ML_MODELS, activeProducts, movements),
-    [activeProducts, movements],
+    () =>
+      forecastProductsWithMl(
+        TRAINED_ML_MODELS,
+        activeProducts,
+        movements,
+        undefined,
+        weeklyHistory ? { weeklyHistory } : undefined,
+      ),
+    [activeProducts, movements, weeklyHistory],
   )
 
   const mlPredictionsByProductId = useMemo(() => {

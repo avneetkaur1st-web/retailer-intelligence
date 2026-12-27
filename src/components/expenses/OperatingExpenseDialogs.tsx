@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Modal } from '../ui/Modal.tsx'
+import { SelectInput } from '../ui/SelectInput.tsx'
 import {
   fetchOperatingExpenseActivity,
   prepareNextRecurringOperatingExpense,
@@ -73,6 +74,8 @@ export function RecordOperatingExpenseDialog({
   const [txRef, setTxRef] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const savingRef = useRef(false)
+  const fieldId = useId()
 
   const catMeta = OPERATING_CATEGORY_META[category]
 
@@ -83,7 +86,7 @@ export function RecordOperatingExpenseDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (saving) return
+    if (savingRef.current || saving) return
     const parsedAmt = parseMoneyToPaise(amountText)
     if (!parsedAmt.ok || parsedAmt.value <= 0n) {
       setError('Enter a valid amount greater than ₹0.')
@@ -100,38 +103,43 @@ export function RecordOperatingExpenseDialog({
       initialPaymentPaise = parsed.value
     }
 
+    savingRef.current = true
     setSaving(true)
     setError(null)
-    const res = await recordOperatingExpense(client, {
-      businessId,
-      idempotencyKey: keyRef.current,
-      expenseDate,
-      category,
-      nature,
-      amountPaise,
-      vendorName: vendorName.trim() || null,
-      description: description.trim() || null,
-      receiptRef: receiptRef.trim() || null,
-      notes: notes.trim() || null,
-      isRecurring,
-      billingFrequency: isRecurring ? frequency : null,
-      billingPeriod: isRecurring ? monthStartFromDate(billingPeriod || expenseDate) : null,
-      recurringSeriesId: initialPrep?.recurringSeriesId ?? null,
-      initialPaymentPaise,
-      paidAt: payNow ? new Date().toISOString() : null,
-      paymentMethod: payNow ? payMethod : null,
-      transactionRef: payNow ? txRef.trim() || null : null,
-    })
-    setSaving(false)
-    if (!res.ok) {
-      setError(res.error.message)
-      return
+    try {
+      const res = await recordOperatingExpense(client, {
+        businessId,
+        idempotencyKey: keyRef.current,
+        expenseDate,
+        category,
+        nature,
+        amountPaise,
+        vendorName: vendorName.trim() || null,
+        description: description.trim() || null,
+        receiptRef: receiptRef.trim() || null,
+        notes: notes.trim() || null,
+        isRecurring,
+        billingFrequency: isRecurring ? frequency : null,
+        billingPeriod: isRecurring ? monthStartFromDate(billingPeriod || expenseDate) : null,
+        recurringSeriesId: initialPrep?.recurringSeriesId ?? null,
+        initialPaymentPaise,
+        paidAt: payNow ? new Date().toISOString() : null,
+        paymentMethod: payNow ? payMethod : null,
+        transactionRef: payNow ? txRef.trim() || null : null,
+      })
+      if (!res.ok) {
+        setError(res.error.message)
+        return
+      }
+      onSaved(`Recorded ${res.value.expenseNumber}${res.value.replayed ? ' (replayed)' : ''}.`)
+    } finally {
+      savingRef.current = false
+      setSaving(false)
     }
-    onSaved(`Recorded ${res.value.expenseNumber}${res.value.replayed ? ' (replayed)' : ''}.`)
   }
 
   return (
-    <Modal isOpen onClose={onClose} title={initialPrep ? 'Record Next Recurring Bill' : 'Record Business Expense'}>
+    <Modal isOpen onClose={saving ? () => {} : onClose} title={initialPrep ? 'Record Next Recurring Bill' : 'Record Business Expense'}>
       <form onSubmit={handleSubmit} className="space-y-4">
         {initialPrep?.alreadyRecorded && (
           <div className="rounded-md bg-warning/10 border border-warning/30 p-3 text-body-sm text-on-surface">
@@ -142,40 +150,36 @@ export function RecordOperatingExpenseDialog({
           <div className="rounded-md bg-error-container p-3 text-body-sm text-on-error-container">{error}</div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <SelectInput<OperatingExpenseCategory>
+            label="Category"
+            layout="stacked"
+            value={category}
+            disabled={Boolean(initialPrep)}
+            onChange={onCategoryChange}
+            options={OPERATING_EXPENSE_CATEGORIES.map((c) => ({
+              value: c,
+              label: OPERATING_CATEGORY_META[c].label,
+            }))}
+          />
+          <SelectInput<OperatingExpenseNature>
+            label="Classification"
+            layout="stacked"
+            value={nature}
+            disabled={catMeta.lockNature || Boolean(initialPrep)}
+            onChange={setNature}
+            options={[
+              { value: 'operating', label: 'Operating expense (affects profit)' },
+              { value: 'capital', label: 'Capital purchase (disclosed separately)' },
+            ]}
+          />
           <div>
-            <label className={LABEL_CLS}>Category</label>
-            <select
-              className={FIELD_CLS}
-              value={category}
-              disabled={Boolean(initialPrep)}
-              onChange={(ev) => onCategoryChange(ev.target.value as OperatingExpenseCategory)}
-            >
-              {OPERATING_EXPENSE_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {OPERATING_CATEGORY_META[c].label}
-                </option>
-              ))}
-            </select>
+            <label htmlFor={`${fieldId}-expense-date`} className={LABEL_CLS}>Expense Date</label>
+            <input id={`${fieldId}-expense-date`} type="date" className={FIELD_CLS} value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} required />
           </div>
           <div>
-            <label className={LABEL_CLS}>Classification</label>
-            <select
-              className={FIELD_CLS}
-              value={nature}
-              disabled={catMeta.lockNature || Boolean(initialPrep)}
-              onChange={(ev) => setNature(ev.target.value as OperatingExpenseNature)}
-            >
-              <option value="operating">Operating expense (affects profit)</option>
-              <option value="capital">Capital purchase (disclosed separately)</option>
-            </select>
-          </div>
-          <div>
-            <label className={LABEL_CLS}>Expense Date</label>
-            <input type="date" className={FIELD_CLS} value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} required />
-          </div>
-          <div>
-            <label className={LABEL_CLS}>Amount (INR)</label>
+            <label htmlFor={`${fieldId}-amount`} className={LABEL_CLS}>Amount (INR)</label>
             <input
+              id={`${fieldId}-amount`}
               type="text"
               inputMode="decimal"
               placeholder="0.00"
@@ -186,8 +190,9 @@ export function RecordOperatingExpenseDialog({
             />
           </div>
           <div>
-            <label className={LABEL_CLS}>Vendor / Biller</label>
+            <label htmlFor={`${fieldId}-vendor`} className={LABEL_CLS}>Vendor / Biller</label>
             <input
+              id={`${fieldId}-vendor`}
               type="text"
               maxLength={120}
               placeholder="e.g. MSEDCL, Landlord"
@@ -197,8 +202,9 @@ export function RecordOperatingExpenseDialog({
             />
           </div>
           <div>
-            <label className={LABEL_CLS}>Bill / Receipt Ref</label>
+            <label htmlFor={`${fieldId}-receipt-ref`} className={LABEL_CLS}>Bill / Receipt Ref</label>
             <input
+              id={`${fieldId}-receipt-ref`}
               type="text"
               maxLength={64}
               placeholder="Optional bill no."
@@ -209,8 +215,9 @@ export function RecordOperatingExpenseDialog({
           </div>
         </div>
         <div>
-          <label className={LABEL_CLS}>Description</label>
+          <label htmlFor={`${fieldId}-description`} className={LABEL_CLS}>Description</label>
           <input
+            id={`${fieldId}-description`}
             type="text"
             maxLength={250}
             placeholder="Brief description of the bill or purchase"
@@ -220,8 +227,9 @@ export function RecordOperatingExpenseDialog({
           />
         </div>
         <div>
-          <label className={LABEL_CLS}>Notes</label>
+          <label htmlFor={`${fieldId}-notes`} className={LABEL_CLS}>Notes</label>
           <input
+            id={`${fieldId}-notes`}
             type="text"
             maxLength={500}
             placeholder="Optional internal notes"
@@ -243,24 +251,21 @@ export function RecordOperatingExpenseDialog({
           </label>
           {isRecurring && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <SelectInput<BillingFrequency>
+                label="Billing Frequency"
+                layout="stacked"
+                value={frequency}
+                disabled={Boolean(initialPrep)}
+                onChange={setFrequency}
+                options={(['monthly', 'quarterly', 'yearly'] as const).map((f) => ({
+                  value: f,
+                  label: BILLING_FREQUENCY_LABELS[f],
+                }))}
+              />
               <div>
-                <label className={LABEL_CLS}>Billing Frequency</label>
-                <select
-                  className={FIELD_CLS}
-                  value={frequency}
-                  disabled={Boolean(initialPrep)}
-                  onChange={(e) => setFrequency(e.target.value as BillingFrequency)}
-                >
-                  {(['monthly', 'quarterly', 'yearly'] as const).map((f) => (
-                    <option key={f} value={f}>
-                      {BILLING_FREQUENCY_LABELS[f]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLS}>Billing Month</label>
+                <label htmlFor={`${fieldId}-billing-month`} className={LABEL_CLS}>Billing Month</label>
                 <input
+                  id={`${fieldId}-billing-month`}
                   type="month"
                   className={FIELD_CLS}
                   value={billingPeriod.slice(0, 7)}
@@ -280,8 +285,9 @@ export function RecordOperatingExpenseDialog({
           {payNow && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className={LABEL_CLS}>Paid Amount (INR)</label>
+                <label htmlFor={`${fieldId}-initial-pay`} className={LABEL_CLS}>Paid Amount (INR)</label>
                 <input
+                  id={`${fieldId}-initial-pay`}
                   type="text"
                   inputMode="decimal"
                   placeholder={amountText || '0.00'}
@@ -290,23 +296,20 @@ export function RecordOperatingExpenseDialog({
                   onChange={(e) => setInitialPayText(e.target.value)}
                 />
               </div>
+              <SelectInput<OperatingPaymentMethod>
+                label="Method"
+                layout="stacked"
+                value={payMethod}
+                onChange={setPayMethod}
+                options={(Object.keys(OPERATING_PAYMENT_METHOD_LABELS) as OperatingPaymentMethod[]).map((m) => ({
+                  value: m,
+                  label: OPERATING_PAYMENT_METHOD_LABELS[m],
+                }))}
+              />
               <div>
-                <label className={LABEL_CLS}>Method</label>
-                <select
-                  className={FIELD_CLS}
-                  value={payMethod}
-                  onChange={(e) => setPayMethod(e.target.value as OperatingPaymentMethod)}
-                >
-                  {(Object.keys(OPERATING_PAYMENT_METHOD_LABELS) as OperatingPaymentMethod[]).map((m) => (
-                    <option key={m} value={m}>
-                      {OPERATING_PAYMENT_METHOD_LABELS[m]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLS}>Transaction Ref</label>
+                <label htmlFor={`${fieldId}-tx-ref`} className={LABEL_CLS}>Transaction Ref</label>
                 <input
+                  id={`${fieldId}-tx-ref`}
                   type="text"
                   maxLength={64}
                   placeholder="Optional UTR / ref"
@@ -372,76 +375,99 @@ export function OperatingExpenseDetailsDialog({
   }, [client, businessId, expense.id])
 
   const badge = operatingExpenseStatusBadge(expense.paymentStatus)
+  const busyRef = useRef(false)
 
   const handlePay = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (busy) return
+    if (busyRef.current || busy) return
     const parsed = parseMoneyToPaise(amountText)
     if (!parsed.ok || parsed.value <= 0n || parsed.value > expense.outstandingPaise) {
       setError(`Payment must be between ₹0.01 and ${formatPaiseInr(expense.outstandingPaise)}.`)
       return
     }
+    busyRef.current = true
     setBusy(true)
     setError(null)
-    const res = await recordOperatingExpensePayment(client, {
-      expenseId: expense.id,
-      idempotencyKey: actionKeyRef.current,
-      amountPaise: parsed.value,
-      paidAt: new Date().toISOString(),
-      method,
-      transactionRef: refOrReason.trim() || null,
-    })
-    setBusy(false)
-    if (!res.ok) return setError(res.error.message)
-    onChanged(`Recorded payment ${res.value.paymentNumber}.`)
+    try {
+      const res = await recordOperatingExpensePayment(client, {
+        expenseId: expense.id,
+        idempotencyKey: actionKeyRef.current,
+        amountPaise: parsed.value,
+        paidAt: new Date().toISOString(),
+        method,
+        transactionRef: refOrReason.trim() || null,
+      })
+      if (!res.ok) return setError(res.error.message)
+      onChanged(`Recorded payment ${res.value.paymentNumber}.`)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
   }
 
   const handleReverse = async (e: React.FormEvent, payment: OperatingExpensePayment) => {
     e.preventDefault()
-    if (busy) return
+    if (busyRef.current || busy) return
     const parsed = parseMoneyToPaise(amountText)
     if (!parsed.ok || parsed.value <= 0n || !refOrReason.trim()) {
       setError('Enter a valid reversal amount and reason.')
       return
     }
+    busyRef.current = true
     setBusy(true)
     setError(null)
-    const res = await reverseOperatingExpensePayment(client, {
-      paymentId: payment.id,
-      idempotencyKey: actionKeyRef.current,
-      amountPaise: parsed.value,
-      reason: refOrReason.trim(),
-    })
-    setBusy(false)
-    if (!res.ok) return setError(res.error.message)
-    onChanged(`Recorded reversal ${res.value.reversalNumber}.`)
+    try {
+      const res = await reverseOperatingExpensePayment(client, {
+        paymentId: payment.id,
+        idempotencyKey: actionKeyRef.current,
+        amountPaise: parsed.value,
+        reason: refOrReason.trim(),
+      })
+      if (!res.ok) return setError(res.error.message)
+      onChanged(`Recorded reversal ${res.value.reversalNumber}.`)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
   }
 
   const handleVoid = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (busy || !refOrReason.trim()) {
+    if (busyRef.current || busy) return
+    if (!refOrReason.trim()) {
       setError('Provide a reason to void this expense.')
       return
     }
+    busyRef.current = true
     setBusy(true)
     setError(null)
-    const res = await voidOperatingExpense(client, expense.id, refOrReason.trim())
-    setBusy(false)
-    if (!res.ok) return setError(res.error.message)
-    onChanged(`Voided ${expense.number} (${res.value.voidNumber}).`)
+    try {
+      const res = await voidOperatingExpense(client, expense.id, refOrReason.trim())
+      if (!res.ok) return setError(res.error.message)
+      onChanged(`Voided ${expense.number} (${res.value.voidNumber}).`)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
   }
 
   const handleNextCycle = async () => {
+    if (busyRef.current || busy) return
+    busyRef.current = true
     setBusy(true)
     setError(null)
-    const res = await prepareNextRecurringOperatingExpense(client, expense.id)
-    setBusy(false)
-    if (!res.ok) return setError(res.error.message)
-    onPrepareNext(res.value)
+    try {
+      const res = await prepareNextRecurringOperatingExpense(client, expense.id)
+      if (!res.ok) return setError(res.error.message)
+      onPrepareNext(res.value)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
   }
 
   return (
-    <Modal isOpen onClose={onClose} title={`${expense.number} · ${OPERATING_CATEGORY_META[expense.category].label}`}>
+    <Modal isOpen onClose={busy ? () => {} : onClose} title={`${expense.number} · ${OPERATING_CATEGORY_META[expense.category].label}`}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={badge.tone}>{badge.label}</Badge>
@@ -522,27 +548,32 @@ export function OperatingExpenseDetailsDialog({
         {subMode === 'pay' && (
           <form onSubmit={handlePay} className="rounded-md border border-outline-variant p-3 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input type="text" inputMode="decimal" className={FIELD_CLS} value={amountText} onChange={(e) => setAmountText(e.target.value)} placeholder="Amount" required />
-              <select className={FIELD_CLS} value={method} onChange={(e) => setMethod(e.target.value as OperatingPaymentMethod)}>
-                {(Object.keys(OPERATING_PAYMENT_METHOD_LABELS) as OperatingPaymentMethod[]).map((m) => (
-                  <option key={m} value={m}>{OPERATING_PAYMENT_METHOD_LABELS[m]}</option>
-                ))}
-              </select>
-              <input type="text" className={FIELD_CLS} value={refOrReason} onChange={(e) => setRefOrReason(e.target.value)} placeholder="Transaction ref (optional)" />
+              <input type="text" inputMode="decimal" aria-label="Payment amount" className={FIELD_CLS} value={amountText} onChange={(e) => setAmountText(e.target.value)} placeholder="Amount" required />
+              <SelectInput<OperatingPaymentMethod>
+                label="Payment method"
+                hideLabel
+                value={method}
+                onChange={setMethod}
+                options={(Object.keys(OPERATING_PAYMENT_METHOD_LABELS) as OperatingPaymentMethod[]).map((m) => ({
+                  value: m,
+                  label: OPERATING_PAYMENT_METHOD_LABELS[m],
+                }))}
+              />
+              <input type="text" aria-label="Transaction reference" className={FIELD_CLS} value={refOrReason} onChange={(e) => setRefOrReason(e.target.value)} placeholder="Transaction ref (optional)" />
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" size="sm" variant="secondary" onClick={() => setSubMode('none')}>Cancel</Button>
-              <Button type="submit" size="sm" variant="primary" disabled={busy}>Save Payment</Button>
+              <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setSubMode('none')}>Cancel</Button>
+              <Button type="submit" size="sm" variant="primary" isLoading={busy} loadingText="Saving…">Save Payment</Button>
             </div>
           </form>
         )}
 
         {subMode === 'void' && (
           <form onSubmit={handleVoid} className="rounded-md border border-outline-variant p-3 space-y-3">
-            <input type="text" className={FIELD_CLS} value={refOrReason} onChange={(e) => setRefOrReason(e.target.value)} placeholder="Reason for voiding (required)" required />
+            <input type="text" aria-label="Reason for voiding" className={FIELD_CLS} value={refOrReason} onChange={(e) => setRefOrReason(e.target.value)} placeholder="Reason for voiding (required)" required />
             <div className="flex justify-end gap-2">
-              <Button type="button" size="sm" variant="secondary" onClick={() => setSubMode('none')}>Cancel</Button>
-              <Button type="submit" size="sm" variant="primary" disabled={busy}>Confirm Void</Button>
+              <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setSubMode('none')}>Cancel</Button>
+              <Button type="submit" size="sm" variant="primary" isLoading={busy} loadingText="Voiding…">Confirm Void</Button>
             </div>
           </form>
         )}
@@ -551,12 +582,12 @@ export function OperatingExpenseDetailsDialog({
           <form onSubmit={(e) => handleReverse(e, subMode.reverse)} className="rounded-md border border-outline-variant p-3 space-y-3">
             <div className="text-label-md text-on-surface">Reverse {subMode.reverse.number}</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input type="text" inputMode="decimal" className={FIELD_CLS} value={amountText} onChange={(e) => setAmountText(e.target.value)} placeholder="Reversal amount" required />
-              <input type="text" className={FIELD_CLS} value={refOrReason} onChange={(e) => setRefOrReason(e.target.value)} placeholder="Reason for reversal (required)" required />
+              <input type="text" inputMode="decimal" aria-label="Reversal amount" className={FIELD_CLS} value={amountText} onChange={(e) => setAmountText(e.target.value)} placeholder="Reversal amount" required />
+              <input type="text" aria-label="Reason for reversal" className={FIELD_CLS} value={refOrReason} onChange={(e) => setRefOrReason(e.target.value)} placeholder="Reason for reversal (required)" required />
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" size="sm" variant="secondary" onClick={() => setSubMode('none')}>Cancel</Button>
-              <Button type="submit" size="sm" variant="primary" disabled={busy}>Confirm Reversal</Button>
+              <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setSubMode('none')}>Cancel</Button>
+              <Button type="submit" size="sm" variant="primary" isLoading={busy} loadingText="Reversing…">Confirm Reversal</Button>
             </div>
           </form>
         )}

@@ -29,7 +29,7 @@ function getInventorySnapshot(liveContext?: CopilotLiveContext) {
     sellingPrice: p.sellingPrice,
     currentStock: p.currentStock,
     reorderThreshold: p.reorderThreshold,
-    unsoldDays: p.importedUnsoldDays ?? 0,
+    unsoldDays: p.unsoldDays ?? p.importedUnsoldDays ?? 0,
     isActive: p.isActive,
   }))
 
@@ -82,7 +82,7 @@ function buildTodaySalesResponse(
         language === 'hi'
           ? 'आज की बिक्री देखने के लिए पहले एक सक्रिय स्टोर चुनें। बिना सत्यापित स्टोर संदर्भ के मैं बिक्री का आंकड़ा नहीं बनाऊँगा।'
           : 'No active store is selected, so I cannot read today’s sales. Select or set up your business first.',
-      actionLink: { label: language === 'hi' ? 'बिक्री इतिहास देखें' : 'View Sales History', to: '/sales-history' },
+      actionLink: { label: language === 'hi' ? 'बिक्री इतिहास देखें' : 'View Sales History', to: '/sales' },
     }
   }
 
@@ -102,7 +102,7 @@ function buildTodaySalesResponse(
           ? `${storeName} के लिए आज की सत्यापित बिक्री अभी उपलब्ध नहीं है। मैं अनुमानित आंकड़े नहीं बनाऊँगा।`
           : `Verified sales data for ${storeName} is currently unavailable, so I will not fabricate today’s sales figures.`,
       bullets: liveContext.todaySalesError ? [liveContext.todaySalesError] : undefined,
-      actionLink: { label: language === 'hi' ? 'बिक्री इतिहास देखें' : 'View Sales History', to: '/sales-history' },
+      actionLink: { label: language === 'hi' ? 'बिक्री इतिहास देखें' : 'View Sales History', to: '/sales' },
     }
   }
 
@@ -151,7 +151,7 @@ function buildTodaySalesResponse(
       text: `${storeName} की आज (${istDate} IST) की सत्यापित कुल बिक्री ${formattedTotal} है (${saleCount} बिल)।`,
       bullets: hiBullets,
       metrics: hiMetrics,
-      actionLink: { label: 'बिक्री इतिहास देखें', to: '/sales-history' },
+      actionLink: { label: 'बिक्री इतिहास देखें', to: '/sales' },
     }
   }
 
@@ -172,7 +172,7 @@ function buildTodaySalesResponse(
     text: `${storeName} sold ${formattedTotal} today (${istDate} IST) across ${saleCount} verified ${saleCount === 1 ? 'sale' : 'sales'}.`,
     bullets: enBullets,
     metrics: enMetrics,
-    actionLink: { label: 'View Sales History', to: '/sales-history' },
+    actionLink: { label: 'View Sales History', to: '/sales' },
   }
 }
 
@@ -393,12 +393,12 @@ function buildBestSellingResponse(
   if (language === 'hi') {
     return {
       text: `${storeName} के लिए प्रति-उत्पाद (per-SKU) बिक्री रैंकिंग अभी Co-Pilot में कनेक्ट नहीं है, इसलिए मैं काल्पनिक रैंकिंग नहीं बनाऊँगा।`,
-      actionLink: { label: 'बिक्री इतिहास देखें', to: '/sales-history' },
+      actionLink: { label: 'बिक्री इतिहास देखें', to: '/sales' },
     }
   }
   return {
     text: `Per-SKU unit sales rankings are not loaded into Co-Pilot for ${storeName}, so I will not invent best-seller rankings. You can inspect verified bills in Sales History.`,
-    actionLink: { label: 'View Sales History', to: '/sales-history' },
+    actionLink: { label: 'View Sales History', to: '/sales' },
   }
 }
 
@@ -439,6 +439,7 @@ function matchDraftResponse(
     /\bmost sold\b/.test(q) ||
     /\bpopular\b/.test(q) ||
     q.includes('सबसे ज्यादा बिकने') ||
+    q.includes('सबसे ज़्यादा बिकने') ||
     q.includes('बिकने वाले')
 
   if (isBestSelling) {
@@ -463,22 +464,12 @@ function matchDraftResponse(
     /\bunsold\b/.test(q) ||
     /\baging\b/.test(q) ||
     q.includes('डेड स्टॉक') ||
+    q.includes('डेड-स्टॉक') ||
     q.includes('बिना बिके') ||
     q.includes('बिना बिका')
 
   if (isLockedMoney || isDeadStock) {
     return buildDeadStockResponse(language, isLockedMoney, liveContext)
-  }
-
-  const isTodaySales =
-    /\btoday\b/.test(q) ||
-    /\bsell\b/.test(q) ||
-    /\bsold\b/.test(q) ||
-    q.includes('आज') ||
-    q.includes('बिक्री')
-
-  if (isTodaySales) {
-    return buildTodaySalesResponse(language, liveContext)
   }
 
   const isReorder =
@@ -493,11 +484,27 @@ function matchDraftResponse(
   }
 
   const isImproveMargin =
-    (/\b(improve|increase|boost)\b/.test(q) || q.includes('बढ़ा')) &&
-    (/\b(margin|profit)\b/.test(q) || q.includes('मार्जिन'))
+    (/\b(improve|increase|boost)\b/.test(q) ||
+      q.includes('बढ़ा') ||
+      q.includes('सुधार')) &&
+    (/\b(margin|profit)\b/.test(q) ||
+      q.includes('मार्जिन') ||
+      q.includes('मुनाफा') ||
+      q.includes('लाभ'))
 
   if (isImproveMargin) {
     return buildMarginImprovementResponse(language, liveContext)
+  }
+
+  const isTodaySales =
+    /\btoday\b/.test(q) ||
+    /\bsell\b/.test(q) ||
+    /\bsold\b/.test(q) ||
+    q.includes('आज') ||
+    q.includes('बिक्री')
+
+  if (isTodaySales) {
+    return buildTodaySalesResponse(language, liveContext)
   }
 
   const isProfitOrDecrease =

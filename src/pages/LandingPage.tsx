@@ -30,7 +30,7 @@ const HIGHLIGHTS = [
   },
   {
     title: 'Meet investors',
-    description: 'Your name stays hidden until you say yes. Demo only for now.',
+    description: 'Publish an anonymized pitch and share your store identity only after you approve.',
     to: '/#marketplace',
     markerClassName: 'bg-surface-container-highest',
   },

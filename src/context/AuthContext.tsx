@@ -8,6 +8,11 @@ import {
 } from '../lib/supabase.ts'
 import type { AuthContextValue, UserProfile, UserRole } from '../types/auth.ts'
 import { mapSupabaseAuthError } from '../utils/authValidation.ts'
+import {
+  createRecoveryMarkerStore,
+  executeSafeSignOut,
+  shouldRefreshProfileOnAuthEvent,
+} from './authHelpers.ts'
 import { AuthContext } from './authStore.ts'
 
 interface ProfileRow {
@@ -99,12 +104,6 @@ const EMPTY_PROFILE_STATE: ProfileFetchState = {
   resolved: false,
 }
 
-const RECOVERY_MARKER_STORAGE_KEY = 'ri.auth.recovery_user_id'
-
-interface RecoveryMarkerPayload {
-  readonly userId: string
-}
-
 function getRecoveryStorage(): Storage | null {
   try {
     if (typeof window === 'undefined' || !window.sessionStorage) {
@@ -116,72 +115,7 @@ function getRecoveryStorage(): Storage | null {
   }
 }
 
-function clearRecoveryMarker(): void {
-  const storage = getRecoveryStorage()
-  if (!storage) {
-    return
-  }
-
-  try {
-    storage.removeItem(RECOVERY_MARKER_STORAGE_KEY)
-  } catch {
-    // Ignore sessionStorage cleanup failures in restricted environments.
-  }
-}
-
-function readRecoveryMarkerUserId(): string | null {
-  const storage = getRecoveryStorage()
-  if (!storage) {
-    return null
-  }
-
-  try {
-    const raw = storage.getItem(RECOVERY_MARKER_STORAGE_KEY)
-    if (!raw) {
-      return null
-    }
-
-    const parsed: unknown = JSON.parse(raw)
-    if (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      'userId' in parsed &&
-      typeof (parsed as RecoveryMarkerPayload).userId === 'string' &&
-      (parsed as RecoveryMarkerPayload).userId.trim().length > 0
-    ) {
-      return (parsed as RecoveryMarkerPayload).userId
-    }
-
-    clearRecoveryMarker()
-    return null
-  } catch {
-    clearRecoveryMarker()
-    return null
-  }
-}
-
-function writeRecoveryMarker(userId: string): void {
-  const storage = getRecoveryStorage()
-  if (!storage || !userId.trim()) {
-    return
-  }
-
-  try {
-    const payload: RecoveryMarkerPayload = { userId }
-    storage.setItem(RECOVERY_MARKER_STORAGE_KEY, JSON.stringify(payload))
-  } catch {
-    // Ignore storage quota or restricted-mode errors without crashing auth.
-  }
-}
-
-function matchesRecoveryMarker(nextSession: Session | null): boolean {
-  const sessionUserId = nextSession?.user?.id
-  if (!sessionUserId) {
-    return false
-  }
-  const markedUserId = readRecoveryMarkerUserId()
-  return markedUserId !== null && markedUserId === sessionUserId
-}
+const recoveryMarkerStore = createRecoveryMarkerStore(getRecoveryStorage)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -192,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(supabaseConfigError)
   const [profileState, setProfileState] =
     useState<ProfileFetchState>(EMPTY_PROFILE_STATE)
+  const [profileRefreshSeq, setProfileRefreshSeq] = useState(0)
 
   // Monotonic counters prevent stale getSession() or profile fetches from
   // overwriting newer onAuthStateChange or signOut state.
@@ -208,9 +143,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const initVersionSnapshot = authVersionRef.current
 
     const syncRecoveryModeForSession = (nextSession: Session | null) => {
-      const hasMatchingMarker = matchesRecoveryMarker(nextSession)
+      const hasMatchingMarker = recoveryMarkerStore.matchesSession(nextSession)
       if (!hasMatchingMarker) {
-        clearRecoveryMarker()
+        recoveryMarkerStore.clear()
       }
       setIsRecoveryMode(hasMatchingMarker)
     }
@@ -229,19 +164,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (event === 'PASSWORD_RECOVERY') {
         if (nextSession?.user?.id) {
-          writeRecoveryMarker(nextSession.user.id)
+          recoveryMarkerStore.write(nextSession.user.id)
           setIsRecoveryMode(true)
         } else {
-          clearRecoveryMarker()
+          recoveryMarkerStore.clear()
           setIsRecoveryMode(false)
         }
       } else if (event === 'SIGNED_OUT') {
-        clearRecoveryMarker()
+        recoveryMarkerStore.clear()
         setIsRecoveryMode(false)
         profileRequestSeqRef.current += 1
         setProfileState(EMPTY_PROFILE_STATE)
       } else {
         syncRecoveryModeForSession(nextSession)
+        if (shouldRefreshProfileOnAuthEvent(event, nextSession)) {
+          setProfileRefreshSeq((prev) => prev + 1)
+        }
       }
     })
 
@@ -255,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         if (error) {
-          clearRecoveryMarker()
+          recoveryMarkerStore.clear()
           setIsRecoveryMode(false)
           setAuthError(mapSupabaseAuthError(error))
           setSession(null)
@@ -270,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (isDisposed || authVersionRef.current !== initVersionSnapshot) {
           return
         }
-        clearRecoveryMarker()
+        recoveryMarkerStore.clear()
         setIsRecoveryMode(false)
         setAuthError(mapSupabaseAuthError(err))
         setSession(null)
@@ -325,10 +263,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       isCancelled = true
     }
-  }, [activeUserId])
+  }, [activeUserId, profileRefreshSeq])
 
   const clearRecoveryMode = useCallback(() => {
-    clearRecoveryMarker()
+    recoveryMarkerStore.clear()
     setIsRecoveryMode(false)
   }, [])
 
@@ -354,28 +292,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [activeUserId])
 
   const signOut = useCallback(async () => {
-    const client = supabase
-    authVersionRef.current += 1
-    profileRequestSeqRef.current += 1
-    clearRecoveryMarker()
-    setIsRecoveryMode(false)
-
-    if (!client) {
-      setSession(null)
-      setProfileState(EMPTY_PROFILE_STATE)
-      return { error: null }
-    }
-
-    const { error } = await client.auth.signOut()
-    if (error) {
-      setAuthError(mapSupabaseAuthError(error))
-      return { error }
-    }
-
-    setSession(null)
-    setAuthError(null)
-    setProfileState(EMPTY_PROFILE_STATE)
-    return { error: null }
+    return executeSafeSignOut(supabase, {
+      onSuccess: () => {
+        authVersionRef.current += 1
+        profileRequestSeqRef.current += 1
+        recoveryMarkerStore.clear()
+        setIsRecoveryMode(false)
+        setSession(null)
+        setAuthError(null)
+        setProfileState(EMPTY_PROFILE_STATE)
+      },
+      onError: (err) => {
+        setAuthError(mapSupabaseAuthError(err))
+      },
+    })
   }, [])
 
   const isCurrentProfileResolved =

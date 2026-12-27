@@ -4,6 +4,11 @@ import type {
   InventoryMovementRecord,
 } from '../types/inventory.ts'
 import { mapInventorySupabaseError } from './inventoryService.ts'
+import {
+  fetchMlWeeklySalesHistoryWithClient,
+  type FetchMlWeeklyHistoryResult,
+  type MlWeeklyHistoryClient,
+} from './mlWeeklyHistoryService.ts'
 
 export const DEFAULT_MOVEMENT_FETCH_LIMIT = 200
 export const MAX_MOVEMENT_FETCH_LIMIT = 500
@@ -181,4 +186,19 @@ export async function fetchBusinessInventoryMovements(
       error: mapMovementSupabaseError(err),
     }
   }
+}
+
+/**
+ * Fetches 26-week server-aggregated per-SKU sales history via Migration 024 RPC.
+ * Falls back cleanly (`supported: false`) if Migration 024 is not yet deployed.
+ */
+export async function fetchMlWeeklySalesHistory(
+  businessId: string,
+  weeks = 26,
+): Promise<FetchMlWeeklyHistoryResult> {
+  return fetchMlWeeklySalesHistoryWithClient(
+    supabase as unknown as MlWeeklyHistoryClient | null,
+    businessId,
+    weeks,
+  )
 }

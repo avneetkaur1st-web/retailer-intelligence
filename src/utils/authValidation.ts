@@ -175,6 +175,27 @@ export function parseAuthUrlError(
   }
 }
 
+/**
+ * Parses an informational callback message (e.g., Supabase double-confirmation
+ * email-change step 1: `#message=Confirmation+link+accepted...` or `?message=...`).
+ */
+export function parseAuthUrlMessage(
+  search: string,
+  hash: string,
+): string | null {
+  const searchParams = new URLSearchParams(search)
+  const hashClean = hash.startsWith('#') ? hash.slice(1) : hash
+  const hashParams = new URLSearchParams(hashClean)
+
+  const rawMessage =
+    searchParams.get('message') ?? hashParams.get('message')
+  if (!rawMessage) {
+    return null
+  }
+  const trimmed = rawMessage.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
 export function isEmailNotConfirmedError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return false

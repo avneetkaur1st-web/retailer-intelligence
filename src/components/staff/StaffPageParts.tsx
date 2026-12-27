@@ -1,5 +1,5 @@
 import { Loader2, RefreshCw } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { initialsOf } from '../../utils/staffDisplay.ts'
 import { Button } from '../ui/Button.tsx'
 import { SelectInput, type SelectInputProps } from '../ui/SelectInput.tsx'
@@ -147,11 +147,50 @@ export function CountTabs<T extends string>({ ariaLabel, options, value, onChang
 }
 
 export function SelectField<T extends string>({ error, ...props }: SelectInputProps<T> & { error?: string }) {
+  const errorId = useId()
   return (
     <div className="flex flex-col gap-gutter-xs min-w-0">
-      <SelectInput {...props} layout="stacked" aria-invalid={error ? true : undefined} />
-      {error ? <p className="font-body text-body-sm text-error">{error}</p> : null}
+      <SelectInput
+        {...props}
+        layout="stacked"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : props['aria-describedby']}
+      />
+      {error ? (
+        <p id={errorId} className="font-body text-body-sm text-error">
+          {error}
+        </p>
+      ) : null}
     </div>
+  )
+}
+
+export interface PayrollBlockerItem {
+  readonly label: string
+}
+
+export function PayrollDraftBlockerBanner({
+  conflicts,
+  openShifts,
+}: {
+  readonly conflicts: readonly PayrollBlockerItem[]
+  readonly openShifts: readonly PayrollBlockerItem[]
+}) {
+  if (conflicts.length === 0 && openShifts.length === 0) return null
+  const parts = [
+    conflicts.length > 0
+      ? `Absence/shift conflicts: ${conflicts.map((item) => item.label).join(', ')}.`
+      : null,
+    openShifts.length > 0
+      ? `Open shifts: ${openShifts.map((item) => item.label).join(', ')}.`
+      : null,
+  ].filter(Boolean)
+  return (
+    <StatusBanner
+      tone="warning"
+      title="Resolve attendance issues before finalizing"
+      description={parts.join(' ')}
+    />
   )
 }
 

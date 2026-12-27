@@ -108,15 +108,15 @@ export const RETAILER_SHELL_CONFIG: AppShellConfig = {
   navItems: RETAILER_NAV_ITEMS,
   contextCard: {
     label: 'Active Store',
-    title: 'Shree Ganesh Supermart',
-    subtitle: 'Pune, MH • Demo Retailer Profile',
-    dotAriaLabel: 'Demo store active',
+    title: 'Retailer Workspace',
+    subtitle: 'Authenticated Retailer Account',
+    dotAriaLabel: 'Store account active',
   },
   fiscalLabel: getFiscalLabel(),
   statusBadgeLabel: 'POS Live',
   user: {
-    initials: 'RK',
-    fullName: 'Rajesh Kulkarni',
+    initials: 'R',
+    fullName: 'Retailer',
   },
 }
 
@@ -129,7 +129,7 @@ const TRADING_SHELL_CONFIG: AppShellConfig = {
 export const retailerShellConfig = (businessModel: BusinessModel | undefined): AppShellConfig =>
   businessModel === 'manufacturing' ? RETAILER_SHELL_CONFIG : TRADING_SHELL_CONFIG
 
-/** Fictional demo investor profile for the Investor frontend demo shell. */
+/** Shell configuration for the authenticated Investor workspace. */
 export const INVESTOR_SHELL_CONFIG: AppShellConfig = {
   persona: 'investor',
   navAriaLabel: 'Investor navigation',
@@ -137,14 +137,14 @@ export const INVESTOR_SHELL_CONFIG: AppShellConfig = {
   navItems: INVESTOR_NAV_ITEMS,
   contextCard: {
     label: 'Investor Account',
-    title: 'Bharat Kirana Ventures',
-    subtitle: 'Mumbai • Demo Investor Account',
-    dotAriaLabel: 'Demo investor account active',
+    title: 'Investor Workspace',
+    subtitle: 'Authenticated Investor Account',
+    dotAriaLabel: 'Investor account active',
   },
   fiscalLabel: getFiscalLabel(),
-  statusBadgeLabel: 'NDA Protected',
+  statusBadgeLabel: 'Consent Protected',
   user: {
-    initials: 'AM',
-    fullName: 'Arjun Mehta',
+    initials: 'I',
+    fullName: 'Investor',
   },
 }
