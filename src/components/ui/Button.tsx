@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react'
+import { DEMO_DISABLED_HINT, isDemoTab } from '../../demo/demoMode.ts'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { getButtonClasses, type ButtonSize, type ButtonVariant } from './buttonStyles.ts'
 
@@ -11,6 +12,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loadingText?: string
   isActive?: boolean
   fullWidth?: boolean
+  /** Changes data, so it is switched off in the read-only demo. */
+  writeAction?: boolean
 }
 
 export function Button({
@@ -23,12 +26,15 @@ export function Button({
   isActive = false,
   fullWidth = false,
   disabled = false,
+  writeAction = false,
+  title,
   type = 'button',
   children,
   className = '',
   ...rest
 }: ButtonProps) {
-  const isDisabled = disabled || isLoading
+  const isReadOnly = writeAction && isDemoTab()
+  const isDisabled = disabled || isLoading || isReadOnly
   const classes = getButtonClasses({
     variant,
     size,
@@ -41,6 +47,7 @@ export function Button({
     <button
       type={type}
       disabled={isDisabled}
+      title={isReadOnly ? DEMO_DISABLED_HINT : title}
       aria-busy={isLoading || undefined}
       aria-pressed={variant === 'icon' && isActive ? true : rest['aria-pressed']}
       className={classes}

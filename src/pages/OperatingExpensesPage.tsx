@@ -97,7 +97,7 @@ export function OperatingExpensesContent({
           >
             Refresh
           </Button>
-          <Button
+          <Button writeAction
             type="button"
             variant="primary"
             size="md"

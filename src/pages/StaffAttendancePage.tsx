@@ -1,3 +1,4 @@
+import { isDemoTab } from '../demo/demoMode.ts'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { ClockInDialog, ClockOutDialog, DayMarkDialog, ShiftDialog } from '../components/staff/AttendanceDialogs.tsx'
@@ -124,7 +125,7 @@ function AttendanceContent({ client, businessId, storeName }: { client: StaffCli
                           <span>{`${employee?.fullName ?? 'Employee'}: ${formatCalendarDate(entry.workDate)}, ${formatClock(entry.startedAt)}`}</span>
                           {employee ? (
                             <>
-                              <Button variant="secondary" size="sm" onClick={() => open({ kind: 'out', employee, entry })}>Clock out</Button>
+                              <Button writeAction variant="secondary" size="sm" onClick={() => open({ kind: 'out', employee, entry })}>Clock out</Button>
                               <Button variant="secondary" size="sm" onClick={() => goTo(entry.workDate)}>Open day</Button>
                             </>
                           ) : null}
@@ -316,10 +317,10 @@ function PersonDay({ employee, index, day, now, isToday, isFrozen, entries, isRu
                 {entry.isVoided || isFrozen ? null : (
                   <div className="flex flex-wrap items-center gap-gutter-md">
                     {entry.endedAt === null ? (
-                      <Button size="sm" aria-label={`Clock out ${employee.fullName}`} onClick={() => onOpen({ kind: 'out', employee, entry })}>Clock out</Button>
+                      <Button writeAction size="sm" aria-label={`Clock out ${employee.fullName}`} onClick={() => onOpen({ kind: 'out', employee, entry })}>Clock out</Button>
                     ) : null}
-                    <button type="button" className={ROW_LINK} aria-label={`Correct shift of ${employee.fullName}`} onClick={() => onOpen({ kind: 'correct', employee, entry })}>Correct</button>
-                    <button type="button" className={ROW_LINK} aria-label={`Remove shift of ${employee.fullName}`} onClick={() => onOpen({ kind: 'void', employee, entry })}>Remove</button>
+                    <button disabled={isDemoTab()} type="button" className={ROW_LINK} aria-label={`Correct shift of ${employee.fullName}`} onClick={() => onOpen({ kind: 'correct', employee, entry })}>Correct</button>
+                    <button disabled={isDemoTab()} type="button" className={ROW_LINK} aria-label={`Remove shift of ${employee.fullName}`} onClick={() => onOpen({ kind: 'void', employee, entry })}>Remove</button>
                   </div>
                 )}
               </li>
@@ -329,12 +330,12 @@ function PersonDay({ employee, index, day, now, isToday, isFrozen, entries, isRu
         {isFrozen || employee.isAnonymized ? null : (
           <div className="flex flex-wrap items-center gap-gutter-md">
             {canAdd && isToday && !isRunning ? (
-              <Button size="sm" aria-label={`Clock in ${employee.fullName}`} onClick={() => onOpen({ kind: 'in', employee })}>Clock in</Button>
+              <Button writeAction size="sm" aria-label={`Clock in ${employee.fullName}`} onClick={() => onOpen({ kind: 'in', employee })}>Clock in</Button>
             ) : null}
             {canAdd ? (
-              <button type="button" className={ROW_LINK} aria-label={`Add shift for ${employee.fullName}`} onClick={() => onOpen({ kind: 'add', employee })}>Add shift</button>
+              <button disabled={isDemoTab()} type="button" className={ROW_LINK} aria-label={`Add shift for ${employee.fullName}`} onClick={() => onOpen({ kind: 'add', employee })}>Add shift</button>
             ) : null}
-            <button type="button" className={ROW_LINK} aria-label={`${mark ? 'Change mark' : 'Mark day'} for ${employee.fullName}`} onClick={() => onOpen({ kind: 'mark', employee, current: mark })}>
+            <button disabled={isDemoTab()} type="button" className={ROW_LINK} aria-label={`${mark ? 'Change mark' : 'Mark day'} for ${employee.fullName}`} onClick={() => onOpen({ kind: 'mark', employee, current: mark })}>
               {mark ? 'Change mark' : 'Mark day'}
             </button>
           </div>

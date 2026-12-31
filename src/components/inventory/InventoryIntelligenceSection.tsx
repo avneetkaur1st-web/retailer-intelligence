@@ -501,7 +501,7 @@ export function InventoryIntelligenceSection({
                         </p>
                       </div>
 
-                      <Button
+                      <Button writeAction
                         variant="secondary"
                         size="sm"
                         isLoading={queueingProductId === rec.product.id}

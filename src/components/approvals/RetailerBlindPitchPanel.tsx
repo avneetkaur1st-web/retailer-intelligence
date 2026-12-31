@@ -226,7 +226,7 @@ export function RetailerBlindPitchPanel({
         </div>
 
         {!isLoading && !loadError && !isEditing ? (
-          <Button variant="secondary" size="sm" onClick={openEditor}>
+          <Button writeAction variant="secondary" size="sm" onClick={openEditor}>
             {pitch ? 'Edit pitch details' : 'Create anonymized pitch'}
           </Button>
         ) : null}
@@ -441,7 +441,7 @@ export function RetailerBlindPitchPanel({
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="md" disabled={isSaving}>
+            <Button writeAction type="submit" variant="primary" size="md" disabled={isSaving}>
               {isSaving
                 ? 'Saving…'
                 : pitch
@@ -500,7 +500,7 @@ export function RetailerBlindPitchPanel({
                 {formatMarketplaceDate(pitch.publishedAt)}. Only anonymized
                 metrics above are visible to investors.
               </p>
-              <Button
+              <Button writeAction
                 variant="secondary"
                 size="sm"
                 disabled={isTogglingPublish}
@@ -530,7 +530,7 @@ export function RetailerBlindPitchPanel({
                 </span>
               </label>
               <div className="flex justify-end">
-                <Button
+                <Button writeAction
                   variant="primary"
                   size="sm"
                   disabled={!publishOptInChecked || isTogglingPublish}
@@ -551,7 +551,7 @@ export function RetailerBlindPitchPanel({
             first, then explicitly opt in when you are ready for investors to
             discover your shop.
           </p>
-          <Button variant="primary" size="sm" onClick={openEditor}>
+          <Button writeAction variant="primary" size="sm" onClick={openEditor}>
             Create anonymized pitch
           </Button>
         </div>

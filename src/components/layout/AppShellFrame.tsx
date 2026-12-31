@@ -1,6 +1,9 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { DemoBanner } from '../../demo/DemoBanner.tsx'
+import { exitDemo } from '../../demo/exitDemo.ts'
+import { isDemoTab } from '../../demo/demoMode.ts'
 import { useAuth } from '../../hooks/useAuth.ts'
 import { useOptionalBusiness } from '../../hooks/useBusiness.ts'
 import type { AppShellConfig } from '../../types/navigation.ts'
@@ -121,6 +124,11 @@ export function AppShellFrame({
     setIsSigningOut(true)
     setSignOutError(null)
 
+    if (isDemoTab()) {
+      await exitDemo()
+      return
+    }
+
     try {
       const { error } = await signOut()
       if (error) {
@@ -167,7 +175,7 @@ export function AppShellFrame({
         />
 
         <main
-          className={`flex-1 p-gutter-md sm:p-gutter-lg ${MAX_WIDTH_CLASSES[maxWidth]} w-full mx-auto flex flex-col gap-gutter-lg`}
+          className={`flex-1 p-gutter-md sm:p-gutter-lg ${MAX_WIDTH_CLASSES[maxWidth]} w-full mx-auto flex flex-col gap-gutter-lg ${isDemoTab() ? 'pb-24' : ''}`}
         >
           {signOutError ? (
             <StatusBanner tone="error" description={signOutError} />
@@ -175,6 +183,8 @@ export function AppShellFrame({
           {children}
         </main>
       </div>
+
+      {isDemoTab() ? <DemoBanner /> : null}
 
       <MobileDrawer
         id={drawerId}

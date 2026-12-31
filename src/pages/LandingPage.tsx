@@ -1,3 +1,4 @@
+import { SeeDemoButton } from '../demo/SeeDemoButton.tsx'
 import { Link } from 'react-router-dom'
 import { HeroDashboardPreview } from '../components/landing/HeroDashboardPreview.tsx'
 import {
@@ -67,16 +68,13 @@ export function LandingPage() {
             >
               Get started
             </Link>
-            <Link
-              to="/dashboard"
+            <SeeDemoButton
               className={getButtonClasses({
                 variant: 'secondary',
                 size: 'lg',
                 className: 'min-h-14! text-[17px]! hero-fade-up hero-delay-6 hero-cta-feedback',
               })}
-            >
-              See the demo
-            </Link>
+            />
           </div>
         </div>
 

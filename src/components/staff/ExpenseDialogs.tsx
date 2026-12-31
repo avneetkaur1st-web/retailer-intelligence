@@ -214,7 +214,7 @@ export function ExpenseDetailsDialog({ client, businessId, expense, employeeName
         actions.length > 0 ? (
           <>
             {[...actions].reverse().map((action) => (
-              <Button
+              <Button writeAction
                 key={action} size="sm" onClick={() => onAction(action)}
                 variant={action === 'void' ? 'danger-outline' : action === 'withdraw' ? 'secondary' : 'primary'}
               >
@@ -251,7 +251,7 @@ export function ExpenseDetailsDialog({ client, businessId, expense, employeeName
               return [
                 <HistoryRow
                   key={payment.id} title={formatPaiseInr(payment.amountPaise)} muted={left === 0n} details={[describePayment(payment)]}
-                  action={left > 0n ? <Button variant="secondary" size="sm" aria-label={`Reverse ${payment.number}`} onClick={() => onReverse(payment, left)}>Reverse</Button> : null}
+                  action={left > 0n ? <Button writeAction variant="secondary" size="sm" aria-label={`Reverse ${payment.number}`} onClick={() => onReverse(payment, left)}>Reverse</Button> : null}
                 />,
                 <ReversalRows key={`${payment.id}-reversals`} paymentId={payment.id} reversals={data.reversals} />,
               ]
@@ -263,7 +263,7 @@ export function ExpenseDetailsDialog({ client, businessId, expense, employeeName
               <HistoryRow
                 key={refund.id} title={formatPaiseInr(refund.amountPaise)} muted={refund.isVoided}
                 details={[describePayment({ ...refund, paidAt: refund.refundedAt }), refund.reason, refund.isVoided ? `Voided: ${refund.voidReason}` : null]}
-                action={refund.isVoided ? null : <Button variant="secondary" size="sm" aria-label={`Void refund ${refund.number}`} onClick={() => onVoidRefund(refund)}>Void</Button>}
+                action={refund.isVoided ? null : <Button writeAction variant="secondary" size="sm" aria-label={`Void refund ${refund.number}`} onClick={() => onVoidRefund(refund)}>Void</Button>}
               />
             ))}
           </HistoryList>

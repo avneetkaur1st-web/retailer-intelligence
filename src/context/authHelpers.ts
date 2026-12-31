@@ -1,4 +1,5 @@
 import type { AuthError, Session } from '@supabase/supabase-js'
+import { isDemoTab } from '../demo/demoMode.ts'
 
 const RECOVERY_MARKER_STORAGE_KEY = 'ri.auth.recovery_user_id'
 
@@ -100,7 +101,7 @@ export function createRecoveryMarkerStore(
 
 export interface SignOutClientLike {
   auth: {
-    signOut(): Promise<{ error: AuthError | null }>
+    signOut(options?: { scope: 'local' }): Promise<{ error: AuthError | null }>
   }
 }
 
@@ -124,7 +125,8 @@ export async function executeSafeSignOut(
   }
 
   try {
-    const { error } = await client.auth.signOut()
+    // The default scope is global. A demo visitor only ever ends their own session.
+    const { error } = await client.auth.signOut(isDemoTab() ? { scope: 'local' } : undefined)
     if (error) {
       handlers.onError(error)
       return { error }

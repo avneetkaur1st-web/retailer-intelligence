@@ -273,7 +273,7 @@ export function ShopLocationCard({ business, userId, client, onSaved }: ShopLoca
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
           {(hasDraft || hasSaved) ? (
-            <Button
+            <Button writeAction
               type="button"
               variant="secondary"
               onClick={handleClear}
@@ -290,7 +290,7 @@ export function ShopLocationCard({ business, userId, client, onSaved }: ShopLoca
               Cancel
             </Button>
           ) : null}
-          <Button
+          <Button writeAction
             type="button"
             variant="primary"
             className="max-w-full"

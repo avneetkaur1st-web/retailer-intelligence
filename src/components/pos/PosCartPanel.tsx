@@ -468,7 +468,7 @@ export function PosCartPanel({
           </div>
         </div>
 
-        <Button
+        <Button writeAction
           type="submit"
           variant="primary"
           size="lg"

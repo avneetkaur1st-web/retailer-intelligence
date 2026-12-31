@@ -152,7 +152,7 @@ function ExpensesContent({ client, businessId, storeName }: { client: StaffClien
         error={expenses.error ?? staff.error}
         reload={reload}
         actions={
-          <Button leftIcon={<Plus className="w-4 h-4" />} disabled={expenses.value === null || !staff.hasLoaded} onClick={() => open({ kind: 'add' })}>
+          <Button writeAction leftIcon={<Plus className="w-4 h-4" />} disabled={expenses.value === null || !staff.hasLoaded} onClick={() => open({ kind: 'add' })}>
             Add expense
           </Button>
         }
@@ -173,8 +173,8 @@ function ExpensesContent({ client, businessId, storeName }: { client: StaffClien
                     e,
                     e.amountPaise,
                     <div className="grid grid-cols-2 gap-gutter-sm">
-                      <Button variant="dark" size="sm" aria-label={`Approve claim ${e.number}`} onClick={() => direct(e, 'decide', 'approve')}>Approve</Button>
-                      <Button variant="secondary" size="sm" aria-label={`Reject claim ${e.number}`} onClick={() => direct(e, 'decide', 'reject')}>Reject</Button>
+                      <Button writeAction variant="dark" size="sm" aria-label={`Approve claim ${e.number}`} onClick={() => direct(e, 'decide', 'approve')}>Approve</Button>
+                      <Button writeAction variant="secondary" size="sm" aria-label={`Reject claim ${e.number}`} onClick={() => direct(e, 'decide', 'reject')}>Reject</Button>
                     </div>,
                   ),
                 )}
@@ -187,7 +187,7 @@ function ExpensesContent({ client, businessId, storeName }: { client: StaffClien
                   card(
                     e,
                     e.owedPaise,
-                    <Button variant="dark" size="sm" fullWidth aria-label={`Record payment for ${e.number}`} onClick={() => direct(e, 'reimburse')}>Record payment</Button>,
+                    <Button writeAction variant="dark" size="sm" fullWidth aria-label={`Record payment for ${e.number}`} onClick={() => direct(e, 'reimburse')}>Record payment</Button>,
                   ),
                 )}
               </BoardColumn>

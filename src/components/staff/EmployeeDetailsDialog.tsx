@@ -1,3 +1,4 @@
+import { isDemoTab } from '../../demo/demoMode.ts'
 import { Loader2 } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { useCompensationHistory } from '../../hooks/useStaff.ts'
@@ -118,14 +119,14 @@ export function EmployeeDetails({
             {isActive ? (
               <button
                 type="button"
-                disabled={history === null}
+                disabled={history === null || isDemoTab()}
                 onClick={() => onChangeSalary(inForce)}
                 className={`${PANEL_BUTTON} bg-golden text-chocolate hover:bg-apricot`}
               >
                 Change salary
               </button>
             ) : null}
-            <button type="button" onClick={onEdit} className={`${PANEL_BUTTON} border border-cream/60 text-cream hover:bg-cream/10`}>
+            <button disabled={isDemoTab()} type="button" onClick={onEdit} className={`${PANEL_BUTTON} border border-cream/60 text-cream hover:bg-cream/10`}>
               Edit details
             </button>
           </div>
@@ -208,7 +209,7 @@ export function EmployeeDetails({
                           : STATE_LABELS[entry.state]}
                     </Badge>
                     {canWithdraw ? (
-                      <Button
+                      <Button writeAction
                         variant="secondary"
                         size="sm"
                         aria-label={`Withdraw the salary from ${formatCalendarDate(entry.effectiveFrom)}`}
@@ -228,9 +229,9 @@ export function EmployeeDetails({
       {isActive || !employee.isAnonymized ? (
         <div className="flex justify-end">
           {isActive ? (
-            <Button variant="danger-outline" size="sm" onClick={onDeactivate}>Deactivate employee</Button>
+            <Button writeAction variant="danger-outline" size="sm" onClick={onDeactivate}>Deactivate employee</Button>
           ) : (
-            <Button variant="danger-outline" size="sm" onClick={onAnonymize}>Anonymize</Button>
+            <Button writeAction variant="danger-outline" size="sm" onClick={onAnonymize}>Anonymize</Button>
           )}
         </div>
       ) : null}

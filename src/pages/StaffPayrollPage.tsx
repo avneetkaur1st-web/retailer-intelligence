@@ -119,7 +119,7 @@ function PayrollContent({ client, businessId, storeName }: { client: StaffClient
                 label="First month" value={firstMonth} onChange={setFirstMonth}
                 options={monthOptions.map((value) => ({ value, label: formatMonth(value) }))}
               />
-              <Button onClick={() => open({ kind: 'compute', month: firstMonth, isFirst: true })}>Calculate payroll</Button>
+              <Button writeAction onClick={() => open({ kind: 'compute', month: firstMonth, isFirst: true })}>Calculate payroll</Button>
             </div>
           </section>
         ) : next.kind === 'next' ? (
@@ -131,7 +131,7 @@ function PayrollContent({ client, businessId, storeName }: { client: StaffClient
                 : `The month ends on ${formatCalendarDate(lastDayOfMonth(next.month))}. You can preview it now and finalize it after that.`
             }
             actions={
-              <Button size="sm" variant={next.hasEnded ? 'primary' : 'secondary'} onClick={() => open({ kind: 'compute', month: next.month, isFirst: false })}>
+              <Button writeAction size="sm" variant={next.hasEnded ? 'primary' : 'secondary'} onClick={() => open({ kind: 'compute', month: next.month, isFirst: false })}>
                 {next.hasEnded ? 'Calculate payroll' : 'Preview payroll'}
               </Button>
             }
@@ -419,9 +419,9 @@ function RunView({ details, balanceOf, canFinalize, isBusy, blockers, onOpen }: 
               </p>
               <p>Once you finalize, this month is locked. You then record each payment here. The app does not move money.</p>
               <div className="flex flex-wrap gap-gutter-sm">
-                <Button variant="dark" disabled={!canFinalize || isBusy} onClick={() => onOpen({ kind: 'finalize', run })}>Finalize</Button>
-                <Button variant="secondary" disabled={isBusy} onClick={() => onOpen({ kind: 'compute', month: run.month, isFirst: false })}>Recalculate</Button>
-                <Button variant="secondary" disabled={isBusy} onClick={() => onOpen({ kind: 'discard', run })}>Discard</Button>
+                <Button writeAction variant="dark" disabled={!canFinalize || isBusy} onClick={() => onOpen({ kind: 'finalize', run })}>Finalize</Button>
+                <Button writeAction variant="secondary" disabled={isBusy} onClick={() => onOpen({ kind: 'compute', month: run.month, isFirst: false })}>Recalculate</Button>
+                <Button writeAction variant="secondary" disabled={isBusy} onClick={() => onOpen({ kind: 'discard', run })}>Discard</Button>
               </div>
             </>
           ) : (
@@ -474,7 +474,7 @@ function PayRow({ line, balance, index, largest, isBusy, onOpen }: {
       </div>
       <div className="col-span-2 md:col-span-1 flex items-center justify-end gap-3">
         {balance && balance.owedPaise > 0n ? (
-          <Button size="sm" disabled={isBusy} aria-label={`Record payment to ${line.employeeName}`} onClick={() => onOpen({ kind: 'pay', employeeId: line.employeeId })}>Pay</Button>
+          <Button writeAction size="sm" disabled={isBusy} aria-label={`Record payment to ${line.employeeName}`} onClick={() => onOpen({ kind: 'pay', employeeId: line.employeeId })}>Pay</Button>
         ) : null}
         <button type="button" className={`${PANEL_LINK_CLASSES} min-h-9 cursor-pointer`} aria-label={`View salary of ${line.employeeName}`} onClick={() => onOpen({ kind: 'details', employeeId: line.employeeId })}>View</button>
       </div>

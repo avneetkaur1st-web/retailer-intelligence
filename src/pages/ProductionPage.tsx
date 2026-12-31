@@ -108,8 +108,8 @@ function ProductionContent({ client, businessId, storeName }: { client: StaffCli
         </div>
         <div className="flex flex-wrap items-center gap-gutter-sm">
           <Button variant="secondary" className="px-gutter-md!" disabled={loading.isLoading} onClick={loading.reload}>{loading.isLoading ? 'Refreshing…' : 'Refresh'}</Button>
-          <Button variant="secondary" className="px-gutter-md!" disabled={withoutRecipe.length === 0} onClick={() => open({ kind: 'recipe', recipe: null })}>Add recipe</Button>
-          <Button className="px-gutter-md!" disabled={usable.length === 0} onClick={() => open({ kind: 'record', productId: '' })}>Record production</Button>
+          <Button writeAction variant="secondary" className="px-gutter-md!" disabled={withoutRecipe.length === 0} onClick={() => open({ kind: 'recipe', recipe: null })}>Add recipe</Button>
+          <Button writeAction className="px-gutter-md!" disabled={usable.length === 0} onClick={() => open({ kind: 'record', productId: '' })}>Record production</Button>
         </div>
       </div>
       {message ? <StatusBanner tone="success" description={message} announce /> : null}
@@ -150,8 +150,8 @@ function ProductionContent({ client, businessId, storeName }: { client: StaffCli
                     </div>
                     {isActiveGood(r.productId) ? (
                       <div className="flex flex-wrap gap-gutter-sm">
-                        <Button variant="dark" size="sm" aria-label={`Record production of ${nameOf(r.productId)}`} onClick={() => open({ kind: 'record', productId: r.productId })}>Record</Button>
-                        <Button variant="secondary" size="sm" aria-label={`Change recipe for ${nameOf(r.productId)}`} onClick={() => open({ kind: 'recipe', recipe: r })}>Change recipe</Button>
+                        <Button writeAction variant="dark" size="sm" aria-label={`Record production of ${nameOf(r.productId)}`} onClick={() => open({ kind: 'record', productId: r.productId })}>Record</Button>
+                        <Button writeAction variant="secondary" size="sm" aria-label={`Change recipe for ${nameOf(r.productId)}`} onClick={() => open({ kind: 'recipe', recipe: r })}>Change recipe</Button>
                       </div>
                     ) : (
                       <Badge variant="neutral">Product not active</Badge>

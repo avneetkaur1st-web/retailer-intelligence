@@ -726,7 +726,7 @@ export function InventoryManagementPage() {
           >
             Order list ({totalActiveReorderCount})
           </Button>
-          <Button
+          <Button writeAction
             variant="secondary"
             className="px-gutter-md!"
             disabled={isLoading || !business}
@@ -734,7 +734,7 @@ export function InventoryManagementPage() {
           >
             Import
           </Button>
-          <Button
+          <Button writeAction
             className="px-gutter-md!"
             disabled={isLoading || !business}
             onClick={handleOpenCreateModal}
@@ -804,11 +804,11 @@ export function InventoryManagementPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-gutter-sm">
-            <Button onClick={handleOpenCreateModal}>Add first product</Button>
-            <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
+            <Button writeAction onClick={handleOpenCreateModal}>Add first product</Button>
+            <Button writeAction variant="secondary" onClick={() => setIsImportOpen(true)}>
               Import a sheet
             </Button>
-            <Button variant="secondary" onClick={() => setIsSampleConfirmOpen(true)}>
+            <Button writeAction variant="secondary" onClick={() => setIsSampleConfirmOpen(true)}>
               Load sample products
             </Button>
           </div>
@@ -1115,7 +1115,7 @@ export function InventoryManagementPage() {
             >
               Cancel
             </Button>
-            <Button
+            <Button writeAction
               isLoading={isSeedingSample}
               loadingText="Loading…"
               onClick={() => {

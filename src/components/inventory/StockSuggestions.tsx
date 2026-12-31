@@ -174,7 +174,7 @@ export function StockSuggestions({
                       </p>
                     ) : null}
                   </div>
-                  <Button
+                  <Button writeAction
                     variant="dark"
                     size="sm"
                     className="justify-self-start"

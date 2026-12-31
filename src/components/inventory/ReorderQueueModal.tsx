@@ -617,7 +617,7 @@ export function ReorderQueueModal({
                     description="This product is archived. Reactivate it to order or receive stock, or cancel this order."
                     actions={
                       product ? (
-                        <Button
+                        <Button writeAction
                           variant="secondary"
                           size="sm"
                           disabled={busyRowId !== null}
@@ -678,7 +678,7 @@ export function ReorderQueueModal({
                       >
                         Cancel Edit
                       </Button>
-                      <Button
+                      <Button writeAction
                         variant="primary"
                         size="sm"
                         isLoading={isRowBusy}
@@ -743,7 +743,7 @@ export function ReorderQueueModal({
                       >
                         Cancel
                       </Button>
-                      <Button
+                      <Button writeAction
                         variant="primary"
                         size="sm"
                         isLoading={isRowBusy}
@@ -761,7 +761,7 @@ export function ReorderQueueModal({
 
                 {isEditable && !isRowEditing && !isRowReceiving ? (
                   <div className="flex flex-wrap items-center justify-end gap-gutter-xs pt-gutter-xs border-t border-outline-variant">
-                    <Button
+                    <Button writeAction
                       variant="secondary"
                       size="sm"
                       leftIcon={<Pencil className="w-3.5 h-3.5" />}
@@ -772,7 +772,7 @@ export function ReorderQueueModal({
                     </Button>
 
                     {item.status === 'queued' ? (
-                      <Button
+                      <Button writeAction
                         variant="primary"
                         size="sm"
                         leftIcon={<Send className="w-3.5 h-3.5" />}
@@ -785,7 +785,7 @@ export function ReorderQueueModal({
                         Mark Ordered
                       </Button>
                     ) : (
-                      <Button
+                      <Button writeAction
                         variant="primary"
                         size="sm"
                         leftIcon={<PackageCheck className="w-3.5 h-3.5" />}
@@ -796,7 +796,7 @@ export function ReorderQueueModal({
                       </Button>
                     )}
 
-                    <Button
+                    <Button writeAction
                       variant="danger-outline"
                       size="sm"
                       leftIcon={<XCircle className="w-3.5 h-3.5" />}

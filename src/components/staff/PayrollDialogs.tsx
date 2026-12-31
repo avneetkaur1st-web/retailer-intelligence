@@ -87,8 +87,8 @@ export function PayDetailsDialog({ details, line, balance, onClose, onPay, onAdj
       footer={
         isFinalized && balance ? (
           <>
-            <Button variant="secondary" size="sm" onClick={onAdjust}>Adjust salary</Button>
-            <Button size="sm" disabled={balance.owedPaise <= 0n} onClick={onPay}>Record payment</Button>
+            <Button writeAction variant="secondary" size="sm" onClick={onAdjust}>Adjust salary</Button>
+            <Button writeAction size="sm" disabled={balance.owedPaise <= 0n} onClick={onPay}>Record payment</Button>
           </>
         ) : undefined
       }
@@ -122,7 +122,7 @@ export function PayDetailsDialog({ details, line, balance, onClose, onPay, onAdj
                   details={[describePayment(payment)]}
                   action={
                     left > 0n ? (
-                      <Button variant="secondary" size="sm" aria-label={`Reverse payment ${payment.number}`} onClick={() => onReverse(payment, left)}>
+                      <Button writeAction variant="secondary" size="sm" aria-label={`Reverse payment ${payment.number}`} onClick={() => onReverse(payment, left)}>
                         Reverse
                       </Button>
                     ) : null

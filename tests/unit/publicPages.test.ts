@@ -42,7 +42,7 @@ describe('landing page', () => {
     assert.match(html, /hero-dial-stage[\s\S]*hero-dial-ambient/)
     assert.match(html, /hero-fade-up hero-delay-4/)
     assert.match(html, /hero-delay-5 hero-cta-feedback" href="\/auth\?mode=signup"[^>]*>Get started/)
-    assert.match(html, /hero-delay-6 hero-cta-feedback" href="\/dashboard"[^>]*>See the demo/)
+    assert.match(html, /<button type="button" class="[^"]*hero-delay-6 hero-cta-feedback"[^>]*>See the demo<\/button>/)
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.hero-fade-up[\s\S]*animation:\s*none/)
   })
 

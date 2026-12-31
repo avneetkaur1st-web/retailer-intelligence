@@ -1,3 +1,4 @@
+import { isDemoTab } from '../../demo/demoMode.ts'
 import type {
   PersistentInterestRequest,
   RetailerBlindPitch,
@@ -106,7 +107,7 @@ export function ApprovalDetails({
         <div className="flex flex-col gap-gutter-sm">
           <button
             type="button"
-            disabled={isDeciding}
+            disabled={isDeciding || isDemoTab()}
             onClick={() => onRequestConsent(request)}
             className={`${PANEL_BUTTON} bg-golden text-chocolate hover:bg-apricot`}
           >
@@ -114,7 +115,7 @@ export function ApprovalDetails({
           </button>
           <button
             type="button"
-            disabled={isDeciding}
+            disabled={isDeciding || isDemoTab()}
             onClick={() => onReject(request)}
             className={`${PANEL_BUTTON} border border-cream/60 hover:bg-cream/10`}
           >

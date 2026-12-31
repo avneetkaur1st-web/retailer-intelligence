@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { readDemoStorageKey } from '../demo/demoMode.ts'
 
 interface SupabaseEnvConfig {
   readonly url: string
@@ -75,16 +76,36 @@ export const supabaseConfigError: string | null = envValidation.error
 
 export const isSupabaseConfigured: boolean = envValidation.config !== null
 
-export const supabase: SupabaseClient | null = envValidation.config
-  ? createClient(envValidation.config.url, envValidation.config.anonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        flowType: 'pkce',
-      },
-    })
-  : null
+/** A client whose anonymous session lives only in this tab. */
+export function createDemoClient(storageKey: string): SupabaseClient | null {
+  if (!envValidation.config) return null
+  return createClient(envValidation.config.url, envValidation.config.anonKey, {
+    auth: {
+      storageKey,
+      storage: window.sessionStorage,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      flowType: 'pkce',
+    },
+  })
+}
+
+function createAppClient(): SupabaseClient | null {
+  if (!envValidation.config) return null
+  const demoStorageKey = readDemoStorageKey()
+  if (demoStorageKey) return createDemoClient(demoStorageKey)
+  return createClient(envValidation.config.url, envValidation.config.anonKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: 'pkce',
+    },
+  })
+}
+
+export const supabase: SupabaseClient | null = createAppClient()
 
 /**
  * Returns the initialized Supabase client or throws an explicit configuration

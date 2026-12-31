@@ -223,7 +223,7 @@ export function ProductDetails({
 
       <div className="flex flex-col gap-gutter-sm">
         {item.isActive && !queuedEntry ? (
-          <Button
+          <Button writeAction
             variant="dark"
             fullWidth
             className="whitespace-normal!"
@@ -259,7 +259,7 @@ export function ProductDetails({
           </Button>
         ) : null}
         <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-gutter-sm">
-          <Button
+          <Button writeAction
             variant="secondary"
             className={`${OUTLINE_BUTTON} px-gutter-sm!`}
             disabled={isBusy}
@@ -267,7 +267,7 @@ export function ProductDetails({
           >
             Adjust stock
           </Button>
-          <Button
+          <Button writeAction
             variant="secondary"
             className={`${OUTLINE_BUTTON} px-gutter-sm!`}
             disabled={isBusy || !item.isActive}
@@ -343,7 +343,7 @@ export function ProductDetails({
       </section>
 
       <div className="pt-gutter-md border-t border-chocolate/35 grid grid-cols-1 min-[360px]:grid-cols-2 gap-gutter-sm">
-        <Button
+        <Button writeAction
           variant="secondary"
           className={`${OUTLINE_BUTTON} px-gutter-sm!`}
           disabled={isBusy}
@@ -351,7 +351,7 @@ export function ProductDetails({
         >
           Edit details
         </Button>
-        <Button
+        <Button writeAction
           variant="secondary"
           className={`${OUTLINE_BUTTON} px-gutter-sm!`}
           isLoading={isToggling}

@@ -1,3 +1,4 @@
+import { SeeDemoButton } from '../../demo/SeeDemoButton.tsx'
 import { Suspense } from 'react'
 import { PageLoading } from '../ui/PageLoading.tsx'
 import { Menu, X } from 'lucide-react'
@@ -188,13 +189,9 @@ export function MarketingShell({ children }: MarketingShellProps) {
             </div>
 
             <div className="flex flex-col gap-gutter-sm">
-              <Link
-                to="/dashboard"
-                onClick={() => setIsMobileMenuOpen(false)}
+              <SeeDemoButton
                 className={getButtonClasses({ variant: 'secondary', fullWidth: true })}
-              >
-                See the demo
-              </Link>
+              />
               <Link
                 to="/auth?mode=login"
                 onClick={() => setIsMobileMenuOpen(false)}

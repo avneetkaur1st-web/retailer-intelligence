@@ -1,3 +1,4 @@
+import { isDemoTab } from '../demo/demoMode.ts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   useCallback,
@@ -113,11 +114,13 @@ async function fetchActiveBusiness(
   client: SupabaseClient,
   userId: string,
 ): Promise<{ business: BusinessRecord | null; error: string | null }> {
+  // A demo visitor does not own the demo business; RLS returns only that one.
+  const ownerFilter: Record<string, string> = isDemoTab() ? {} : { owner_user_id: userId }
   try {
     const initial = await client
       .from('businesses')
       .select(BUSINESS_SELECT_COLUMNS_WITH_COORDS)
-      .eq('owner_user_id', userId)
+      .match(ownerFilter)
       .eq('is_active', true)
       .is('archived_at', null)
       .maybeSingle()
@@ -129,7 +132,7 @@ async function fetchActiveBusiness(
       const fallback = await client
         .from('businesses')
         .select(BUSINESS_SELECT_COLUMNS)
-        .eq('owner_user_id', userId)
+        .match(ownerFilter)
         .eq('is_active', true)
         .is('archived_at', null)
         .maybeSingle()

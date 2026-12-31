@@ -306,7 +306,7 @@ export function ProfileSettingsPage() {
           <Button type="button" variant="secondary" onClick={handleCancelPersonal} disabled={personalBusy}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" className="max-w-full" disabled={Boolean(nameError || phoneMessage)} isLoading={personalBusy} loadingText="Saving…">
+          <Button writeAction type="submit" variant="primary" className="max-w-full" disabled={Boolean(nameError || phoneMessage)} isLoading={personalBusy} loadingText="Saving…">
             Save Personal Details
           </Button>
         </div>
@@ -337,7 +337,7 @@ export function ProfileSettingsPage() {
           />
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="submit" variant="secondary" className="max-w-full" isLoading={emailBusy} loadingText="Sending link…">
+          <Button writeAction type="submit" variant="secondary" className="max-w-full" isLoading={emailBusy} loadingText="Sending link…">
             Request Email Change
           </Button>
         </div>
@@ -392,7 +392,7 @@ export function ProfileSettingsPage() {
             <Button type="button" variant="secondary" onClick={handleCancelBusiness} disabled={bizBusy}>
               Cancel
             </Button>
-            <Button
+            <Button writeAction
               type="submit"
               variant="primary"
               className="max-w-full"
@@ -444,7 +444,7 @@ export function ProfileSettingsPage() {
           />
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="submit" variant="primary" className="max-w-full" isLoading={pwBusy} loadingText="Updating…">
+          <Button writeAction type="submit" variant="primary" className="max-w-full" isLoading={pwBusy} loadingText="Updating…">
             Update Password
           </Button>
         </div>

@@ -140,7 +140,7 @@ function StaffContent({ client, businessId, storeName }: StaffContentProps) {
         error={error}
         reload={reloadAll}
         actions={
-          <Button leftIcon={<UserPlus className="w-4 h-4" />} disabled={!hasLoaded} onClick={() => open({ kind: 'add' })}>
+          <Button writeAction leftIcon={<UserPlus className="w-4 h-4" />} disabled={!hasLoaded} onClick={() => open({ kind: 'add' })}>
             Add employee
           </Button>
         }
@@ -148,7 +148,7 @@ function StaffContent({ client, businessId, storeName }: StaffContentProps) {
         {employees.length === 0 ? (
           <EmptyPanel title="No employees yet">
             <p>Add your first employee with their joining date and monthly salary.</p>
-            <Button onClick={() => open({ kind: 'add' })}>Add employee</Button>
+            <Button writeAction onClick={() => open({ kind: 'add' })}>Add employee</Button>
           </EmptyPanel>
         ) : (
           <div className={`grid items-start gap-gutter-md ${panelEmployee ? 'grid-cols-[minmax(0,1fr)_minmax(320px,360px)]' : 'grid-cols-1'}`}>

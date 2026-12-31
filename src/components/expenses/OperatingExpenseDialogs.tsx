@@ -351,7 +351,7 @@ export function RecordOperatingExpenseDialog({
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={saving || isInvalid}>
+          <Button writeAction type="submit" variant="primary" disabled={saving || isInvalid}>
             {saving ? 'Saving...' : 'Save Expense'}
           </Button>
         </div>
@@ -538,7 +538,7 @@ export function OperatingExpenseDetailsDialog({
 
         <div className="flex flex-wrap gap-2">
           {!expense.isVoided && expense.outstandingPaise > 0n && (
-            <Button
+            <Button writeAction
               size="sm"
               variant="primary"
               onClick={() => {
@@ -552,7 +552,7 @@ export function OperatingExpenseDetailsDialog({
             </Button>
           )}
           {!expense.isVoided && expense.netPaidPaise === 0n && (
-            <Button
+            <Button writeAction
               size="sm"
               variant="secondary"
               onClick={() => {
@@ -564,7 +564,7 @@ export function OperatingExpenseDetailsDialog({
             </Button>
           )}
           {expense.isRecurring && !expense.isVoided && (
-            <Button size="sm" variant="secondary" onClick={handleNextCycle} disabled={busy}>
+            <Button writeAction size="sm" variant="secondary" onClick={handleNextCycle} disabled={busy}>
               Record Next Cycle
             </Button>
           )}
@@ -588,7 +588,7 @@ export function OperatingExpenseDetailsDialog({
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setSubMode('none')}>Cancel</Button>
-              <Button type="submit" size="sm" variant="primary" isLoading={busy} loadingText="Saving…">Save Payment</Button>
+              <Button writeAction type="submit" size="sm" variant="primary" isLoading={busy} loadingText="Saving…">Save Payment</Button>
             </div>
           </form>
         )}
@@ -598,7 +598,7 @@ export function OperatingExpenseDetailsDialog({
             <input type="text" aria-label="Reason for voiding" className={FIELD_CLS} value={refOrReason} onChange={(e) => setRefOrReason(e.target.value)} placeholder="Reason for voiding (required)" required />
             <div className="flex justify-end gap-2">
               <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setSubMode('none')}>Cancel</Button>
-              <Button type="submit" size="sm" variant="primary" isLoading={busy} loadingText="Voiding…">Confirm Void</Button>
+              <Button writeAction type="submit" size="sm" variant="primary" isLoading={busy} loadingText="Voiding…">Confirm Void</Button>
             </div>
           </form>
         )}
@@ -612,7 +612,7 @@ export function OperatingExpenseDetailsDialog({
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setSubMode('none')}>Cancel</Button>
-              <Button type="submit" size="sm" variant="primary" isLoading={busy} loadingText="Reversing…">Confirm Reversal</Button>
+              <Button writeAction type="submit" size="sm" variant="primary" isLoading={busy} loadingText="Reversing…">Confirm Reversal</Button>
             </div>
           </form>
         )}
@@ -636,7 +636,7 @@ export function OperatingExpenseDetailsDialog({
                         <strong>{p.number}</strong> · {formatPaiseInr(p.amountPaise)} via {OPERATING_PAYMENT_METHOD_LABELS[p.method]}
                       </span>
                       {remaining > 0n && (
-                        <Button
+                        <Button writeAction
                           type="button"
                           size="sm"
                           variant="secondary"

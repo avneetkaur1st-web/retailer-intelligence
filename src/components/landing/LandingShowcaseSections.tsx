@@ -1,3 +1,4 @@
+import { SeeDemoButton } from '../../demo/SeeDemoButton.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -427,16 +428,13 @@ export function LandingFinalCta() {
           >
             Get started
           </Link>
-          <Link
-            to="/dashboard"
+          <SeeDemoButton
             className={getButtonClasses({
               variant: 'secondary',
               size: 'lg',
               className: 'hover:bg-cream/50!',
             })}
-          >
-            See the demo
-          </Link>
+          />
         </div>
       </div>
     </section>

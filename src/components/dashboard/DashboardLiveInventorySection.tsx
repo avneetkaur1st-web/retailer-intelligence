@@ -333,7 +333,7 @@ export function DashboardLowStockPanel({
                       Queued
                     </Badge>
                   ) : rec ? (
-                    <Button
+                    <Button writeAction
                       variant="secondary"
                       size="sm"
                       isLoading={queueingProductId === item.id}

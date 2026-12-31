@@ -46,7 +46,7 @@ export function EnableManufacturing({ businessId, onEnabled }: EnableManufacturi
         <span className="block font-label text-label-lg text-on-surface">Do you also make products?</span>
         Manufacturing is optional. If you only buy and sell, you do not need it.
       </p>
-      <Button variant="secondary" size="sm" onClick={() => setIsOpen(true)}>
+      <Button writeAction variant="secondary" size="sm" onClick={() => setIsOpen(true)}>
         Enable manufacturing (optional)
       </Button>
 
